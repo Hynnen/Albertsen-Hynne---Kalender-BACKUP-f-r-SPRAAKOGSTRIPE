@@ -42,7 +42,6 @@ export default function Page() {
   const [eventsByCal, setEventsByCal] = useState<Record<string, GEvent[]>>({})
   const [now, setNow] = useState(new Date())
   const [selected, setSelected] = useState<SelectedEvent>(null)
-  const [showForm, setShowForm] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [formCalId, setFormCalId] = useState('')
 
@@ -173,7 +172,7 @@ export default function Page() {
       body: JSON.stringify(payload),
     })
 
-    setShowForm(false)
+    setModalOpen(false)
     refreshWeek()
   }
 
@@ -192,7 +191,7 @@ export default function Page() {
       location: ev.location || '',
       description: ev.description || '',
     })
-    setShowForm(true)
+    setModalOpen(true)
   }
 
   // Update event
@@ -229,26 +228,7 @@ export default function Page() {
     })
 
     setSelected(null)
-    setShowForm(false)
-    refreshWeek()
-  }
-
-  // Delete event
-  async function deleteEvent() {
-    if (!selected) return
-    if (!confirm('Slette avtale?')) return
-
-    await fetch('/api/events/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        calendarId: selected.calendarId,
-        eventId: selected.event.id,
-      }),
-    })
-
-    setSelected(null)
-    setShowForm(false)
+    setModalOpen(false)
     refreshWeek()
   }
 
@@ -301,21 +281,22 @@ export default function Page() {
 
         {/* NEW ACTIVITY BUTTON */}
         <button
-          onClick={() => {
-            setSelected(null)
-            setModalOpen(true)
-          }}
-          style={{
-            marginLeft: 8,
-            padding: '6px 10px',
-            borderRadius: 999,
-            border: '1px solid #4b5563',
-            background: showForm ? '#111827' : '#0f172a',
-            color: '#ffffff',
-          }}
-        >
-          {showForm ? 'Skjul aktivitet ▲' : 'Ny aktivitet ▼'}
+            onClick={() => {
+              setSelected(null)
+              setModalOpen(true)
+            }}
+            style={{
+              marginLeft: 8,
+              padding: '6px 10px',
+              borderRadius: 999,
+              border: '1px solid #4b5563',
+              background: '#0f172a',
+              color: '#ffffff',
+            }}
+          >
+            Ny aktivitet
         </button>
+
 
         <div style={{ marginLeft: 'auto' }}>
           {authed ? (
@@ -537,8 +518,8 @@ export default function Page() {
                       <div
                         key={key}
                         onClick={() => {
-                          setShowForm(true)
-                          setSelected(null) // ny avtale, ingen valgt tidligere
+                          setSelected(null);
+                          setModalOpen(true);
                           setForm((f) => ({
                             ...f,
                             date: key,    // fyll inn dato automatisk
