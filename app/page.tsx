@@ -387,7 +387,27 @@ export default function Page() {
                 <h2 style={{ marginTop: 0 }}>
                   {selected ? 'Rediger avtale' : 'Ny avtale'}
                 </h2>
-
+                <label>
+                  Kalender / Person
+                  <select
+                    value={formCalId}
+                    onChange={(e) => setFormCalId(e.target.value)}
+                    style={{
+                      background: '#0d1117',
+                      color: '#e5e7eb',
+                      borderColor: '#30363d',
+                      width: '100%',
+                      padding: 6,
+                      borderRadius: 6,
+                    }}
+                  >
+                    {cals.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.summary}
+                      </option>
+                    ))}
+                  </select>
+                </label>
                 <label>
                   Tekst
                   <textarea
@@ -533,28 +553,6 @@ export default function Page() {
                       }}
                     />
                     <h2 style={{ margin: 0, fontSize: 16 }}>{cal.summary}</h2>
-                    <label>
-                      Kalender / Person
-                      <select
-                        value={formCalId}
-                        onChange={(e) => setFormCalId(e.target.value)}
-                        style={{
-                          background: '#0d1117',
-                          color: '#e5e7eb',
-                          borderColor: '#30363d',
-                          width: '100%',
-                          padding: 6,
-                          borderRadius: 6,
-                        }}
-                      >
-                        {cals.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.summary}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
                   </div>
                   <div style={{ fontSize: 12, opacity: 0.7 }}>
                     {evs.length} avtaler
