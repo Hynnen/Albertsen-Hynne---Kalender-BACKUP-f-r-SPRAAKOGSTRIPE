@@ -55,6 +55,36 @@ export default function Page() {
   description: '',
 })
 
+  // Auto-refresh after 15 minutes of no activity
+  useEffect(() => {
+    let lastActivity = Date.now()
+
+    const resetActivity = () => {
+      lastActivity = Date.now()
+    }
+
+    window.addEventListener('mousemove', resetActivity)
+    window.addEventListener('keydown', resetActivity)
+    window.addEventListener('touchstart', resetActivity)
+
+    const interval = setInterval(() => {
+      const now = Date.now()
+      const diff = now - lastActivity
+
+      // 15 minutes = 900,000 ms
+      if (diff > 900000) {
+        window.location.reload()
+      }
+    }, 60000) // check every minute
+
+    return () => {
+      window.removeEventListener('mousemove', resetActivity)
+      window.removeEventListener('keydown', resetActivity)
+      window.removeEventListener('touchstart', resetActivity)
+      clearInterval(interval)
+    }
+  }, [])
+
   // Load calendars
   useEffect(() => {
     const load = async () => {
