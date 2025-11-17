@@ -311,21 +311,38 @@ export default function Page() {
 
         {/* NEW ACTIVITY BUTTON */}
         <button
-            onClick={() => {
-              setSelected(null)
-              setModalOpen(true)
-            }}
-            style={{
-              marginLeft: 8,
-              padding: '6px 10px',
-              borderRadius: 999,
-              border: '1px solid #4b5563',
-              background: '#0f172a',
-              color: '#ffffff',
-            }}
-          >
-            Ny aktivitet
+          onClick={() => {
+            setSelected(null)
+
+            // Sett default kalender (første i lista)
+            setFormCalId(cals[0]?.id || '')
+
+            // Nullstill skjema
+            setForm({
+              summary: '',
+              date: '',
+              start: '17:00',
+              end: '18:00',
+              allDay: true,
+              location: '',
+              description: '',
+            })
+
+            // Åpne modal
+            setModalOpen(true)
+          }}
+          style={{
+            marginLeft: 8,
+            padding: '6px 10px',
+            borderRadius: 999,
+            border: '1px solid #4b5563',
+            background: '#0f172a',
+            color: '#ffffff',
+          }}
+        >
+          Ny aktivitet
         </button>
+
 
 
         <div style={{ marginLeft: 'auto' }}>
@@ -516,6 +533,28 @@ export default function Page() {
                       }}
                     />
                     <h2 style={{ margin: 0, fontSize: 16 }}>{cal.summary}</h2>
+                    <label>
+                      Kalender / Person
+                      <select
+                        value={formCalId}
+                        onChange={(e) => setFormCalId(e.target.value)}
+                        style={{
+                          background: '#0d1117',
+                          color: '#e5e7eb',
+                          borderColor: '#30363d',
+                          width: '100%',
+                          padding: 6,
+                          borderRadius: 6,
+                        }}
+                      >
+                        {cals.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.summary}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
                   </div>
                   <div style={{ fontSize: 12, opacity: 0.7 }}>
                     {evs.length} avtaler
@@ -550,6 +589,7 @@ export default function Page() {
                         onClick={() => {
                           setSelected(null);
                           setModalOpen(true);
+                          setFormCalId(cal.id)
                           setForm((f) => ({
                             ...f,
                             date: key,    // fyll inn dato automatisk
