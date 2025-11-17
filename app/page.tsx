@@ -43,17 +43,18 @@ export default function Page() {
   const [now, setNow] = useState(new Date())
   const [selected, setSelected] = useState<SelectedEvent>(null)
   const [showForm, setShowForm] = useState(false)
+  const [modalOpen, setModalOpen] = useState(false)
   const [formCalId, setFormCalId] = useState('')
 
   const [form, setForm] = useState({
-    summary: 'Middag',
-    date: '',
-    start: '17:00',
-    end: '18:00',
-    allDay: false,
-    location: '',
-    description: '',
-  })
+  summary: '',
+  date: '',
+  start: '08:00',   
+  end: '09:00',
+  allDay: true,      
+  location: '',
+  description: '',
+})
 
   // Load calendars
   useEffect(() => {
@@ -300,7 +301,10 @@ export default function Page() {
 
         {/* NEW ACTIVITY BUTTON */}
         <button
-          onClick={() => setShowForm((s) => !s)}
+          onClick={() => {
+            setSelected(null)
+            setModalOpen(true)
+          }}
           style={{
             marginLeft: 8,
             padding: '6px 10px',
@@ -321,169 +325,150 @@ export default function Page() {
           )}
         </div>
       </div>
-
-      {/* FORM ACCORDION — NOW MOVED TO TOP */}
-      {showForm && (
-        <div
-          style={{
-            marginBottom: 16,
-            borderRadius: 12,
-            border: '1px solid #374151',
-            padding: 12,
-            background: '#020617',
-            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
-          }}
-        >
-          <form
-            onSubmit={selected ? updateEvent : createEvent}
-            style={{ display: 'grid', gap: 8 }}
+          {/* MODAL FOR NEW / EDIT EVENT */}
+        {modalOpen && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0,0,0,0.65)',
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              zIndex: 9999,
+              padding: 20,
+            }}
+            onClick={() => setModalOpen(false)}
           >
-            <h2 style={{ marginTop: 0, fontSize: 16 }}>
-              {selected ? 'Rediger avtale' : 'Ny avtale'}
-            </h2>
-
-            <label>
-              Hvem / kalender
-              <select
-                value={formCalId}
-                onChange={(e) => setFormCalId(e.target.value)}
-                required
-                style={{
-                  background: '#020617',
-                  color: '#e5e7eb',
-                  borderColor: '#4b5563',
-                }}
+            <div
+              style={{
+                background: '#161b22',
+                padding: 20,
+                borderRadius: 12,
+                border: '1px solid #30363d',
+                width: '100%',
+                maxWidth: 420,
+                boxShadow: '0 8px 30px rgba(0,0,0,0.5)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <form
+                onSubmit={selected ? updateEvent : createEvent}
+                style={{ display: 'grid', gap: 12 }}
               >
-                {cals.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.summary}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <h2 style={{ marginTop: 0 }}>
+                  {selected ? 'Rediger avtale' : 'Ny avtale'}
+                </h2>
 
-            <label>
-              Tittel
-              <input
-                value={form.summary}
-                onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                required
-                style={{ background: '#020617', color: '#e5e7eb', borderColor: '#4b5563' }}
-              />
-            </label>
-
-            <label>
-              Dato
-              <input
-                type="date"
-                value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                required
-                style={{ background: '#020617', color: '#e5e7eb', borderColor: '#4b5563' }}
-              />
-            </label>
-
-            <label>
-              <input
-                type="checkbox"
-                checked={form.allDay}
-                onChange={(e) => setForm((f) => ({ ...f, allDay: e.target.checked }))}
-                style={{ marginRight: 6 }}
-              />
-              Hele dagen
-            </label>
-
-            {!form.allDay && (
-              <>
                 <label>
-                  Start
-                  <input
-                    type="time"
-                    value={form.start}
-                    onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
+                  Tekst
+                  <textarea
+                    value={form.summary}
+                    onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
                     required
-                    style={{ background: '#020617', color: '#e5e7eb', borderColor: '#4b5563' }}
+                    style={{
+                      background: '#0d1117',
+                      color: '#e5e7eb',
+                      borderColor: '#30363d',
+                      minHeight: 60,
+                      width: '100%',
+                    }}
                   />
                 </label>
 
                 <label>
-                  Slutt
+                  Dato
                   <input
-                    type="time"
-                    value={form.end}
-                    onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
                     required
-                    style={{ background: '#020617', color: '#e5e7eb', borderColor: '#4b5563' }}
+                    style={{
+                      background: '#0d1117',
+                      color: '#e5e7eb',
+                      borderColor: '#30363d',
+                      width: '100%',
+                    }}
                   />
                 </label>
-              </>
-            )}
 
-            <label>
-              Sted
-              <input
-                value={form.location}
-                onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-                style={{ background: '#020617', color: '#e5e7eb', borderColor: '#4b5563' }}
-              />
-            </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={form.allDay}
+                    onChange={(e) => setForm((f) => ({ ...f, allDay: e.target.checked }))}
+                  />
+                  Hele dagen
+                </label>
 
-            <label>
-              Beskrivelse
-              <textarea
-                value={form.description}
-                onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-                style={{
-                  background: '#020617',
-                  color: '#e5e7eb',
-                  borderColor: '#4b5563',
-                  minHeight: 60,
-                }}
-              />
-            </label>
+                {!form.allDay && (
+                  <>
+                    <label>
+                      Start
+                      <input
+                        type="time"
+                        value={form.start}
+                        onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
+                        style={{
+                          background: '#0d1117',
+                          color: '#e5e7eb',
+                          borderColor: '#30363d',
+                          width: '100%',
+                        }}
+                      />
+                    </label>
 
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="submit">
-                {selected ? 'Lagre endringer' : 'Lagre'}
-              </button>
+                    <label>
+                      Slutt
+                      <input
+                        type="time"
+                        value={form.end}
+                        onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
+                        style={{
+                          background: '#0d1117',
+                          color: '#e5e7eb',
+                          borderColor: '#30363d',
+                          width: '100%',
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
 
-              {selected && (
-                <button
-                  type="button"
-                  onClick={deleteEvent}
-                  style={{
-                    background: '#7f1d1d',
-                    border: '1px solid #b91c1c',
-                    color: '#fee2e2',
-                  }}
-                >
-                  Slett
-                </button>
-              )}
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button
+                    type="submit"
+                    style={{
+                      background: '#238636',
+                      color: 'white',
+                      flex: 1,
+                      padding: '8px 0',
+                      borderRadius: 6,
+                      border: '1px solid #2ea043',
+                    }}
+                  >
+                    {selected ? 'Lagre endringer' : 'Lagre'}
+                  </button>
 
-              {selected && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelected(null)
-                    setForm({
-                      summary: 'Middag',
-                      date: '',
-                      start: '17:00',
-                      end: '18:00',
-                      allDay: false,
-                      location: '',
-                      description: '',
-                    })
-                  }}
-                >
-                  Ny
-                </button>
-              )}
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    style={{
+                      background: '#6e7681',
+                      color: 'white',
+                      flex: 1,
+                      padding: '8px 0',
+                      borderRadius: 6,
+                      border: '1px solid #30363d',
+                    }}
+                  >
+                    Avbryt
+                  </button>
+                </div>
+              </form>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+        )}
 
       {/* CALENDAR SECTIONS — stay below */}
       {authed && (
@@ -529,7 +514,7 @@ export default function Page() {
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(7, 1fr)',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
                     gap: 6,
                   }}
                 >
@@ -551,12 +536,22 @@ export default function Page() {
                     return (
                       <div
                         key={key}
+                        onClick={() => {
+                          setShowForm(true)
+                          setSelected(null) // ny avtale, ingen valgt tidligere
+                          setForm((f) => ({
+                            ...f,
+                            date: key,    // fyll inn dato automatisk
+                            allDay: true, // hele dagen = standard
+                          }))
+                        }}
                         style={{
                           border: today ? `2px solid ${color}` : '1px solid #1f2937',
                           borderRadius: 8,
                           padding: 6,
                           minHeight: 90,
                           background: today ? '#111827' : '#020617',
+                          cursor: 'pointer',
                         }}
                       >
                         <div style={{ fontWeight: 700, marginBottom: 4, fontSize: 13 }}>
