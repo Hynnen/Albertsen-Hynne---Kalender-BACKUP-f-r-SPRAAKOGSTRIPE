@@ -52,10 +52,9 @@ export default function Page() {
   const [cals, setCals] = useState<Cal[]>([])
   const [eventsByCal, setEventsByCal] = useState<Record<string, GEvent[]>>({})
   const [now, setNow] = useState(new Date())
-
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
-
+  
   const [formCalId, setFormCalId] = useState('')
   const [form, setForm] = useState({
     summary: '',
@@ -66,10 +65,11 @@ export default function Page() {
     location: '',
     description: '',
   })
+  const [resetOnOpen, setResetOnOpen] = useState(false)
 
   // Reset form when modal opens for NEW event
   useEffect(() => {
-    if (modalOpen && !selected) {
+    if (modalOpen && resetOnOpen && !selected) {
       setForm({
         summary: '',
         date: '',
@@ -79,8 +79,9 @@ export default function Page() {
         location: '',
         description: '',
       })
+      setResetOnOpen(false)
     }
-  }, [modalOpen, selected])
+  }, [modalOpen, selected, resetOnOpen])
 
   // Auto refresh every 15 minutes
   useEffect(() => {
@@ -400,15 +401,7 @@ export default function Page() {
         <button
           onClick={() => {
             setSelected(null)
-            setForm({
-              summary: '',
-              date: '',
-              start: '00:00',
-              end: '23:59',
-              allDay: true,
-              location: '',
-              description: '',
-            })
+            setResetOnOpen(true)
             setModalOpen(true)
           }}
           style={{
