@@ -469,76 +469,95 @@ export default function Page() {
       </div>
     </div>
 
-{/* ⭐ UKEVELGER-POPUP (uten overlay-klikk) */}
-{showWeekPicker && (
-  <div
-    style={{
-      position: 'fixed',
-      top: '20%',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      background: '#111827',
-      border: '1px solid #374151',
-      borderRadius: 8,
-      padding: 16,
-      width: 260,
-      zIndex: 1000,
-      boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
-    }}
-  >
-    <h3 style={{ marginTop: 0 }}>Gå til uke</h3>
+    {/* ⭐ UKEVELGER-POPUP (flyttet UT av top bar — KORREKT plassering) */}
+    {showWeekPicker && (
+      <div>
+        {/* Mørk bakgrunn (lukk ved klikk utenfor) */}
+        <div
+          onClick={() => setShowWeekPicker(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.4)',
+            zIndex: 999,
+          }}
+        />
 
-    {/* Uketall */}
-    <label style={{ display: 'block', marginBottom: 12 }}>
-      Ukenummer
-      <input
-        type="number"
-        min={1}
-        max={53}
-        value={weekInput}
-        onChange={(e) => setWeekInput(e.target.value)}
-        style={inputStyle}
-      />
-    </label>
+        {/* Popup-boks */}
+        <div
+          style={{
+            position: 'fixed',
+            top: '20%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: '#111827',
+            border: '1px solid #374151',
+            borderRadius: 8,
+            padding: 16,
+            width: 260,
+            zIndex: 1000,
+            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+          }}
 
-    {/* Gå til uke-knapp */}
-    <button
-      style={{ width: '100%', marginBottom: 10 }}
-      onClick={() => {
-        if (!weekInput) return;
-        const w = parseInt(weekInput, 10);
-        const newDate = goToWeek(new Date().getFullYear(), w);
-        setNow(newDate);
-        setShowWeekPicker(false);
-        setWeekInput('');
-      }}
-    >
-      Gå til uke
-    </button>
+            onClick={(e) => e.stopPropagation()}
+            onMouseDown={(e) => e.stopPropagation()}   // ← viktig for iOS datepicker!
+            onTouchStart={(e) => e.stopPropagation()} // ← ekstra for trygg mobilstøtte
+          
+          >
+          <h3 style={{ marginTop: 0 }}>Gå til uke</h3>
 
-    <div style={{ margin: '12px 0', textAlign: 'center', opacity: 0.7 }}>
-      eller velg dato:
-    </div>
+          {/* Uketall */}
+          <label style={{ display: 'block', marginBottom: 12 }}>
+            Ukenummer
+            <input
+              type="number"
+              min={1}
+              max={53}
+              value={weekInput}
+              onChange={(e) => setWeekInput(e.target.value)}
+              style={inputStyle}
+            />
+          </label>
 
-    {/* Dato-velger */}
-    <input
-      type="date"
-      style={inputStyle}
-      onChange={(e) => {
-        const d = new Date(e.target.value);
-        setNow(d);
-        setShowWeekPicker(false);
-      }}
-    />
+          {/* Gå til uke-knapp */}
+          <button
+            style={{ width: '100%', marginBottom: 10 }}
+            onClick={() => {
+              if (!weekInput) return
+              const w = parseInt(weekInput, 10)
+              const newDate = goToWeek(new Date().getFullYear(), w)
+              setNow(newDate)
+              setShowWeekPicker(false)
+              setWeekInput('')
+            }}
+          >
+            Gå til uke
+          </button>
 
-    <button
-      style={{ width: '100%', marginTop: 12 }}
-      onClick={() => setShowWeekPicker(false)}
-    >
-      Avbryt
-    </button>
-  </div>
-)}
+          <div style={{ margin: '12px 0', textAlign: 'center', opacity: 0.7 }}>
+            eller velg dato:
+          </div>
+
+          {/* Dato-velger */}
+          <input
+            type="date"
+            style={inputStyle}
+            onChange={(e) => {
+              const d = new Date(e.target.value)
+              setNow(d)
+              setShowWeekPicker(false)
+            }}
+          />
+
+          <button
+            style={{ width: '100%', marginTop: 12 }}
+            onClick={() => setShowWeekPicker(false)}
+          >
+            Avbryt
+          </button>
+        </div>
+      </div>
+    )}
 
     {/* ⭐ MODAL */}
     {modalOpen && (
