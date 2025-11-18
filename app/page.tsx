@@ -538,7 +538,17 @@ export default function Page() {
               )}
 
               <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button type="submit">
+                <button 
+                  type="submit"
+                  style={{
+                    marginLeft: 8,
+                    padding: '6px 10px',
+                    borderRadius: 999,
+                    border: '1px solid #4b5563',
+                    background: '#1a1f2b',
+                    color: '#ffffff',
+                  }}
+                >
                   {selected ? 'Lagre endringer' : 'Lagre'}
                 </button>
 
