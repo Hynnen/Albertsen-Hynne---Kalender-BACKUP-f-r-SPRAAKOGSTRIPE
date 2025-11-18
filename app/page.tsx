@@ -326,7 +326,21 @@ export default function Page() {
       >
         <h1 style={{ fontSize: 22, margin: 0 }}>Familie-ukeplan</h1>
 
-        <button onClick={() => setNow(new Date())}>I dag</button>
+        <button 
+          onClick={() => 
+            setNow(new Date())
+          }
+          style={{
+            marginLeft: 8,
+            padding: '6px 10px',
+            borderRadius: 999,
+            border: '1px solid #4b5563',
+            background: '#1a1f2b',
+            color: '#ffffff',
+          }}
+        >
+          I dag
+        </button>
 
         <button
           onClick={() =>
@@ -336,6 +350,14 @@ export default function Page() {
               return n
             })
           }
+          style={{
+            marginLeft: 8,
+            padding: '6px 10px',
+            borderRadius: 999,
+            border: '1px solid #4b5563',
+            background: '#1a1f2b',
+            color: '#ffffff',
+          }}
         >
           ← Forrige
         </button>
@@ -348,6 +370,14 @@ export default function Page() {
               return n
             })
           }
+          style={{
+            marginLeft: 8,
+            padding: '6px 10px',
+            borderRadius: 999,
+            border: '1px solid #4b5563',
+            background: '#1a1f2b',
+            color: '#ffffff',
+          }}
         >
           Neste →
         </button>
@@ -379,7 +409,15 @@ export default function Page() {
         </button>
 
         <div style={{ marginLeft: 'auto' }}>
-          {authed ? <button onClick={logout}>Logg ut</button> : <button onClick={login}>Logg inn</button>}
+          {authed ? <button onClick={logout} style={{
+            marginLeft: 8,
+            padding: '6px 10px',
+            borderRadius: 999,
+            border: '1px solid #4b5563',
+            background: '#1a1f2b',
+            color: '#ffffff',
+          }}
+          >Logg ut</button> : <button onClick={login}>Logg inn</button>}
         </div>
       </div>
 
@@ -510,6 +548,8 @@ export default function Page() {
                     onClick={deleteEvent}
                     style={{
                       background: '#7f1d1d',
+                      padding: '6px 10px',
+                      borderRadius: 999,
                       border: '1px solid #b91c1c',
                       color: '#fee2e2',
                     }}
@@ -518,7 +558,18 @@ export default function Page() {
                   </button>
                 )}
 
-                <button type="button" onClick={() => setModalOpen(false)}>
+                <button 
+                type="button" 
+                onClick={() => setModalOpen(false)}
+                style={{
+                  marginLeft: 8,
+                  padding: '6px 10px',
+                  borderRadius: 999,
+                  border: '1px solid #4b5563',
+                  background: '#1a1f2b',
+                  color: '#ffffff',
+                }}
+                >
                   Avbryt
                 </button>
               </div>
