@@ -36,6 +36,25 @@ function isoLocal(d: Date) {
   )
 }
 
+function goToWeek(year: number, week: number) {
+  const simple = new Date(year, 0, 1 + (week - 1) * 7)
+  const dow = simple.getDay()
+  const ISOweekStart = simple
+  if (dow <= 4)
+    ISOweekStart.setDate(simple.getDate() - simple.getDay() + 1)
+  else
+    ISOweekStart.setDate(simple.getDate() + 8 - simple.getDay())
+  return ISOweekStart
+}
+
+function getWeekNumber(date: Date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+  const dayNum = d.getUTCDay() || 7
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum)
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
+  return Math.ceil((((d as any) - (yearStart as any)) / 86400000 + 1) / 7)
+}
+
 function fmtTime(d: Date) {
   return d.toLocaleTimeString('no-NO', { hour: '2-digit', minute: '2-digit' })
 }
@@ -66,7 +85,40 @@ export default function Page() {
     description: '',
   })
   const [resetOnOpen, setResetOnOpen] = useState(false)
+  const weekNumber = getWeekNumber(now)
+  const [showWeekPicker, setShowWeekPicker] = useState(false)
+  const [weekInput, setWeekInput] = useState('')
 
+  // --- STYLE OBJECTS ---
+
+    const btnSmall: React.CSSProperties = {
+      marginLeft: 8,
+      padding: '6px 10px',
+      borderRadius: 999,
+      border: '1px solid #4b5563',
+      background: '#1a1f2b',
+      color: '#ffffff',
+      cursor: 'pointer',
+    };
+
+    const btnDelete: React.CSSProperties = {
+      background: '#7f1d1d',
+      padding: '6px 10px',
+      borderRadius: 999,
+      border: '1px solid #b91c1c',
+      color: '#fee2e2',
+      cursor: 'pointer',
+    };
+
+    const inputStyle: React.CSSProperties = {
+      width: '100%',
+      background: '#0d1117',
+      color: '#fff',
+      border: '1px solid #30363d',
+      padding: 6,
+      borderRadius: 6,
+      fontSize: 16,
+    };
   // Reset form when modal opens for NEW event
   useEffect(() => {
     if (modalOpen && resetOnOpen && !selected) {
@@ -319,392 +371,457 @@ export default function Page() {
   }
 
   return (
+  <div
+    style={{
+      fontFamily: 'system-ui',
+      background: '#010409',
+      color: '#e6edf3',
+      minHeight: '100vh',
+      padding: 12,
+      maxWidth: 1400,
+      margin: '0 auto',
+    }}
+  >
+
+    {/* TOP BAR */}
     <div
       style={{
-        fontFamily: 'system-ui',
-        background: '#010409',
-        color: '#e6edf3',
-        minHeight: '100vh',
-        padding: 12,
-        maxWidth: 1400,
-        margin: '0 auto',
+        display: 'flex',
+        gap: 8,
+        alignItems: 'center',
+        marginBottom: 12,
+        flexWrap: 'wrap',
       }}
     >
-      {/* TOP BAR */}
-      <div
+      {/* UKE NUMMER (ÅPNER UKEVELGER) */}
+      <h1
         style={{
-          display: 'flex',
-          gap: 8,
-          alignItems: 'center',
-          marginBottom: 12,
-          flexWrap: 'wrap',
+          fontSize: 22,
+          fontWeight: 700,
+          margin: 0,
+          cursor: 'pointer',
+          textDecoration: 'underline',
         }}
+        onClick={() => setShowWeekPicker(true)}
       >
-        <h1 style={{ fontSize: 22, margin: 0 }}>Familie-ukeplan</h1>
+        Familie-ukeplan – Uke {weekNumber}
+      </h1>
 
-        <button 
-          onClick={() => 
-            setNow(new Date())
-          }
+      {/* I DAG */}
+      <button
+        onClick={() => setNow(new Date())}
+        style={btnSmall}
+      >
+        I dag
+      </button>
+
+      {/* FORRIGE */}
+      <button
+        onClick={() =>
+          setNow((d) => {
+            const n = new Date(d)
+            n.setDate(n.getDate() - 7)
+            return n
+          })
+        }
+        style={btnSmall}
+      >
+        ← Forrige
+      </button>
+
+      {/* NESTE */}
+      <button
+        onClick={() =>
+          setNow((d) => {
+            const n = new Date(d)
+            n.setDate(n.getDate() + 7)
+            return n
+          })
+        }
+        style={btnSmall}
+      >
+        Neste →
+      </button>
+
+      {/* NY AKTIVITET */}
+      <button
+        onClick={() => {
+          setSelected(null)
+          setResetOnOpen(true)
+          setModalOpen(true)
+        }}
+        style={btnSmall}
+      >
+        Ny aktivitet
+      </button>
+
+      {/* LOGG INN/UT */}
+      <div style={{ marginLeft: 'auto' }}>
+        {authed ? (
+          <button onClick={logout} style={btnSmall}>
+            Logg ut
+          </button>
+        ) : (
+          <button onClick={login} style={btnSmall}>
+            Logg inn
+          </button>
+        )}
+      </div>
+    </div>
+
+    {/* ⭐ UKEVELGER-POPUP (flyttet UT av top bar — KORREKT plassering) */}
+    {showWeekPicker && (
+      <div>
+        {/* Mørk bakgrunn (lukk ved klikk utenfor) */}
+        <div
+          onClick={() => setShowWeekPicker(false)}
           style={{
-            marginLeft: 8,
-            padding: '6px 10px',
-            borderRadius: 999,
-            border: '1px solid #4b5563',
-            background: '#1a1f2b',
-            color: '#ffffff',
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.4)',
+            zIndex: 999,
           }}
-        >
-          I dag
-        </button>
+        />
 
-        <button
-          onClick={() =>
-            setNow((d) => {
-              const n = new Date(d)
-              n.setDate(n.getDate() - 7)
-              return n
-            })
-          }
+        {/* Popup-boks */}
+        <div
           style={{
-            marginLeft: 8,
-            padding: '6px 10px',
-            borderRadius: 999,
-            border: '1px solid #4b5563',
-            background: '#1a1f2b',
-            color: '#ffffff',
+            position: 'fixed',
+            top: '20%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: '#111827',
+            border: '1px solid #374151',
+            borderRadius: 8,
+            padding: 16,
+            width: 260,
+            zIndex: 1000,
+            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
           }}
+          onClick={(e) => e.stopPropagation()}
         >
-          ← Forrige
-        </button>
+          <h3 style={{ marginTop: 0 }}>Gå til uke</h3>
 
-        <button
-          onClick={() =>
-            setNow((d) => {
-              const n = new Date(d)
-              n.setDate(n.getDate() + 7)
-              return n
-            })
-          }
-          style={{
-            marginLeft: 8,
-            padding: '6px 10px',
-            borderRadius: 999,
-            border: '1px solid #4b5563',
-            background: '#1a1f2b',
-            color: '#ffffff',
-          }}
-        >
-          Neste →
-        </button>
+          {/* Uketall */}
+          <label style={{ display: 'block', marginBottom: 12 }}>
+            Ukenummer
+            <input
+              type="number"
+              min={1}
+              max={53}
+              value={weekInput}
+              onChange={(e) => setWeekInput(e.target.value)}
+              style={inputStyle}
+            />
+          </label>
 
-        <button
-          onClick={() => {
-            setSelected(null)
-            setResetOnOpen(true)
-            setModalOpen(true)
-          }}
-          style={{
-            marginLeft: 8,
-            padding: '6px 10px',
-            borderRadius: 999,
-            border: '1px solid #4b5563',
-            background: '#1a1f2b',
-            color: '#ffffff',
-          }}
-        >
-          Ny aktivitet
-        </button>
+          {/* Gå til uke-knapp */}
+          <button
+            style={{ width: '100%', marginBottom: 10 }}
+            onClick={() => {
+              if (!weekInput) return
+              const w = parseInt(weekInput, 10)
+              const newDate = goToWeek(new Date().getFullYear(), w)
+              setNow(newDate)
+              setShowWeekPicker(false)
+              setWeekInput('')
+            }}
+          >
+            Gå til uke
+          </button>
 
-        <div style={{ marginLeft: 'auto' }}>
-          {authed ? <button onClick={logout} style={{
-            marginLeft: 8,
-            padding: '6px 10px',
-            borderRadius: 999,
-            border: '1px solid #4b5563',
-            background: '#1a1f2b',
-            color: '#ffffff',
-          }}
-          >Logg ut</button> : <button onClick={login}>Logg inn</button>}
+          <div style={{ margin: '12px 0', textAlign: 'center', opacity: 0.7 }}>
+            eller velg dato:
+          </div>
+
+          {/* Dato-velger */}
+          <input
+            type="date"
+            style={inputStyle}
+            onChange={(e) => {
+              const d = new Date(e.target.value)
+              setNow(d)
+              setShowWeekPicker(false)
+            }}
+          />
+
+          <button
+            style={{ width: '100%', marginTop: 12 }}
+            onClick={() => setShowWeekPicker(false)}
+          >
+            Avbryt
+          </button>
         </div>
       </div>
+    )}
 
-      {/* MODAL */}
-      {modalOpen && (
-        <div style={modalStyle} onClick={() => setModalOpen(false)}>
-          <div style={modalBox} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ marginTop: 0 }}>
-              {selected ? 'Rediger aktivitet' : 'Ny aktivitet'}
-            </h3>
+    {/* ⭐ MODAL */}
+    {modalOpen && (
+      <div style={modalStyle} onClick={() => setModalOpen(false)}>
+        <div style={modalBox} onClick={(e) => e.stopPropagation()}>
+          <h3 style={{ marginTop: 0 }}>
+            {selected ? 'Rediger aktivitet' : 'Ny aktivitet'}
+          </h3>
 
-            <form onSubmit={selected ? updateEvent : createEvent} style={{ display: 'grid', gap: 10 }}>
-              <label>
-                Kalender / Person
-                <select
-                  value={formCalId}
-                  onChange={(e) => setFormCalId(e.target.value)}
-                  required
-                  style={{
-                    width: '100%',
-                    background: '#010409',
-                    color: '#fff',
-                    border: '1px solid #30363d',
-                    padding: 6,
-                    borderRadius: 6,
-                  }}
+          <form
+            onSubmit={selected ? updateEvent : createEvent}
+            style={{ display: 'grid', gap: 10 }}
+          >
+            {/* KALENDER / PERSON */}
+            <label>
+              Kalender / Person
+              <select
+                value={formCalId}
+                onChange={(e) => setFormCalId(e.target.value)}
+                required
+                style={inputStyle}
+              >
+                {cals.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.summary}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {/* DATO */}
+            <label>
+              Dato
+              <input
+                type="date"
+                value={form.date}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, date: e.target.value }))
+                }
+                required
+                style={inputStyle}
+              />
+            </label>
+
+            {/* BESKRIVELSE */}
+            <label>
+              Beskrivelse
+              <textarea
+                value={form.summary}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, summary: e.target.value }))
+                }
+                placeholder="Hva skjer?"
+                style={{
+                  ...inputStyle,
+                  minHeight: 60,
+                }}
+              />
+            </label>
+
+            {/* HELE DAGEN */}
+            <label>
+              Hele dagen
+              <input
+                type="checkbox"
+                checked={form.allDay}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, allDay: e.target.checked }))
+                }
+                style={{ marginLeft: 8 }}
+              />
+            </label>
+
+            {/* TIDSPUNKT (kun hvis ikke heldag) */}
+            {!form.allDay && (
+              <>
+                <label>
+                  Start
+                  <input
+                    type="time"
+                    value={form.start}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, start: e.target.value }))
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+
+                <label>
+                  Slutt
+                  <input
+                    type="time"
+                    value={form.end}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, end: e.target.value }))
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+              </>
+            )}
+
+            {/* HANDLING-KNAPPER */}
+            <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+              <button type="submit" style={btnSmall}>
+                {selected ? 'Lagre endringer' : 'Lagre'}
+              </button>
+
+              {selected && (
+                <button
+                  type="button"
+                  onClick={deleteEvent}
+                  style={btnDelete}
                 >
-                  {cals.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.summary}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                Dato
-                <input
-                  type="date"
-                  value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                  required
-                  style={{
-                    width: '100%',
-                    background: '#010409',
-                    color: '#fff',
-                    border: '1px solid #30363d',
-                    padding: 6,
-                    borderRadius: 6,
-                  }}
-                />
-              </label>
-
-              <label>
-                Beskrivelse
-                <textarea
-                  value={form.summary}
-                  onChange={(e) => setForm((f) => ({ ...f, summary: e.target.value }))}
-                  placeholder="Hva skjer?"
-                  style={{
-                    width: '100%',
-                    background: '#010409',
-                    color: '#fff',
-                    border: '1px solid #30363d',
-                    minHeight: 60,
-                    padding: 6,
-                    borderRadius: 6,
-                  }}
-                />
-              </label>
-
-              <label>
-                Hele dagen
-                <input
-                  type="checkbox"
-                  checked={form.allDay}
-                  onChange={(e) => setForm((f) => ({ ...f, allDay: e.target.checked }))}
-                  style={{ marginLeft: 8 }}
-                />
-              </label>
-
-              {!form.allDay && (
-                <>
-                  <label>
-                    Start
-                    <input
-                      type="time"
-                      value={form.start}
-                      onChange={(e) => setForm((f) => ({ ...f, start: e.target.value }))}
-                      style={{
-                        width: '100%',
-                        background: '#010409',
-                        color: '#fff',
-                        border: '1px solid #30363d',
-                        padding: 6,
-                        borderRadius: 6,
-                      }}
-                    />
-                  </label>
-
-                  <label>
-                    Slutt
-                    <input
-                      type="time"
-                      value={form.end}
-                      onChange={(e) => setForm((f) => ({ ...f, end: e.target.value }))}
-                      style={{
-                        width: '100%',
-                        background: '#010409',
-                        color: '#fff',
-                        border: '1px solid #30363d',
-                        padding: 6,
-                        borderRadius: 6,
-                      }}
-                    />
-                  </label>
-                </>
+                  Slett
+                </button>
               )}
 
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                <button 
-                  type="submit"
-                  style={{
-                    marginLeft: 8,
-                    padding: '6px 10px',
-                    borderRadius: 999,
-                    border: '1px solid #4b5563',
-                    background: '#1a1f2b',
-                    color: '#ffffff',
-                  }}
-                >
-                  {selected ? 'Lagre endringer' : 'Lagre'}
-                </button>
-
-                {selected && (
-                  <button
-                    type="button"
-                    onClick={deleteEvent}
-                    style={{
-                      background: '#7f1d1d',
-                      padding: '6px 10px',
-                      borderRadius: 999,
-                      border: '1px solid #b91c1c',
-                      color: '#fee2e2',
-                    }}
-                  >
-                    Slett
-                  </button>
-                )}
-
-                <button 
-                type="button" 
+              <button
+                type="button"
                 onClick={() => setModalOpen(false)}
-                style={{
-                  marginLeft: 8,
-                  padding: '6px 10px',
-                  borderRadius: 999,
-                  border: '1px solid #4b5563',
-                  background: '#1a1f2b',
-                  color: '#ffffff',
-                }}
-                >
-                  Avbryt
-                </button>
-              </div>
-            </form>
-          </div>
+                style={btnSmall}
+              >
+                Avbryt
+              </button>
+            </div>
+          </form>
         </div>
-      )}
+      </div>
+    )}
 
-      {/* CALENDAR SECTIONS */}
-      {authed && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {cals.map((cal) => {
-            const evs = eventsByCal[cal.id] || []
-            const color = cal.backgroundColor || '#3b82f6'
+    {/* ⭐ KALENDER-SEKSJONER */}
+    {authed && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {cals.map((cal) => {
+          const evs = eventsByCal[cal.id] || []
+          const color = cal.backgroundColor || '#3b82f6'
 
-            return (
-              <div
-                key={cal.id}
+          return (
+            <div
+              key={cal.id}
+              style={{
+                border: `2px solid ${color}`,
+                borderRadius: 12,
+                padding: 8,
+                background: '#0d1117',
+              }}
+            >
+              <h2
                 style={{
-                  border: `2px solid ${color}`,
-                  borderRadius: 12,
-                  padding: 8,
-                  background: '#0d1117',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 16,
                 }}
               >
-                <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16 }}>
-                  <div
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: 999,
-                      background: color,
-                    }}
-                  />
-                  {cal.summary}
-                </h2>
-
                 <div
                   style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-                    gap: 6,
+                    width: 10,
+                    height: 10,
+                    borderRadius: 999,
+                    background: color,
                   }}
-                >
-                  {weekDays.map((d) => {
-                    const key = d.toISOString().slice(0, 10)
-                    const today = new Date().toDateString() === d.toDateString()
+                />
+                {cal.summary}
+              </h2>
 
-                    const dayEvents = evs.filter((e: any) => {
-                      const s = e.start?.dateTime || e.start?.date
-                      if (!s) return false
-                      const ds = new Date(s)
-                      return (
-                        ds.getFullYear() === d.getFullYear() &&
-                        ds.getMonth() === d.getMonth() &&
-                        ds.getDate() === d.getDate()
-                      )
-                    })
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+                  gap: 6,
+                }}
+              >
+                {weekDays.map((d) => {
+                  const key = d.toISOString().slice(0, 10)
+                  const today =
+                    new Date().toDateString() === d.toDateString()
 
+                  const dayEvents = evs.filter((e) => {
+                    const s = e.start?.dateTime || e.start?.date
+                    if (!s) return false
+                    const ds = new Date(s)
                     return (
+                      ds.getFullYear() === d.getFullYear() &&
+                      ds.getMonth() === d.getMonth() &&
+                      ds.getDate() === d.getDate()
+                    )
+                  })
+
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => openNewModalForDate(cal.id, d)}
+                      style={{
+                        border: today
+                          ? `2px solid ${color}`
+                          : '1px solid #30363d',
+                        borderRadius: 8,
+                        padding: 6,
+                        minHeight: 100,
+                        background: today ? '#161b22' : '#0d1117',
+                        cursor: 'pointer',
+                      }}
+                    >
                       <div
-                        key={key}
-                        onClick={() => openNewModalForDate(cal.id, d)}
                         style={{
-                          border: today ? `2px solid ${color}` : '1px solid #30363d',
-                          borderRadius: 8,
-                          padding: 6,
-                          minHeight: 100,
-                          background: today ? '#161b22' : '#0d1117',
-                          cursor: 'pointer',
+                          fontWeight: 700,
+                          marginBottom: 4,
+                          fontSize: 13,
                         }}
                       >
-                        <div style={{ fontWeight: 700, marginBottom: 4, fontSize: 13 }}>
-                          {d.toLocaleDateString('no-NO', {
-                            weekday: 'short',
-                            day: '2-digit',
-                            month: 'short',
-                          })}
-                        </div>
+                        {d.toLocaleDateString('no-NO', {
+                          weekday: 'short',
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </div>
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                          {dayEvents.map((e: any) => (
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                        }}
+                      >
+                        {dayEvents.map((e) => (
+                          <div
+                            key={e.id}
+                            onClick={(ev) => {
+                              ev.stopPropagation()
+                              onSelectEvent(cal.id, e)
+                            }}
+                            style={{
+                              border: '1px solid #30363d',
+                              borderRadius: 6,
+                              padding: '4px 6px',
+                              background: '#1f6feb',
+                              color: '#ffffff',
+                              cursor: 'pointer',
+                            }}
+                          >
                             <div
-                              key={e.id}
-                              onClick={(ev) => {
-                                ev.stopPropagation()
-                                onSelectEvent(cal.id, e)
-                              }}
                               style={{
-                                border: '1px solid #30363d',
-                                borderRadius: 6,
-                                padding: '4px 6px',
-                                background: '#1f6feb',
-                                color: '#ffffff',
-                                cursor: 'pointer',
+                                fontWeight: 600,
+                                fontSize: 12,
                               }}
                             >
-                              <div style={{ fontWeight: 600, fontSize: 12 }}>
-                                {e.summary}
-                              </div>
-                              <div style={{ fontSize: 11 }}>
-                                {e.start.dateTime
-                                  ? fmtTime(new Date(e.start.dateTime))
-                                  : 'Hele dagen'}
-                              </div>
+                              {e.summary}
                             </div>
-                          ))}
-                        </div>
+                            <div style={{ fontSize: 11 }}>
+                              {e.start.dateTime
+                                ? fmtTime(new Date(e.start.dateTime))
+                                : 'Hele dagen'}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    )
-                  })}
-                </div>
+                    </div>
+                  )
+                })}
               </div>
-            )
-          })}
-        </div>
-      )}
-    </div>
-  )
+            </div>
+          )
+        })}
+      </div>
+    )}
+  </div>
+)
+
 }
