@@ -472,38 +472,39 @@ export default function Page() {
     {/* ⭐ UKEVELGER-POPUP (flyttet UT av top bar — KORREKT plassering) */}
     {showWeekPicker && (
   <>
-    {/* Bakgrunn/overlay uten klikk-lukking */}
+    {/* Bakgrunn — ingen klikklukking (kun pynt) */}
     <div
       style={{
         position: 'fixed',
         inset: 0,
-        background: 'rgba(0,0,0,0.5)',
+        background: 'rgba(0,0,0,0.45)',
         zIndex: 999,
       }}
     />
 
-    {/* Selve popup-boksen */}
+    {/* Modalboks */}
     <div
       style={{
         position: 'fixed',
-        top: '20%',
+        top: '18%',
         left: '50%',
         transform: 'translateX(-50%)',
-        background: '#111827',
-        border: '1px solid #374151',
-        borderRadius: 12,
-        padding: 20,
-        width: 280,
+        background: '#0d1117',
+        border: '1px solid #30363d',
+        borderRadius: 10,
+        padding: 18,
+        width: '90%',
+        maxWidth: 300,
+        boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
         zIndex: 1000,
-        boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
       }}
 
-      // ⚠️ Viktig på iOS – stopper alle klikk inni popupen
+      // ⚠️ STOPP BUBBLING — kritisk for iOS
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
     >
-      <h3 style={{ marginTop: 0, marginBottom: 12, fontSize: 18 }}>
+      <h3 style={{ margin: 0, marginBottom: 14, fontSize: 18 }}>
         Gå til uke
       </h3>
 
@@ -519,7 +520,7 @@ export default function Page() {
           style={{
             width: '100%',
             marginTop: 6,
-            background: '#0d1117',
+            background: '#010409',
             color: '#fff',
             border: '1px solid #30363d',
             borderRadius: 6,
@@ -537,7 +538,7 @@ export default function Page() {
           color: '#fff',
           border: '1px solid #3b82f6',
           borderRadius: 8,
-          marginBottom: 14,
+          marginBottom: 16,
           cursor: 'pointer',
         }}
         onClick={() => {
@@ -556,18 +557,18 @@ export default function Page() {
         style={{
           textAlign: 'center',
           margin: '10px 0',
-          opacity: 0.7,
+          opacity: 0.65,
         }}
       >
         eller velg dato
       </div>
 
-      {/* DATEPICKER – dette var problemet */}
+      {/* Datepicker — iOS-safe */}
       <input
         type="date"
         style={{
           width: '100%',
-          background: '#0d1117',
+          background: '#010409',
           color: '#fff',
           border: '1px solid #30363d',
           borderRadius: 6,
@@ -582,22 +583,21 @@ export default function Page() {
           setShowWeekPicker(false)
         }}
 
-        // ⚠️ Disse er kritiske for iOS
+        // iOS prevent-close
         onClick={(e) => e.stopPropagation()}
         onMouseDown={(e) => e.stopPropagation()}
         onTouchStart={(e) => e.stopPropagation()}
       />
 
-      {/* Close-knapp */}
       <button
         style={{
           width: '100%',
-          marginTop: 16,
           padding: '8px 0',
+          background: '#1a1f2b',
+          color: '#ffffff',
           borderRadius: 8,
           border: '1px solid #4b5563',
-          background: '#1a1f2b',
-          color: '#fff',
+          marginTop: 16,
           cursor: 'pointer',
         }}
         onClick={() => setShowWeekPicker(false)}
@@ -607,6 +607,7 @@ export default function Page() {
     </div>
   </>
 )}
+
 
 
 
