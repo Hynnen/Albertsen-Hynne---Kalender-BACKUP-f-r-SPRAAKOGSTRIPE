@@ -67,6 +67,21 @@ export default function Page() {
     description: '',
   })
 
+  // Reset form when modal opens for NEW event
+  useEffect(() => {
+    if (modalOpen && !selected) {
+      setForm({
+        summary: '',
+        date: '',
+        start: '17:00',
+        end: '18:00',
+        allDay: true,
+        location: '',
+        description: '',
+      })
+    }
+  }, [modalOpen, selected])
+
   // Auto refresh every 15 minutes
   useEffect(() => {
     const id = setInterval(() => {
