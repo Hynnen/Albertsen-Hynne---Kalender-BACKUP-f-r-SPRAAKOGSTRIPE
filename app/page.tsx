@@ -474,7 +474,6 @@ export default function Page() {
       <div>
         {/* Mørk bakgrunn (lukk ved klikk utenfor) */}
         <div
-          onClick={() => setShowWeekPicker(false)}
           style={{
             position: 'fixed',
             inset: 0,
