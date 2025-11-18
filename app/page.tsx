@@ -88,6 +88,8 @@ export default function Page() {
   const weekNumber = getWeekNumber(now)
   const [showWeekPicker, setShowWeekPicker] = useState(false)
   const [weekInput, setWeekInput] = useState('')
+  const [weekDateInput, setWeekDateInput] = useState('')
+
 
   // --- STYLE OBJECTS ---
 
@@ -469,50 +471,45 @@ export default function Page() {
       </div>
     </div>
 
-    {/* ⭐ UKEVELGER-POPUP (flyttet UT av top bar — KORREKT plassering) */}
-    {/* ⭐ UKEVELGER – korrekt overlay som IKKE lukker ved datepicker på iOS */}
     {showWeekPicker && (
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.55)',
-          zIndex: 999,
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          paddingTop: '15vh',
-        }}
-        // klikker man utenfor → lukk
-        onMouseDown={() => setShowWeekPicker(false)}
-        onTouchStart={() => setShowWeekPicker(false)}
-      >
-        {/* Popup-boks (stoppropagation gjør at datepicker IKKE lukker modalen!) */}
+      <>
+        {/* Overlay - LUKKER ALDRI PÅ TOUCH OR CLICK */}
         <div
           style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.6)',
+            zIndex: 999,
+          }}
+        />
+
+        {/* Selve modal-boksen */}
+        <div
+          style={{
+            position: 'fixed',
+            top: '18%',
+            left: '50%',
+            transform: 'translateX(-50%)',
             background: '#0d1117',
             border: '1px solid #30363d',
-            borderRadius: 12,
+            borderRadius: 10,
             padding: 20,
             width: '90%',
             maxWidth: 320,
             boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
+            zIndex: 1000,
           }}
+
+          // iOS stopper ALLE bubbling events
+          onClick={(e) => e.stopPropagation()}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
         >
-          <h3
-            style={{
-              marginTop: 0,
-              marginBottom: 14,
-              fontSize: 18,
-              fontWeight: 600,
-            }}
-          >
+          <h3 style={{ margin: 0, marginBottom: 14, fontSize: 18 }}>
             Gå til uke
           </h3>
 
-          {/* Ukenummer input */}
+          {/* Ukenummer-input */}
           <label style={{ display: 'block', marginBottom: 14 }}>
             Ukenummer
             <input
@@ -534,7 +531,7 @@ export default function Page() {
             />
           </label>
 
-          {/* Gå til uke-knapp */}
+          {/* Bruk uke-knapp */}
           <button
             style={{
               width: '100%',
@@ -551,8 +548,8 @@ export default function Page() {
               const w = parseInt(weekInput, 10)
               const newDate = goToWeek(new Date().getFullYear(), w)
               setNow(newDate)
-              setWeekInput('')
               setShowWeekPicker(false)
+              setWeekInput('')
             }}
           >
             Gå til uke
@@ -561,23 +558,18 @@ export default function Page() {
           <div
             style={{
               textAlign: 'center',
-              opacity: 0.7,
-              marginBottom: 12,
+              margin: '10px 0',
+              opacity: 0.65,
             }}
           >
             eller velg dato
           </div>
 
-          {/* 📅 Dato-velger – iOS-sikker */}
+          {/* Datepicker - iOS-SIKKER */}
           <input
             type="date"
-            onChange={(e) => {
-              const d = new Date(e.target.value)
-              if (!isNaN(d.getTime())) {
-                setNow(d)
-              }
-              setShowWeekPicker(false)
-            }}
+            value={weekDateInput}
+            onChange={(e) => setWeekDateInput(e.target.value)}
             style={{
               width: '100%',
               background: '#010409',
@@ -588,11 +580,34 @@ export default function Page() {
               fontSize: 16,
             }}
 
-            // Kritisk for iOS – hindrer at overlay får klikk
+            // iOS stopper bubbling slik at modalen IKKE lukkes
             onClick={(e) => e.stopPropagation()}
             onMouseDown={(e) => e.stopPropagation()}
             onTouchStart={(e) => e.stopPropagation()}
           />
+
+          {/* Bruk valgt dato */}
+          <button
+            style={{
+              width: '100%',
+              padding: '8px 0',
+              background: '#1f6feb',
+              color: '#fff',
+              border: '1px solid #3b82f6',
+              borderRadius: 8,
+              marginTop: 16,
+              cursor: 'pointer',
+            }}
+            onClick={() => {
+              if (!weekDateInput) return
+              const d = new Date(weekDateInput)
+              if (!isNaN(d.getTime())) setNow(d)
+              setShowWeekPicker(false)
+              setWeekDateInput('')
+            }}
+          >
+            Bruk dato
+          </button>
 
           {/* Avbryt */}
           <button
@@ -600,7 +615,7 @@ export default function Page() {
               width: '100%',
               padding: '8px 0',
               background: '#1a1f2b',
-              color: '#fff',
+              color: '#ffffff',
               borderRadius: 8,
               border: '1px solid #4b5563',
               marginTop: 16,
@@ -611,8 +626,9 @@ export default function Page() {
             Avbryt
           </button>
         </div>
-      </div>
+      </>
     )}
+
 
     {/* ⭐ MODAL */}
     {modalOpen && (
