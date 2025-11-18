@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getOAuthClient } from '@/lib/oauth'
-import { google } from 'googleapis'
+import { calendarClientFromCookie } from '@/lib/oauth'
 
 export async function POST(req: Request) {
   try {
@@ -10,21 +9,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing data' }, { status: 400 })
     }
 
-    // OAuth klienten
-    const auth = await getOAuthClient()
+    // Denne FUNGERER – den henter refresh_token riktig
+    const calendar = await calendarClientFromCookie()
 
-    // Calendar API-klienten
-    const calendar = google.calendar({ version: 'v3', auth })
-
-    // Slett kun det ene eventet
     await calendar.events.delete({
       calendarId,
       eventId,
     })
 
     return NextResponse.json({ ok: true })
-  } catch (e: any) {
-    console.error('DELETE ERROR:', e)
-    return NextResponse.json({ error: e.message }, { status: 500 })
+  } catch (err: any) {
+    console.error('DELETE ERROR:', err)
+    return NextResponse.json({ error: err.message }, { status: 500 })
   }
 }
