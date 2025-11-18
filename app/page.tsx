@@ -41,7 +41,10 @@ function fmtTime(d: Date) {
 }
 
 function toDateInput(d: Date) {
-  return d.toISOString().split('T')[0]
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 export default function Page() {
@@ -139,19 +142,21 @@ export default function Page() {
   }
 
   function openNewModalForDate(calId: string, date: Date) {
-    setSelected(null)
-    setFormCalId(calId)
-    setForm({
-      summary: '',
-      date: toDateInput(date),
-      start: '00:00',
-      end: '23:59',
-      allDay: true,
-      location: '',
-      description: '',
-    })
-    setModalOpen(true)
-  }
+  const safe = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+
+  setSelected(null)
+  setFormCalId(calId)
+  setForm({
+    summary: '',
+    date: toDateInput(safe),  
+    start: '00:00',
+    end: '23:59',
+    allDay: true,
+    location: '',
+    description: '',
+  })
+  setModalOpen(true)
+}
 
   // On selecting an existing event
   function onSelectEvent(calendarId: string, ev: GEvent) {
