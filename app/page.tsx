@@ -557,7 +557,7 @@ export default function Page() {
         onClick={() => {
           setSelected(null)
           setResetOnOpen(true)
-          setSelectedCalIds(cals[0] ? [cals[0].id] : [])
+          setSelectedCalIds([])
           setModalOpen(true)
         }}
         style={btnSmall}
