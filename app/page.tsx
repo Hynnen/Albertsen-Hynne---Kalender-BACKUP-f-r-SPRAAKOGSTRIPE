@@ -341,59 +341,64 @@ async function createEvent(e: React.FormEvent) {
 
   // Update existing
   async function updateEvent(e: React.FormEvent) {
-    e.preventDefault()
-    if (!selected) return
+  e.preventDefault()
+  if (!selected) return
 
-    const base = new Date(form.date + 'T00:00:00')
-    const start = new Date(base)
-    const end = new Date(base)
+  const base = new Date(form.date + 'T00:00:00')
+  const start = new Date(base)
+  const end = new Date(base)
 
-    if (!form.allDay) {
-      const [sh, sm] = form.start.split(':').map(Number)
-      const [eh, em] = form.end.split(':').map(Number)
-      start.setHours(sh, sm, 0, 0)
-      end.setHours(eh, em, 0, 0)
-    }
-
-    const payload = {
-      calendarId: selected.calendarId,
-      eventId: selected.event.id,
-      summary: form.summary,
-      location: form.location,
-      description: form.description,
-      startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
-      endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
-      allDay: form.allDay,
-    }
-
-    await fetch('/api/events/update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-
-    setModalOpen(false)
-    setSelected(null)
-    setNow(new Date())
+  if (!form.allDay) {
+    const [sh, sm] = form.start.split(':').map(Number)
+    const [eh, em] = form.end.split(':').map(Number)
+    start.setHours(sh, sm, 0, 0)
+    end.setHours(eh, em, 0, 0)
   }
+
+  const payload = {
+    calendarId: selected.calendarId,
+    eventId: selected.event.id,
+    summary: form.summary || 'Aktivitet',
+    description: form.description,
+    location: form.location,
+    startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
+    endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
+    allDay: form.allDay,
+  }
+
+  await fetch('/api/events/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  setModalOpen(false)
+  setSelected(null)
+
+  // 🚀 Ikke hopp uke – bare oppdater visning
+  refreshWeek()
+}
 
   async function deleteEvent() {
-    if (!selected) return
-    if (!confirm('Slette avtale?')) return
+  if (!selected) return
+  if (!confirm('Slette avtale?')) return
 
-    await fetch('/api/events/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        calendarId: selected.calendarId,
-        eventId: selected.event.id,
-      }),
-    })
+  await fetch('/api/events/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      calendarId: selected.calendarId,
+      eventId: selected.event.id,
+    }),
+  })
 
-    setModalOpen(false)
-    setSelected(null)
-    setNow(new Date())
-  }
+  setSelected(null)
+  setModalOpen(false)
+
+  // 🚀 Ikke hopp til dagens uke — bare last inn igjen aktiv uke
+  refreshWeek()
+}
+
 
   const modalStyle: React.CSSProperties = {
     position: 'fixed',
