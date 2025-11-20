@@ -75,6 +75,7 @@ export default function Page() {
   const [selected, setSelected] = useState<SelectedEvent>(null)
   
   const [formCalId, setFormCalId] = useState('')
+
   const [form, setForm] = useState({
     summary: '',
     date: '',
@@ -91,6 +92,10 @@ export default function Page() {
   const [weekDateInput, setWeekDateInput] = useState('')
   const touchStartX = useRef(0)
   const touchEndX = useRef(0)
+  const [fullView, setFullView] = useState(false)
+
+    // for multi-kalender i modalen (kun ved NY aktivitet)
+  const [selectedCalIds, setSelectedCalIds] = useState<string[]>([])
 
 
   // --- STYLE OBJECTS ---
@@ -154,7 +159,7 @@ export default function Page() {
       if (r.ok) {
         let data = (await r.json()) as Cal[]
 
-        const ønsket = ['Emmelin', 'Martine', 'Fillip', 'Frida', 'Alex', 'Diverse']
+        const ønsket = ['Fillip', 'Emmelin', 'Martine', 'Frida', 'Alex', 'Diverse']
         data = data.filter((c) => ønsket.includes(c.summary))
         data.sort((a, b) => ønsket.indexOf(a.summary) - ønsket.indexOf(b.summary))
 
@@ -214,21 +219,21 @@ export default function Page() {
   }
 
   function openNewModalForDate(calId: string, date: Date) {
-  const safe = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+    const safe = new Date(date.getFullYear(), date.getMonth(), date.getDate())
 
-  setSelected(null)
-  setFormCalId(calId)
-  setForm({
-    summary: '',
-    date: toDateInput(safe),  
-    start: '00:00',
-    end: '23:59',
-    allDay: true,
-    location: '',
-    description: '',
-  })
-  setModalOpen(true)
-}
+    setSelected(null)
+    setFormCalId(calId)
+    setForm({
+      summary: '',
+      date: toDateInput(safe),  
+      start: '00:00',
+      end: '23:59',
+      allDay: true,
+      location: '',
+      description: '',
+    })
+    setModalOpen(true)
+  }
 
   // On selecting an existing event
   function onSelectEvent(calendarId: string, ev: GEvent) {
@@ -284,59 +289,68 @@ export default function Page() {
 }
 
   // Create event
-async function createEvent(e: React.FormEvent) {
-  e.preventDefault()
-  if (!formCalId || !form.date) return
+  async function createEvent(e: React.FormEvent) {
+    e.preventDefault()
+    if (!form.date) return
 
-  // Bygg datoer
-  const base = new Date(form.date + 'T00:00:00')
-  const start = new Date(base)
-  const end = new Date(base)
+    // sørg for at minst én kalender er valgt
+    const targets = selectedCalIds.length
+      ? selectedCalIds
+      : (cals[0] ? [cals[0].id] : [])
 
-  if (!form.allDay) {
-    const [sh, sm] = form.start.split(':').map(Number)
-    const [eh, em] = form.end.split(':').map(Number)
-    start.setHours(sh, sm, 0, 0)
-    end.setHours(eh, em, 0, 0)
+    if (!targets.length) {
+      alert('Velg minst én kalender/person')
+      return
+    }
+
+    const base = new Date(form.date + 'T00:00:00')
+    const start = new Date(base)
+    const end = new Date(base)
+
+    if (!form.allDay) {
+      const [sh, sm] = form.start.split(':').map(Number)
+      const [eh, em] = form.end.split(':').map(Number)
+      start.setHours(sh, sm, 0, 0)
+      end.setHours(eh, em, 0, 0)
+    }
+
+    const common = {
+      summary: form.summary || 'Aktivitet',
+      description: form.description,
+      location: form.location,
+      startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
+      endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
+      allDay: form.allDay,
+    }
+
+    // opprett i ALLE valgte kalendre
+    await Promise.all(
+      targets.map((calId) =>
+        fetch('/api/events/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...common, calendarId: calId }),
+        })
+      )
+    )
+
+    setModalOpen(false)
+    setSelected(null)
+    setForm({
+      summary: '',
+      description: '',
+      location: '',
+      date: '',
+      start: '00:00',
+      end: '23:59',
+      allDay: true,
+    })
+    setSelectedCalIds([])
+
+    // last inn hendelser på nytt i AKTIV uke
+    refreshWeek()
   }
 
-  const payload = {
-    calendarId: formCalId,
-    summary: form.summary || 'Aktivitet',
-    description: form.description,
-    location: form.location,
-    startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
-    endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
-    allDay: form.allDay,
-  }
-
-  await fetch('/api/events/create', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-
-  // 🔥 Viktig: IKKE bytt uke lenger
-  // setNow(new Date()) ← fjernet!
-
-  // 🔄 Lukk modal
-  setModalOpen(false)
-
-  // 🧹 Nullstill form når modal lukkes
-  setSelected(null)
-  setForm({
-    summary: '',
-    description: '',
-    location: '',
-    date: '',
-    start: '00:00',
-    end: '23:59',
-    allDay: true,
-  })
-
-  // 🔄 Last inn uken på nytt uten å endre uke
-  refreshWeek()
-}
 
 
   // Update existing
@@ -527,12 +541,21 @@ async function createEvent(e: React.FormEvent) {
         onClick={() => {
           setSelected(null)
           setResetOnOpen(true)
+          setSelectedCalIds(cals[0] ? [cals[0].id] : [])
           setModalOpen(true)
         }}
         style={btnSmall}
       >
         Ny aktivitet
       </button>
+
+      <button
+        onClick={() => setFullView((v) => !v)}
+        style={btnSmall}
+      >
+        {fullView ? 'Skjul fullkalender' : 'Vis kalender samlet'}
+      </button>
+
 
       {/* LOGG INN/UT */}
       <div style={{ marginLeft: 'auto' }}>
@@ -720,21 +743,64 @@ async function createEvent(e: React.FormEvent) {
             style={{ display: 'grid', gap: 10 }}
           >
             {/* KALENDER / PERSON */}
-            <label>
-              Kalender / Person
-              <select
-                value={formCalId}
-                onChange={(e) => setFormCalId(e.target.value)}
-                required
-                style={inputStyle}
-              >
-                {cals.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.summary}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {/* Kalender / Person – multi ved NY, read-only ved REDIGER */}
+            {!selected ? (
+              <div>
+                <div style={{ marginBottom: 4 }}>Kalender / Person</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {cals.map((c) => {
+                    const checked = selectedCalIds.includes(c.id)
+                    return (
+                      <label
+                        key={c.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: '4px 8px',
+                          borderRadius: 999,
+                          border: '1px solid #30363d',
+                          background: checked ? '#1f2937' : '#020617',
+                          cursor: 'pointer',
+                          fontSize: 13,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            setSelectedCalIds((prev) =>
+                              prev.includes(c.id)
+                                ? prev.filter((id) => id !== c.id)
+                                : [...prev, c.id]
+                            )
+                          }}
+                        />
+                        {c.summary}
+                      </label>
+                    )
+                  })}
+                </div>
+              </div>
+            ) : (
+          <div style={{ marginBottom: 8 }}>
+            <div style={{ marginBottom: 4 }}>Kalender / Person</div>
+            <div
+              style={{
+                padding: '4px 8px',
+                borderRadius: 6,
+                border: '1px solid #30363d',
+                background: '#020617',
+              }}
+            >
+              {
+                cals.find((c) => c.id === selected.calendarId)?.summary ??
+                'Ukjent kalender'
+              }
+            </div>
+          </div>
+        )}
+
 
             {/* DATO */}
             <label>
@@ -838,7 +904,8 @@ async function createEvent(e: React.FormEvent) {
     )}
 
     {/* ⭐ KALENDER-SEKSJONER */}
-    {authed && (
+    {/* KALENDER-SEKSJONER */}
+    {authed && !fullView && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {cals.map((cal) => {
           const evs = eventsByCal[cal.id] || []
@@ -854,125 +921,137 @@ async function createEvent(e: React.FormEvent) {
                 background: '#0d1117',
               }}
             >
-              <h2
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  fontSize: 16,
-                }}
-              >
-                <div
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: 999,
-                    background: color,
-                  }}
-                />
-                {cal.summary}
-              </h2>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
-                  gap: 6,
-                }}
-              >
-                {weekDays.map((d) => {
-                  const key = d.toISOString().slice(0, 10)
-                  const today =
-                    new Date().toDateString() === d.toDateString()
-
-                  const dayEvents = evs.filter((e) => {
-                    const s = e.start?.dateTime || e.start?.date
-                    if (!s) return false
-                    const ds = new Date(s)
-                    return (
-                      ds.getFullYear() === d.getFullYear() &&
-                      ds.getMonth() === d.getMonth() &&
-                      ds.getDate() === d.getDate()
-                    )
-                  })
-
-                  return (
-                    <div
-                      key={key}
-                      onClick={() => openNewModalForDate(cal.id, d)}
-                      style={{
-                        border: today
-                          ? `2px solid ${color}`
-                          : '1px solid #30363d',
-                        borderRadius: 8,
-                        padding: 6,
-                        minHeight: 100,
-                        background: today ? '#161b22' : '#0d1117',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div
-                        style={{
-                          fontWeight: 700,
-                          marginBottom: 4,
-                          fontSize: 13,
-                        }}
-                      >
-                        {d.toLocaleDateString('no-NO', {
-                          weekday: 'short',
-                          day: '2-digit',
-                          month: 'short',
-                        })}
-                      </div>
-
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 4,
-                        }}
-                      >
-                        {dayEvents.map((e) => (
-                          <div
-                            key={e.id}
-                            onClick={(ev) => {
-                              ev.stopPropagation()
-                              onSelectEvent(cal.id, e)
-                            }}
-                            style={{
-                              border: '1px solid #30363d',
-                              borderRadius: 6,
-                              padding: '4px 6px',
-                              background: '#1f6feb',
-                              color: '#ffffff',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <div
-                              style={{
-                                fontWeight: 600,
-                                fontSize: 12,
-                              }}
-                            >
-                              {e.summary}
-                            </div>
-                            <div style={{ fontSize: 11 }}>
-                              {e.start.dateTime
-                                ? fmtTime(new Date(e.start.dateTime))
-                                : 'Hele dagen'}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+              {/* ... DIN EKSISTERENDE PERSON-VISNING HER ... */}
             </div>
           )
         })}
       </div>
     )}
+
+{authed && fullView && (
+  <div
+    style={{
+      marginTop: 8,
+      overflowX: 'auto',
+    }}
+  >
+    <table
+      style={{
+        borderCollapse: 'collapse',
+        width: '100%',
+        minWidth: 600,
+        fontSize: 14,
+      }}
+    >
+      <thead>
+        <tr>
+          <th
+            style={{
+              border: '1px solid #4b5563',
+              padding: '6px 8px',
+              textAlign: 'left',
+              background: '#111827',
+            }}
+          >
+            Uke: {weekNumber}
+          </th>
+          {cals.map((cal) => (
+            <th
+              key={cal.id}
+              style={{
+                border: '1px solid #4b5563',
+                padding: '6px 8px',
+                textAlign: 'center',
+                background: '#111827',
+              }}
+            >
+              {cal.summary}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {weekDays.map((d) => (
+          <tr key={d.toISOString()}>
+            {/* Første kolonne: dag + dato */}
+            <td
+              style={{
+                border: '1px solid #4b5563',
+                padding: '6px 8px',
+                background: '#020617',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {d.toLocaleDateString('no-NO', {
+                weekday: 'long',
+                day: '2-digit',
+                month: 'short',
+              })}
+            </td>
+
+            {/* En kolonne per person */}
+            {cals.map((cal) => {
+              const evs = eventsByCal[cal.id] || []
+              const dayEvents = evs.filter((e: any) => {
+                const s = e.start?.dateTime || e.start?.date
+                if (!s) return false
+                const ds = new Date(s)
+                return (
+                  ds.getFullYear() === d.getFullYear() &&
+                  ds.getMonth() === d.getMonth() &&
+                  ds.getDate() === d.getDate()
+                )
+              })
+
+              return (
+                <td
+                  key={cal.id + d.toISOString()}
+                  onClick={() => openNewModalForDate(cal.id, d)}
+                  style={{
+                    border: '1px solid #4b5563',
+                    padding: '4px 6px',
+                    minWidth: 80,
+                    cursor: 'pointer',
+                    verticalAlign: 'top',
+                  }}
+                >
+                  {dayEvents.map((e: any) => (
+                    <div
+                      key={e.id}
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        onSelectEvent(cal.id, e)
+                      }}
+                      style={{
+                        marginBottom: 4,
+                        padding: '2px 4px',
+                        borderRadius: 4,
+                        border: '1px solid #30363d',
+                        background: '#1f2937',
+                        color: '#f9fafb',
+                        fontSize: 12,
+                      }}
+                    >
+                      <div style={{ fontWeight: 600 }}>
+                        {e.summary}
+                      </div>
+                      <div style={{ fontSize: 11 }}>
+                        {e.start.dateTime
+                          ? fmtTime(new Date(e.start.dateTime))
+                          : 'Hele dagen'}
+                      </div>
+                    </div>
+                  ))}
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+)}
+
   </div>
 )
 
