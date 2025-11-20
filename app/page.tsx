@@ -75,6 +75,15 @@ export default function Page() {
   const [selected, setSelected] = useState<SelectedEvent>(null)
   
   const [formCalId, setFormCalId] = useState('')
+  const [formCalIds, setFormCalIds] = useState<string[]>([])
+
+  useEffect(() => {
+  if (formCalIds.length > 0) {
+    setFormCalId(formCalIds[0])
+  } else {
+    setFormCalId('')
+  }
+    }, [formCalIds])
 
   const [form, setForm] = useState({
     summary: '',
@@ -219,21 +228,26 @@ export default function Page() {
   }
 
   function openNewModalForDate(calId: string, date: Date) {
-    const safe = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+  const safe = new Date(date.getFullYear(), date.getMonth(), date.getDate())
 
-    setSelected(null)
-    setFormCalId(calId)
-    setForm({
-      summary: '',
-      date: toDateInput(safe),  
-      start: '00:00',
-      end: '23:59',
-      allDay: true,
-      location: '',
-      description: '',
-    })
-    setModalOpen(true)
-  }
+  setSelected(null)
+
+  // 🔥 Flervalg: sett kun denne personen som valgt
+  setFormCalIds([calId])
+
+  setForm({
+    summary: '',
+    date: toDateInput(safe),
+    start: '00:00',
+    end: '23:59',
+    allDay: true,
+    location: '',
+    description: '',
+  })
+
+  setModalOpen(true)
+}
+
 
   // On selecting an existing event
   function onSelectEvent(calendarId: string, ev: GEvent) {
