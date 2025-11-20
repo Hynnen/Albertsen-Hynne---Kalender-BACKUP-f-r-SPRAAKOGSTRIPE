@@ -449,9 +449,11 @@ export default function Page() {
 
     // ⭐ SWIPE START
     onTouchStart={(e) => {
+      return // deaktiver swipe
       touchStartX.current = e.changedTouches[0].clientX
     }}
     onTouchEnd={(e) => {
+      return // deaktiver swipe
       touchEndX.current = e.changedTouches[0].clientX
       const diff = touchEndX.current - touchStartX.current
 
@@ -921,7 +923,124 @@ export default function Page() {
                 background: '#0d1117',
               }}
             >
-              {/* ... DIN EKSISTERENDE PERSON-VISNING HER ... */}
+                            {/* HEADER FOR PERSON */}
+              <h2
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  fontSize: 16,
+                }}
+              >
+                <div
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 999,
+                    background: color,
+                  }}
+                />
+                {cal.summary}
+              </h2>
+
+              {/* DAGSRUTER FOR PERSON */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
+                  gap: 6,
+                }}
+              >
+                {weekDays.map((d) => {
+                  const key = d.toISOString().slice(0, 10)
+                  const today =
+                    new Date().toDateString() === d.toDateString()
+
+                  const dayEvents = evs.filter((e: any) => {
+                    const s = e.start?.dateTime || e.start?.date
+                    if (!s) return false
+                    const ds = new Date(s)
+                    return (
+                      ds.getFullYear() === d.getFullYear() &&
+                      ds.getMonth() === d.getMonth() &&
+                      ds.getDate() === d.getDate()
+                    )
+                  })
+
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => openNewModalForDate(cal.id, d)}
+                      style={{
+                        border: today
+                          ? `2px solid ${color}`
+                          : '1px solid #30363d',
+                        borderRadius: 8,
+                        padding: 6,
+                        minHeight: 100,
+                        background: today ? '#161b22' : '#0d1117',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          marginBottom: 4,
+                          fontSize: 13,
+                        }}
+                      >
+                        {d.toLocaleDateString('no-NO', {
+                          weekday: 'short',
+                          day: '2-digit',
+                          month: 'short',
+                        })}
+                      </div>
+
+                      {/* EVENTS FOR THIS DAY */}
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                        }}
+                      >
+                        {dayEvents.map((e: any) => (
+                          <div
+                            key={e.id}
+                            onClick={(ev) => {
+                              ev.stopPropagation()
+                              onSelectEvent(cal.id, e)
+                            }}
+                            style={{
+                              border: '1px solid #30363d',
+                              borderRadius: 6,
+                              padding: '4px 6px',
+                              background: '#1f6feb',
+                              color: '#ffffff',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontWeight: 600,
+                                fontSize: 12,
+                              }}
+                            >
+                              {e.summary}
+                            </div>
+                            <div style={{ fontSize: 11 }}>
+                              {e.start.dateTime
+                                ? fmtTime(new Date(e.start.dateTime))
+                                : 'Hele dagen'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
             </div>
           )
         })}
