@@ -233,7 +233,7 @@ export default function Page() {
   setSelected(null)
 
   // 🔥 Flervalg: sett kun denne personen som valgt
-  setFormCalIds([calId])
+  setSelectedCalIds([calId])
 
   setForm({
     summary: '',
