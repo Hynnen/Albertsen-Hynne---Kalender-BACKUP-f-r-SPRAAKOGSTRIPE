@@ -1,5 +1,5 @@
 'use client'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState, useRef } from 'react'
 
 type Cal = { id: string; summary: string; primary?: boolean; backgroundColor?: string }
 type GEvent = any
@@ -89,6 +89,8 @@ export default function Page() {
   const [showWeekPicker, setShowWeekPicker] = useState(false)
   const [weekInput, setWeekInput] = useState('')
   const [weekDateInput, setWeekDateInput] = useState('')
+  const touchStartX = useRef(0)
+  const touchEndX = useRef(0)
 
 
   // --- STYLE OBJECTS ---
@@ -258,42 +260,84 @@ export default function Page() {
     setModalOpen(true)
   }
 
-  // Create event
-  async function createEvent(e: React.FormEvent) {
-    e.preventDefault()
-    if (!formCalId || !form.date) return
+  function refreshWeek() {
+  const s = startOfWeek(now)
+  const e = new Date(s)
+  e.setDate(s.getDate() + 7)
 
-    const base = new Date(form.date + 'T00:00:00')
-    const start = new Date(base)
-    const end = new Date(base)
+  Promise.all(
+    cals.map(async (cal) => {
+      const params = new URLSearchParams({
+        timeMin: s.toISOString(),
+        timeMax: e.toISOString(),
+        calendarId: cal.id,
+      })
 
-    if (!form.allDay) {
-      const [sh, sm] = form.start.split(':').map(Number)
-      const [eh, em] = form.end.split(':').map(Number)
-      start.setHours(sh, sm, 0, 0)
-      end.setHours(eh, em, 0, 0)
-    }
-
-    const payload = {
-      calendarId: formCalId,
-      summary: form.summary || 'Aktivitet',
-      description: form.description,
-      location: form.location,
-      startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
-      endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
-      allDay: form.allDay,
-    }
-
-    await fetch('/api/events/create', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      const r = await fetch('/api/events/list?' + params.toString())
+      return [cal.id, r.ok ? await r.json() : []] as [string, GEvent[]]
     })
+  ).then((items) => {
+    const map: Record<string, GEvent[]> = {}
+    items.forEach(([id, ev]) => (map[id] = ev))
+    setEventsByCal(map)
+  })
+}
 
-    setModalOpen(false)
-    setSelected(null)
-    setNow(new Date())
+  // Create event
+async function createEvent(e: React.FormEvent) {
+  e.preventDefault()
+  if (!formCalId || !form.date) return
+
+  // Bygg datoer
+  const base = new Date(form.date + 'T00:00:00')
+  const start = new Date(base)
+  const end = new Date(base)
+
+  if (!form.allDay) {
+    const [sh, sm] = form.start.split(':').map(Number)
+    const [eh, em] = form.end.split(':').map(Number)
+    start.setHours(sh, sm, 0, 0)
+    end.setHours(eh, em, 0, 0)
   }
+
+  const payload = {
+    calendarId: formCalId,
+    summary: form.summary || 'Aktivitet',
+    description: form.description,
+    location: form.location,
+    startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
+    endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
+    allDay: form.allDay,
+  }
+
+  await fetch('/api/events/create', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  // 🔥 Viktig: IKKE bytt uke lenger
+  // setNow(new Date()) ← fjernet!
+
+  // 🔄 Lukk modal
+  setModalOpen(false)
+
+  // 🧹 Nullstill form når modal lukkes
+  setSelected(null)
+  setForm({
+    summary: '',
+    description: '',
+    location: '',
+    date: '',
+    start: '00:00',
+    end: '23:59',
+    allDay: true,
+  })
+
+  // 🔄 Last inn uken på nytt uten å endre uke
+  refreshWeek()
+}
+
 
   // Update existing
   async function updateEvent(e: React.FormEvent) {
@@ -383,6 +427,34 @@ export default function Page() {
       maxWidth: 1400,
       margin: '0 auto',
     }}
+
+    // ⭐ SWIPE START
+    onTouchStart={(e) => {
+      touchStartX.current = e.changedTouches[0].clientX
+    }}
+    onTouchEnd={(e) => {
+      touchEndX.current = e.changedTouches[0].clientX
+      const diff = touchEndX.current - touchStartX.current
+
+      if (Math.abs(diff) > 60) {
+        if (diff < 0) {
+          // swipe left -> neste uke
+          setNow((d) => {
+            const n = new Date(d)
+            n.setDate(n.getDate() + 7)
+            return n
+          })
+        } else {
+          // swipe right -> forrige uke
+          setNow((d) => {
+            const n = new Date(d)
+            n.setDate(n.getDate() - 7)
+            return n
+          })
+        }
+      }
+    }}
+    // ⭐ SWIPE SLUTT
   >
 
     {/* TOP BAR */}
