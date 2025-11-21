@@ -268,56 +268,43 @@ export default function Page() {
 
   // ---- VELG EKSISTERENDE EVENT (REDIGER) ----
   function onSelectEvent(calendarId: string, ev: GEvent) {
-  setSelected({ event: ev, calendarId });
+    setSelected({ event: ev, calendarId })
 
-  // 🔥 NY korrekt heldag-sjekk
-  const isAllDay =
-    !!ev.start?.date &&
-    !!ev.end?.date &&
-    ev.end.date !== ev.start.date;
+    const isAllDay = !!ev.start?.date && !!ev.end?.date
 
-  let st: Date;
-  let en: Date;
+    let st: Date
+    let en: Date
 
-  if (isAllDay) {
-    st = parseGoogleDateOnly(ev.start.date);
-    en = parseGoogleDateOnly(ev.end.date);
-    en.setDate(en.getDate() - 1); // Google gir end = dagen etter
-  } else if (ev.start.dateTime) {
-    st = new Date(ev.start.dateTime);
-    en = new Date(ev.end.dateTime);
-  } else {
-    // fallback (gamle feilformat-eventer)
-    st = parseGoogleDateOnly(ev.start.date);
-    en = parseGoogleDateOnly(ev.end.date);
+    if (isAllDay) {
+      // All-day: Google bruker end.date = dagen ETTER
+      st = new Date(ev.start.date + "T00:00:00")
+      en = new Date(ev.end.date + "T00:00:00")
+      en.setDate(en.getDate() - 1)
+    } else {
+      st = new Date(ev.start.dateTime)
+      en = new Date(ev.end.dateTime)
+    }
+
+    setSelectedCalIds([calendarId])
+
+    setForm({
+      summary: ev.summary || "",
+      date: toDateInput(st),
+      endDate: toDateInput(en),
+      start: isAllDay
+        ? "00:00"
+        : `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`,
+      end: isAllDay
+        ? "23:59"
+        : `${String(en.getHours()).padStart(2, "0")}:${String(en.getMinutes()).padStart(2, "0")}`,
+      allDay: isAllDay,
+      location: ev.location || "",
+      description: ev.description || "",
+    })
+
+    setModalOpen(true)
   }
 
-  setSelectedCalIds([calendarId]);
-
-  setForm({
-    summary: ev.summary || "",
-    date: toDateInput(st),
-    endDate: toDateInput(en),
-
-    start: isAllDay
-      ? "00:00"
-      : `${String(st.getHours()).padStart(2, "0")}:${String(
-          st.getMinutes()
-        ).padStart(2, "0")}`,
-
-    end: isAllDay
-      ? "23:59"
-      : `${String(en.getHours()).padStart(2, "0")}:${String(
-          en.getMinutes()
-        ).padStart(2, "0")}`,
-
-    allDay: isAllDay,
-    location: ev.location || "",
-    description: ev.description || "",
-  });
-
-  setModalOpen(true);
-  }
 
   // ---- CREATE EVENT (NY) ----
     async function createEvent(e: React.FormEvent) {
@@ -819,11 +806,35 @@ export default function Page() {
                 <input
                   type="checkbox"
                   checked={form.allDay}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, allDay: e.target.checked }))
-                  }
-                  style={{ marginLeft: 8 }}
+                  onChange={(e) => {
+                    const isAllDay = e.target.checked
+
+                    setForm((f) => {
+                      if (!isAllDay) {
+                        // Når heldag → timed
+                        const [sh, sm] = f.start.split(":").map(Number)
+                        const endH = Math.min(sh + 1, 23)
+
+                        return {
+                          ...f,
+                          allDay: false,
+                          endDate: f.date, // 🔥 sørg for at slutt-dato blir samme dag
+                          start: f.start || "12:00",
+                          end: `${String(endH).padStart(2, "0")}:${String(sm).padStart(2, "0")}`,
+                        }
+                      }
+
+                      // Timed → heldag
+                      return {
+                        ...f,
+                        allDay: true,
+                        start: "00:00",
+                        end: "23:59",
+                      }
+                    })
+                  }}
                 />
+
               </label>
 
               {/* Tid bare hvis ikke heldag */}
@@ -834,13 +845,20 @@ export default function Page() {
                     <input
                       type="time"
                       value={form.start}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, start: e.target.value }))
-                      }
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        const [h, m] = v.split(":").map(Number);
+                        const endH = Math.min(h + 1, 23);
+
+                        setForm((f) => ({
+                          ...f,
+                          start: v,
+                          end: `${String(endH).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
+                        }));
+                      }}
                       style={inputStyle}
                     />
                   </label>
-
                   <label>
                     Slutt
                     <input
