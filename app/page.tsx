@@ -307,8 +307,6 @@ export default function Page() {
     return
   }
 
-  if (!selectedCalIds.length || !form.date || !form.endDate) return
-
   const startDay = new Date(form.date + "T00:00:00")
   const endDay = new Date(form.endDate + "T00:00:00")
 
