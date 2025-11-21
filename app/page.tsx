@@ -332,7 +332,7 @@ export default function Page() {
 
     try {
       await Promise.all(
-        selectedCalIds.map((cid: string) =>
+        selectedCalIds?.map((cid: string) =>
           fetch('/api/events/create', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -451,12 +451,8 @@ export default function Page() {
         margin: '0 auto',
       }}
       // swipe deaktivert, men koden ligger her hvis du vil aktivere senere
-      onTouchStart={() => {
-        return
-      }}
-      onTouchEnd={() => {
-        return
-      }}
+      onTouchStart={() => {}}
+      onTouchEnd={() => {}}
     >
       {/* TOP BAR */}
       <div
@@ -701,12 +697,13 @@ export default function Page() {
               style={{ display: 'grid', gap: 10 }}
             >
               {/* Kalender / Person */}
+              if (!authed || !cals.length) return <div>Laster...</div>
               {!selected ? (
                 <div>
                   <div style={{ marginBottom: 4 }}>Kalender / Person</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                     {cals.map((c) => {
-                      const checked = selectedCalIds.includes(c.id)
+                      const checked = selectedCalIds?.includes(c.id)
                       return (
                         <label
                           key={c.id}
@@ -1070,7 +1067,7 @@ export default function Page() {
             </thead>
             <tbody>
               {weekDays.map((d) => (
-                <tr key={d.toISOString()}>
+                <tr key={d.toDateString()}>
                   <td
                     style={{
                       border: '1px solid #4b5563',
@@ -1111,7 +1108,7 @@ export default function Page() {
 
                     return (
                       <td
-                        key={cal.id + d.toISOString()}
+                        key={cal.id + d.toDateString()}
                         onClick={() => openNewModalForDate(cal.id, d)}
                         style={{
                           border: '1px solid #4b5563',
