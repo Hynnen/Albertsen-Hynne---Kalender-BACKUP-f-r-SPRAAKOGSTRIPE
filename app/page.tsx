@@ -7,6 +7,52 @@ import React, {
   useRef,
   CSSProperties,
 } from 'react'
+const IconLeft = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+    viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
+    style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M15.75 19.5L8.25 12l7.5-7.5" />
+  </svg>
+)
+
+const IconRight = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+    viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
+    style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+  </svg>
+)
+
+const IconPlus = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+    viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
+    style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M12 4.5v15m7.5-7.5h-15" />
+  </svg>
+)
+
+const IconCalendarWeek = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+    viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
+    style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M8 2v4m8-4v4M3 9h18M5 9v10a2 2 0 002 2h10a2 2 0 002-2V9" />
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M7 13h10v4H7z" />
+  </svg>
+)
+
+const IconCalendarFull = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+    viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
+    style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M8 2v4m8-4v4M3 9h18M5 9v10a2 2 0 002 2h10a2 2 0 002-2V9" />
+  </svg>
+)
 
 type Cal = { id: string; summary: string; primary?: boolean; backgroundColor?: string }
 type GEvent = any
@@ -113,6 +159,19 @@ function toDateInput(d: Date) {
 }
 
 // -------- STYLING-OBJEKTER --------
+const btnIcon: CSSProperties = {
+  width: 44,
+  height: 44,
+  borderRadius: 999,
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  background: '#1a1f2b',
+  border: '1px solid #4b5563',
+  color: '#fff',
+  cursor: 'pointer',
+  padding: 0,
+};
 
 const btnSmall: CSSProperties = {
   marginLeft: 8,
@@ -523,7 +582,6 @@ export default function Page() {
         >
           I dag
         </button>
-
         <button
           onClick={() =>
             setNow((d) => {
@@ -532,9 +590,9 @@ export default function Page() {
               return n
             })
           }
-          style={btnSmall}
+          style={btnIcon}
         >
-          ← Forrige
+          {IconLeft}
         </button>
 
         <button
@@ -545,36 +603,23 @@ export default function Page() {
               return n
             })
           }
-          style={btnSmall}
+          style={btnIcon}
         >
-          Neste →
+          {IconRight}
         </button>
 
-        <button
-          onClick={openNewEmptyModal}
-          style={btnSmall}
-        >
-          Ny aktivitet
+        <button onClick={openNewEmptyModal} style={btnIcon}>
+          {IconPlus}
         </button>
 
         <button
           onClick={() => setFullView((v) => !v)}
-          style={btnSmall}
+          style={btnIcon}
         >
-          {fullView ? 'Skjul fullkalender' : 'Vis kalender samlet'}
+          {fullView ? IconCalendarFull : IconCalendarWeek}
         </button>
 
-        <div style={{ marginLeft: 'auto' }}>
-          {authed ? (
-            <button onClick={logout} style={btnSmall}>
-              Logg ut
-            </button>
-          ) : (
-            <button onClick={login} style={btnSmall}>
-              Logg inn
-            </button>
-          )}
-        </div>
+        
       </div>
 
       {/* UKEVELGER-MODAL */}
@@ -1185,6 +1230,18 @@ export default function Page() {
           </table>
         </div>
       )}
+      {/* LOGG UT/INN NEDERST */}
+      <div style={{ marginTop: 50, textAlign: 'center' }}>
+        {authed ? (
+          <button onClick={logout} style={btnSmall}>
+            Logg ut
+          </button>
+        ) : (
+          <button onClick={login} style={btnSmall}>
+            Logg inn
+          </button>
+        )}
+      </div>
     </div>
   )
 }
