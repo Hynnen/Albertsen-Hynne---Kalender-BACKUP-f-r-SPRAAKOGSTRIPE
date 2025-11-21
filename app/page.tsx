@@ -368,44 +368,47 @@ export default function Page() {
 
 
   // Update existing
-  async function updateEvent(e: React.FormEvent) {
-  e.preventDefault()
-  if (!selected) return
+    async function updateEvent(e: React.FormEvent) {
+      e.preventDefault()
+      if (!selected) return
 
-  const base = new Date(form.date + 'T00:00:00')
-  const start = new Date(base)
-  const end = new Date(base)
+      const d = new Date(form.date + "T00:00:00")
+      const start = new Date(d)
+      const end = new Date(d)
 
-  if (!form.allDay) {
-    const [sh, sm] = form.start.split(':').map(Number)
-    const [eh, em] = form.end.split(':').map(Number)
-    start.setHours(sh, sm, 0, 0)
-    end.setHours(eh, em, 0, 0)
-  }
+      if (!form.allDay) {
+        const [sh, sm] = form.start.split(":").map(Number)
+        const [eh, em] = form.end.split(":").map(Number)
+        start.setHours(sh, sm, 0, 0)
+        end.setHours(eh, em, 0, 0)
+      }
 
-  const payload = {
-    calendarId: selected.calendarId,
-    eventId: selected.event.id,
-    summary: form.summary || 'Aktivitet',
-    description: form.description,
-    location: form.location,
-    startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
-    endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
-    allDay: form.allDay,
-  }
+      const payload = {
+        calendarId: selected.calendarId,
+        eventId: selected.event.id,
+        summary: form.summary,
+        location: form.location,
+        description: form.description,
+        allDay: form.allDay,
+        startISO: form.allDay
+          ? form.date + "T00:00:00"
+          : isoLocal(start),
+        endISO: form.allDay
+          ? form.date + "T23:59:59"
+          : isoLocal(end),
+      }
 
-  await fetch('/api/events/update', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
+      await fetch("/api/events/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
 
-  setModalOpen(false)
-  setSelected(null)
+      setModalOpen(false)
+      setSelected(null)
+      refreshWeek()
+    }
 
-  // 🚀 Ikke hopp uke – bare oppdater visning
-  refreshWeek()
-}
 
   async function deleteEvent() {
   if (!selected) return
@@ -991,7 +994,8 @@ export default function Page() {
                           : '1px solid #30363d',
                         borderRadius: 8,
                         padding: 6,
-                        minHeight: 100,
+                        minHeight: 150,
+                        paddingBottom: 12,
                         background: today ? '#161b22' : '#0d1117',
                         cursor: 'pointer',
                       }}
@@ -1045,7 +1049,7 @@ export default function Page() {
                             <div style={{ fontSize: 11 }}>
                               {e.start.dateTime
                                 ? fmtTime(new Date(e.start.dateTime))
-                                : 'Hele dagen'}
+                                : ''}
                             </div>
                           </div>
                         ))}
@@ -1142,7 +1146,8 @@ export default function Page() {
                   onClick={() => openNewModalForDate(cal.id, d)}
                   style={{
                     border: '1px solid #4b5563',
-                    padding: '4px 6px',
+                    padding: '10px 6px 16px 6px', 
+                    minHeight: 120,
                     minWidth: 80,
                     cursor: 'pointer',
                     verticalAlign: 'top',
