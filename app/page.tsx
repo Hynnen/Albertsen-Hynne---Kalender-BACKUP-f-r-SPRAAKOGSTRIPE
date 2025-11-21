@@ -254,34 +254,37 @@ export default function Page() {
 
   // On selecting an existing event
   function onSelectEvent(calendarId: string, ev: GEvent) {
-    setSelected({ event: ev, calendarId })
+  setSelected({ event: ev, calendarId })
 
-    const st = ev.start.dateTime
-      ? new Date(ev.start.dateTime)
-      : new Date(ev.start.date + 'T00:00')
+  const st = ev.start.dateTime
+    ? new Date(ev.start.dateTime)
+    : new Date(ev.start.date + "T00:00")
 
-    const en = ev.end.dateTime
-      ? new Date(ev.end.dateTime)
-      : new Date(ev.end.date + 'T23:59')
+  const en = ev.end.dateTime
+    ? new Date(ev.end.dateTime)
+    : new Date(ev.end.date + "T23:59")
 
-    setFormCalId(calendarId)
-    setForm({
-      summary: ev.summary || '',
-      date: toDateInput(st),
-      endDate: toDateInput(en),
-      start: `${String(st.getHours()).padStart(2, '0')}:${String(
-        st.getMinutes()
-      ).padStart(2, '0')}`,
-      end: `${String(en.getHours()).padStart(2, '0')}:${String(
-        en.getMinutes()
-      ).padStart(2, '0')}`,
-      allDay: !!ev.start.date,
-      location: ev.location || '',
-      description: ev.description || '',
-    })
+  // 🔥 VIKTIG — sett valgt kalender korrekt
+  setSelectedCalIds([calendarId])
 
-    setModalOpen(true)
-  }
+  setForm({
+    summary: ev.summary || "",
+    date: toDateInput(st),
+    endDate: toDateInput(new Date(en.getTime() - (ev.start.date ? 86400000 : 0))),
+    start: `${String(st.getHours()).padStart(2, "0")}:${String(
+      st.getMinutes()
+    ).padStart(2, "0")}`,
+    end: `${String(en.getHours()).padStart(2, "0")}:${String(
+      en.getMinutes()
+    ).padStart(2, "0")}`,
+    allDay: !!ev.start.date,
+    location: ev.location || "",
+    description: ev.description || "",
+  })
+
+  setModalOpen(true)
+}
+
 
   function refreshWeek() {
   const s = startOfWeek(now)
@@ -309,6 +312,11 @@ export default function Page() {
   // Create event
   async function createEvent(e: React.FormEvent) {
   e.preventDefault()
+
+  if (!formCalIds.length) {
+  alert("Velg minst én person")
+    return
+  }
 
   if (!formCalIds.length || !form.date || !form.endDate) return
 
