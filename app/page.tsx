@@ -7,6 +7,45 @@ import React, {
   useRef,
   CSSProperties,
 } from 'react'
+
+const modalBackdrop: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(0,0,0,0.6)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 1000,
+  animation: 'fadeIn 0.15s ease-out',
+};
+
+const modalBoxAnimated: CSSProperties = {
+  background: '#0d1117',
+  border: '1px solid #30363d',
+  padding: 20,
+  borderRadius: 12,
+  width: '100%',
+  maxWidth: 380,
+  color: '#fff',
+  animation: 'scaleIn 0.18s ease-out',
+};
+
+// Keyframes (inline via style injection)
+if (typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.innerHTML = `
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes scaleIn {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
 const IconLeft = (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none"
     viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
@@ -556,11 +595,16 @@ export default function Page() {
       {/* TOP BAR */}
       <div
         style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 999,
+          background: '#010409',
+          padding: '10px 0 12px 0',
           display: 'flex',
-          gap: 8,
+          gap: 12,
           alignItems: 'center',
-          marginBottom: 12,
           flexWrap: 'wrap',
+          borderBottom: '1px solid #30363d',
         }}
       >
         <h1
@@ -770,9 +814,10 @@ export default function Page() {
       )}
 
       {/* NY / REDIGER MODAL */}
+      {/* NY / REDIGER MODAL */}
       {modalOpen && (
-        <div style={modalStyle}>
-          <div style={modalBox} onClick={(e) => e.stopPropagation()}>
+        <div style={modalBackdrop}>
+          <div style={modalBoxAnimated} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ marginTop: 0 }}>
               {selected ? 'Rediger aktivitet' : 'Ny aktivitet'}
             </h3>
@@ -1202,13 +1247,13 @@ export default function Page() {
                               onSelectEvent(cal.id, e)
                             }}
                             style={{
-                              marginBottom: 4,
-                              padding: '2px 4px',
-                              borderRadius: 4,
-                              border: '1px solid #30363d',
-                              background: '#1f2937',
-                              color: '#f9fafb',
+                              marginBottom: 6,
+                              padding: '4px 6px',
+                              borderRadius: 6,
+                              background: cal.backgroundColor || '#3b82f6',
+                              color: '#fff',
                               fontSize: 12,
+                              cursor: "pointer",
                             }}
                           >
                             <div style={{ fontWeight: 600 }}>
