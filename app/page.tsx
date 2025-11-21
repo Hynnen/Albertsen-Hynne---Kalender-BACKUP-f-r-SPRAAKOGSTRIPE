@@ -940,8 +940,13 @@ export default function Page() {
                         start = parseGoogleDateOnly(e.start.date)
                         end = parseGoogleDateOnly(e.end.date)
 
-                        // Google: all-day end.date = dagen etter → juster tilbake
-                        end.setDate(end.getDate() - 1)
+                        // Google all-day events: end.date = dagen etter (riktig format)
+                        // Gamle events: end.date = samme dato (feil format, men vi støtter det)
+                        if (end.getTime() !== start.getTime()) {
+                          // Riktig Google-format → trekk fra 1 dag
+                          end.setDate(end.getDate() - 1)
+                        }
+                        // Hvis start == end → IKKE trekk fra 1 → behandle som én-dags event
                       }
                       // 🔵 Event med klokkeslett (start.dateTime / end.dateTime)
                       else if (e.start.dateTime && e.end.dateTime) {
@@ -1107,7 +1112,14 @@ export default function Page() {
                       if (e.start.date && e.end.date) {
                         start = parseGoogleDateOnly(e.start.date)
                         end = parseGoogleDateOnly(e.end.date)
-                        end.setDate(end.getDate() - 1)
+
+                        // Google all-day events: end.date = dagen etter (riktig format)
+                        // Gamle events: end.date = samme dato (feil format, men vi støtter det)
+                        if (end.getTime() !== start.getTime()) {
+                          // Riktig Google-format → trekk fra 1 dag
+                          end.setDate(end.getDate() - 1)
+                        }
+                        // Hvis start == end → IKKE trekk fra 1 → behandle som én-dags event
                       } else if (e.start.dateTime && e.end.dateTime) {
                         start = new Date(e.start.dateTime)
                         end = new Date(e.end.dateTime)
