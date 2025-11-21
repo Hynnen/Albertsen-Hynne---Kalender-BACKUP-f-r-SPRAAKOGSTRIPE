@@ -168,7 +168,7 @@ export default function Page() {
       if (r.ok) {
         let data = (await r.json()) as Cal[]
 
-        const ønsket = ['Fillip', 'Emmelin', 'Martine', 'Frida', 'Alex', 'Diverse']
+        const ønsket = ['Fillip', 'Martine', 'Emmelin', 'Frida', 'Alex', 'Diverse']
         data = data.filter((c) => ønsket.includes(c.summary))
         data.sort((a, b) => ønsket.indexOf(a.summary) - ønsket.indexOf(b.summary))
 
