@@ -268,47 +268,55 @@ export default function Page() {
 
   // ---- VELG EKSISTERENDE EVENT (REDIGER) ----
   function onSelectEvent(calendarId: string, ev: GEvent) {
-    setSelected({ event: ev, calendarId })
+  setSelected({ event: ev, calendarId });
 
-    const hasAllDay = !!ev.start?.date && !!ev.end?.date
+  // 🔥 NY korrekt heldag-sjekk
+  const isAllDay =
+    !!ev.start?.date &&
+    !!ev.end?.date &&
+    ev.end.date !== ev.start.date;
 
-    let st: Date
-    let en: Date
+  let st: Date;
+  let en: Date;
 
-    if (ev.start.dateTime) {
-      st = new Date(ev.start.dateTime)
-    } else {
-      st = new Date(ev.start.date + 'T00:00:00')
-    }
+  if (isAllDay) {
+    st = parseGoogleDateOnly(ev.start.date);
+    en = parseGoogleDateOnly(ev.end.date);
+    en.setDate(en.getDate() - 1); // Google gir end = dagen etter
+  } else if (ev.start.dateTime) {
+    st = new Date(ev.start.dateTime);
+    en = new Date(ev.end.dateTime);
+  } else {
+    // fallback (gamle feilformat-eventer)
+    st = parseGoogleDateOnly(ev.start.date);
+    en = parseGoogleDateOnly(ev.end.date);
+  }
 
-    if (ev.end.dateTime) {
-      en = new Date(ev.end.dateTime)
-    } else {
-      en = new Date(ev.end.date + 'T00:00:00')
-      if (hasAllDay) {
-        // Google all-day: slutt-dagen er dagen etter → ta én dag tilbake
-        en.setDate(en.getDate() - 1)
-      }
-    }
+  setSelectedCalIds([calendarId]);
 
-    setSelectedCalIds([calendarId])
+  setForm({
+    summary: ev.summary || "",
+    date: toDateInput(st),
+    endDate: toDateInput(en),
 
-    setForm({
-      summary: ev.summary || '',
-      date: toDateInput(st),
-      endDate: toDateInput(en),
-      start: hasAllDay
-        ? '00:00'
-        : `${String(st.getHours()).padStart(2, '0')}:${String(st.getMinutes()).padStart(2, '0')}`,
-      end: hasAllDay
-        ? '23:59'
-        : `${String(en.getHours()).padStart(2, '0')}:${String(en.getMinutes()).padStart(2, '0')}`,
-      allDay: hasAllDay,
-      location: ev.location || '',
-      description: ev.description || '',
-    })
+    start: isAllDay
+      ? "00:00"
+      : `${String(st.getHours()).padStart(2, "0")}:${String(
+          st.getMinutes()
+        ).padStart(2, "0")}`,
 
-    setModalOpen(true)
+    end: isAllDay
+      ? "23:59"
+      : `${String(en.getHours()).padStart(2, "0")}:${String(
+          en.getMinutes()
+        ).padStart(2, "0")}`,
+
+    allDay: isAllDay,
+    location: ev.location || "",
+    description: ev.description || "",
+  });
+
+  setModalOpen(true);
   }
 
   // ---- CREATE EVENT (NY) ----
