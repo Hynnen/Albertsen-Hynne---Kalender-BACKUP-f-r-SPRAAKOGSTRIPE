@@ -312,45 +312,46 @@ export default function Page() {
   }
 
   // ---- CREATE EVENT (NY) ----
-  async function createEvent(e: React.FormEvent) {
+    async function createEvent(e: React.FormEvent) {
     e.preventDefault()
 
     if (!selectedCalIds.length) {
-      alert('Velg minst én person')
+      alert("Velg minst én person")
       return
     }
     if (!form.date) {
-      alert('Velg dato')
+      alert("Velg dato")
       return
     }
 
-    const startDay = new Date(form.date + 'T00:00:00')
-    const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
+    const startDay = new Date(form.date + "T00:00:00")
+    const endDay = new Date((form.endDate || form.date) + "T00:00:00")
 
     if (form.allDay) {
+      // Google: end-date = dagen etter
       endDay.setDate(endDay.getDate() + 1)
     } else {
-      const [sh, sm] = form.start.split(':').map(Number)
-      const [eh, em] = form.end.split(':').map(Number)
+      const [sh, sm] = form.start.split(":").map(Number)
+      const [eh, em] = form.end.split(":").map(Number)
       startDay.setHours(sh, sm, 0, 0)
       endDay.setHours(eh, em, 0, 0)
     }
 
     try {
       await Promise.all(
-        selectedCalIds?.map((cid: string) =>
-          fetch('/api/events/create', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+        selectedCalIds.map((cid) =>
+          fetch("/api/events/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               calendarId: cid,
-              summary: form.summary || 'Aktivitet',
-              description: form.description || '',
-              location: form.location || '',
+              summary: form.summary || "Aktivitet",
+              description: form.description || "",
+              location: form.location || "",
+              allDay: form.allDay,
               startISO: isoLocal(startDay),
               endISO: isoLocal(endDay),
-              allDay: form.allDay,
-            }),
+            })
           })
         )
       )
@@ -358,8 +359,8 @@ export default function Page() {
       setModalOpen(false)
       refreshWeek()
     } catch (err) {
-      console.error('Feil ved createEvent', err)
-      alert('Klarte ikke å lagre aktiviteten.')
+      console.error("Feil ved createEvent", err)
+      alert("Klarte ikke å lagre aktiviteten.")
     }
   }
 
