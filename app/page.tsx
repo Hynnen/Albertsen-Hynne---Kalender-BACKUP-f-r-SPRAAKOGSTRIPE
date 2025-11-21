@@ -726,7 +726,7 @@ export default function Page() {
 
       {/* NY / REDIGER MODAL */}
       {modalOpen && (
-        <div style={modalStyle} onClick={() => setModalOpen(false)}>
+        <div style={modalStyle}>
           <div style={modalBox} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ marginTop: 0 }}>
               {selected ? 'Rediger aktivitet' : 'Ny aktivitet'}
@@ -1142,7 +1142,7 @@ export default function Page() {
                         onClick={() => openNewModalForDate(cal.id, d)}
                         style={{
                           border: '1px solid #4b5563',
-                          padding: '10px 6px 16px 6px',
+                          padding: '10px 6px 30px 6px',
                           minHeight: 120,
                           minWidth: 80,
                           cursor: 'pointer',
