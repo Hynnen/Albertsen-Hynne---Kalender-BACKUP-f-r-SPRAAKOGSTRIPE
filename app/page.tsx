@@ -76,6 +76,12 @@ function toDateInput(d: Date) {
   return `${year}-${month}-${day}`
 }
 
+function parseGoogleDateOnly(dateStr: string) {
+  // "2025-11-20" → lokal midnatt, uten timezone-trøbbel
+  const [y, m, d] = dateStr.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 // -------- STYLING-OBJEKTER --------
 
 const btnSmall: CSSProperties = {
@@ -923,24 +929,29 @@ export default function Page() {
                     const today = new Date().toDateString() === d.toDateString()
 
                     const dayEvents = evs.filter((e: any) => {
-                      const startRaw = e.start?.dateTime || e.start?.date
-                      const endRaw = e.end?.dateTime || e.end?.date
-                      if (!startRaw || !endRaw) return false
+                      if (!e.start || !e.end) return false
 
-                      const start = new Date(startRaw)
-                      const end = new Date(endRaw)
+                      let start: Date
+                      let end: Date
 
-                      if (e.start?.date && e.end?.date) {
+                      // 🔵 All-day event (start.date / end.date)
+                      if (e.start.date && e.end.date) {
+                        start = parseGoogleDateOnly(e.start.date)
+                        end = parseGoogleDateOnly(e.end.date)
+
+                        // Google: all-day end.date = dagen etter → juster tilbake
                         end.setDate(end.getDate() - 1)
                       }
+                      // 🔵 Event med klokkeslett (start.dateTime / end.dateTime)
+                      else if (e.start.dateTime && e.end.dateTime) {
+                        start = new Date(e.start.dateTime)
+                        end = new Date(e.end.dateTime)
+                      } else {
+                        return false
+                      }
 
-                      // sjekk intervall
-                      const day = new Date(
-                        d.getFullYear(),
-                        d.getMonth(),
-                        d.getDate()
-                      )
-                      return day >= start && day <= end
+                      // Sjekk om valgt dag (d) ligger INNE i intervallet
+                      return d >= start && d <= end
                     })
 
                     return (
@@ -1087,23 +1098,23 @@ export default function Page() {
                     const evs = eventsByCal[cal.id] || []
 
                     const dayEvents = evs.filter((e: any) => {
-                      const startRaw = e.start?.dateTime || e.start?.date
-                      const endRaw = e.end?.dateTime || e.end?.date
-                      if (!startRaw || !endRaw) return false
+                      if (!e.start || !e.end) return false
 
-                      const start = new Date(startRaw)
-                      const end = new Date(endRaw)
+                      let start: Date
+                      let end: Date
 
-                      if (e.start?.date && e.end?.date) {
+                      if (e.start.date && e.end.date) {
+                        start = parseGoogleDateOnly(e.start.date)
+                        end = parseGoogleDateOnly(e.end.date)
                         end.setDate(end.getDate() - 1)
+                      } else if (e.start.dateTime && e.end.dateTime) {
+                        start = new Date(e.start.dateTime)
+                        end = new Date(e.end.dateTime)
+                      } else {
+                        return false
                       }
 
-                      const day = new Date(
-                        d.getFullYear(),
-                        d.getMonth(),
-                        d.getDate()
-                      )
-                      return day >= start && day <= end
+                      return d >= start && d <= end
                     })
 
                     return (
