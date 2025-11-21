@@ -88,6 +88,7 @@ export default function Page() {
   const [form, setForm] = useState({
     summary: '',
     date: '',
+    endDate: '',
     start: '00:00',
     end: '23:59',
     allDay: true,
@@ -143,6 +144,7 @@ export default function Page() {
       setForm({
         summary: '',
         date: '',
+        endDate: '',
         start: '17:00',
         end: '18:00',
         allDay: true,
@@ -238,6 +240,7 @@ export default function Page() {
   setForm({
     summary: '',
     date: toDateInput(safe),
+    endDate: toDateInput(safe),   // ← NYTT!
     start: '00:00',
     end: '23:59',
     allDay: true,
@@ -265,6 +268,7 @@ export default function Page() {
     setForm({
       summary: ev.summary || '',
       date: toDateInput(st),
+      endDate: toDateInput(en),
       start: `${String(st.getHours()).padStart(2, '0')}:${String(
         st.getMinutes()
       ).padStart(2, '0')}`,
@@ -304,66 +308,46 @@ export default function Page() {
 
   // Create event
   async function createEvent(e: React.FormEvent) {
-    e.preventDefault()
-    if (!form.date) return
+  e.preventDefault()
 
-    // sørg for at minst én kalender er valgt
-    const targets = selectedCalIds.length
-      ? selectedCalIds
-      : (cals[0] ? [cals[0].id] : [])
+  if (!formCalIds.length || !form.date || !form.endDate) return
 
-    if (!targets.length) {
-      alert('Velg minst én kalender/person')
-      return
-    }
+  const startDay = new Date(form.date + "T00:00:00")
+  const endDay = new Date(form.endDate + "T00:00:00")
 
-    const base = new Date(form.date + 'T00:00:00')
-    const start = new Date(base)
-    const end = new Date(base)
-
-    if (!form.allDay) {
-      const [sh, sm] = form.start.split(':').map(Number)
-      const [eh, em] = form.end.split(':').map(Number)
-      start.setHours(sh, sm, 0, 0)
-      end.setHours(eh, em, 0, 0)
-    }
-
-    const common = {
-      summary: form.summary || 'Aktivitet',
-      description: form.description,
-      location: form.location,
-      startISO: form.allDay ? form.date + 'T00:00:00' : isoLocal(start),
-      endISO: form.allDay ? form.date + 'T23:59:00' : isoLocal(end),
-      allDay: form.allDay,
-    }
-
-    // opprett i ALLE valgte kalendre
-    await Promise.all(
-      targets.map((calId) =>
-        fetch('/api/events/create', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ...common, calendarId: calId }),
-        })
-      )
-    )
-
-    setModalOpen(false)
-    setSelected(null)
-    setForm({
-      summary: '',
-      description: '',
-      location: '',
-      date: '',
-      start: '00:00',
-      end: '23:59',
-      allDay: true,
-    })
-    setSelectedCalIds([])
-
-    // last inn hendelser på nytt i AKTIV uke
-    refreshWeek()
+  // Google Calendar krever slutt = DAGEN ETTER ved heldag
+  if (form.allDay) {
+    endDay.setDate(endDay.getDate() + 1)
+  } else {
+    const [sh, sm] = form.start.split(':').map(Number)
+    const [eh, em] = form.end.split(':').map(Number)
+    startDay.setHours(sh, sm, 0, 0)
+    endDay.setHours(eh, em, 0, 0)
   }
+
+  // 🔥 Lag ett event per valgt kalender
+  await Promise.all(
+    formCalIds.map((cid) =>
+      fetch('/api/events/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          calendarId: cid,
+          summary: form.summary || 'Aktivitet',
+          description: form.description || '',
+          location: form.location || '',
+          startISO: isoLocal(startDay),
+          endISO: isoLocal(endDay),
+          allDay: form.allDay,
+        }),
+      })
+    )
+  )
+
+  setModalOpen(false)
+  refreshWeek()
+}
+
 
 
 
@@ -834,7 +818,16 @@ export default function Page() {
                 style={inputStyle}
               />
             </label>
-
+           <label>
+            Sluttdato
+            <input
+              type="date"
+              value={form.endDate}
+              onChange={(e) => setForm((f) => ({ ...f, endDate: e.target.value }))}
+              required
+              style={inputStyle}
+            />
+          </label>       
             {/* BESKRIVELSE */}
             <label>
               Beskrivelse
@@ -974,15 +967,24 @@ export default function Page() {
                     new Date().toDateString() === d.toDateString()
 
                   const dayEvents = evs.filter((e: any) => {
-                    const s = e.start?.dateTime || e.start?.date
-                    if (!s) return false
-                    const ds = new Date(s)
-                    return (
-                      ds.getFullYear() === d.getFullYear() &&
-                      ds.getMonth() === d.getMonth() &&
-                      ds.getDate() === d.getDate()
-                    )
+
+                    // Rå start/slutt fra Google
+                    const startRaw = e.start?.dateTime || e.start?.date
+                    const endRaw = e.end?.dateTime || e.end?.date
+                    if (!startRaw || !endRaw) return false
+
+                    const start = new Date(startRaw)
+                    const end = new Date(endRaw)
+
+                    // Google all-day events: end.date er alltid dagen etter → korriger
+                    if (e.start.date && e.end.date) {
+                      end.setDate(end.getDate() - 1)
+                    }
+
+                    // Sjekk om valgte dag (d) ligger innenfor event-intervallet
+                    return d >= start && d <= end
                   })
+
 
                   return (
                     <div
@@ -1130,15 +1132,24 @@ export default function Page() {
             {cals.map((cal) => {
               const evs = eventsByCal[cal.id] || []
               const dayEvents = evs.filter((e: any) => {
-                const s = e.start?.dateTime || e.start?.date
-                if (!s) return false
-                const ds = new Date(s)
-                return (
-                  ds.getFullYear() === d.getFullYear() &&
-                  ds.getMonth() === d.getMonth() &&
-                  ds.getDate() === d.getDate()
-                )
+
+                // Rå start/slutt fra Google
+                const startRaw = e.start?.dateTime || e.start?.date
+                const endRaw = e.end?.dateTime || e.end?.date
+                if (!startRaw || !endRaw) return false
+
+                const start = new Date(startRaw)
+                const end = new Date(endRaw)
+
+                // Google all-day events: end.date er alltid dagen etter → korriger
+                if (e.start.date && e.end.date) {
+                  end.setDate(end.getDate() - 1)
+                }
+
+                // Sjekk om valgte dag (d) ligger innenfor event-intervallet
+                return d >= start && d <= end
               })
+
 
               return (
                 <td
