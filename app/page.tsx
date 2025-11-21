@@ -13,6 +13,42 @@ type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
 
 // -------- HJELPEFUNKSJONER --------
+function parseGoogleDateOnly(dateStr: string) {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+// 🆕 Felles helper: regn ut [start, end) for et event
+function getEventRange(e: any): { start: Date; end: Date } | null {
+  if (!e.start || !e.end) return null
+
+  let start: Date
+  let end: Date
+
+  // All-day event
+  if (e.start.date && e.end.date) {
+    start = parseGoogleDateOnly(e.start.date)
+    end = parseGoogleDateOnly(e.end.date)
+
+    if (e.start.date === e.end.date) {
+      // Google / gamle events med samme dato: tolk som én dag
+      end = new Date(end.getTime() + 24 * 60 * 60 * 1000)
+    } else {
+      // Google-standard: end = dagen etter siste dag → bruk som [start, end)
+      // (ingen -1 lenger)
+    }
+  }
+  // Event med klokkeslett
+  else if (e.start.dateTime && e.end.dateTime) {
+    start = new Date(e.start.dateTime)
+    end = new Date(e.end.dateTime)
+  } else {
+    return null
+  }
+
+  return { start, end }
+}
+
 
 function startOfWeek(d: Date) {
   const n = new Date(d)
@@ -74,12 +110,6 @@ function toDateInput(d: Date) {
   const month = String(d.getMonth() + 1).padStart(2, '0')
   const day = String(d.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
-}
-
-function parseGoogleDateOnly(dateStr: string) {
-  // "2025-11-20" → lokal midnatt, uten timezone-trøbbel
-  const [y, m, d] = dateStr.split('-').map(Number)
-  return new Date(y, m - 1, d)
 }
 
 // -------- STYLING-OBJEKTER --------
@@ -962,40 +992,15 @@ export default function Page() {
                     const today = new Date().toDateString() === d.toDateString()
 
                     const dayEvents = evs.filter((e: any) => {
-                      if (!e.start || !e.end) return false
+                      const range = getEventRange(e)
+                      if (!range) return false
 
-                      let start: Date
-                      let end: Date
+                      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                      const dayEnd = new Date(dayStart)
+                      dayEnd.setDate(dayEnd.getDate() + 1)
 
-                      // 🔵 All-day event (start.date / end.date)
-                      if (e.start.date && e.end.date) {
-                        start = parseGoogleDateOnly(e.start.date)
-                        end = parseGoogleDateOnly(e.end.date)
-
-                        const diff = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
-
-                        if (diff === 1) {
-                          // Google all-day standard (slutt = dagen etter)
-                          end.setDate(end.getDate() - 1)
-                        } else if (diff === 0) {
-                          // All-day bare denne dagen → behold begge
-                          // Ikke trekk 1 dag!
-                        } else {
-                          // Rare tilfeller → behold som Google gir
-                          // (multidager: f.eks start 22, end 25)
-                          end.setDate(end.getDate() - 1)
-                        }
-                      }
-                      // 🔵 Event med klokkeslett (start.dateTime / end.dateTime)
-                      else if (e.start.dateTime && e.end.dateTime) {
-                        start = new Date(e.start.dateTime)
-                        end = new Date(e.end.dateTime)
-                      } else {
-                        return false
-                      }
-
-                      // Sjekk om valgt dag (d) ligger INNE i intervallet
-                      return d >= start && d <= end
+                      // Event vises hvis det overlapper dagen [dayStart, dayEnd)
+                      return range.start < dayEnd && range.end > dayStart
                     })
 
                     return (
@@ -1142,36 +1147,14 @@ export default function Page() {
                     const evs = eventsByCal[cal.id] || []
 
                     const dayEvents = evs.filter((e: any) => {
-                      if (!e.start || !e.end) return false
+                      const range = getEventRange(e)
+                      if (!range) return false
 
-                      let start: Date
-                      let end: Date
+                      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                      const dayEnd = new Date(dayStart)
+                      dayEnd.setDate(dayEnd.getDate() + 1)
 
-                      if (e.start.date && e.end.date) {
-                        start = parseGoogleDateOnly(e.start.date)
-                        end = parseGoogleDateOnly(e.end.date)
-
-                        const diff = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
-
-                        if (diff === 1) {
-                          // Google all-day standard (slutt = dagen etter)
-                          end.setDate(end.getDate() - 1)
-                        } else if (diff === 0) {
-                          // All-day bare denne dagen → behold begge
-                          // Ikke trekk 1 dag!
-                        } else {
-                          // Rare tilfeller → behold som Google gir
-                          // (multidager: f.eks start 22, end 25)
-                          end.setDate(end.getDate() - 1)
-                        }
-                      }else if (e.start.dateTime && e.end.dateTime) {
-                        start = new Date(e.start.dateTime)
-                        end = new Date(e.end.dateTime)
-                      } else {
-                        return false
-                      }
-
-                      return d >= start && d <= end
+                      return range.start < dayEnd && range.end > dayStart
                     })
 
                     return (
