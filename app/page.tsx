@@ -74,16 +74,6 @@ export default function Page() {
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
   
-  const [formCalId, setFormCalId] = useState('')
-  const [formCalIds, setFormCalIds] = useState<string[]>([])
-
-  useEffect(() => {
-  if (formCalIds.length > 0) {
-    setFormCalId(formCalIds[0])
-  } else {
-    setFormCalId('')
-  }
-    }, [formCalIds])
 
   const [form, setForm] = useState({
     summary: '',
@@ -176,7 +166,6 @@ export default function Page() {
 
         setCals(data)
         setAuthed(true)
-        if (data[0]) setFormCalId(data[0].id)
       } else {
         setAuthed(false)
       }
@@ -310,20 +299,19 @@ export default function Page() {
 }
 
   // Create event
-  async function createEvent(e: React.FormEvent) {
+ async function createEvent(e: React.FormEvent) {
   e.preventDefault()
 
-  if (!formCalIds.length) {
-  alert("Velg minst én person")
+  if (!selectedCalIds.length) {
+    alert("Velg minst én person")
     return
   }
 
-  if (!formCalIds.length || !form.date || !form.endDate) return
+  if (!selectedCalIds.length || !form.date || !form.endDate) return
 
   const startDay = new Date(form.date + "T00:00:00")
   const endDay = new Date(form.endDate + "T00:00:00")
 
-  // Google Calendar krever slutt = DAGEN ETTER ved heldag
   if (form.allDay) {
     endDay.setDate(endDay.getDate() + 1)
   } else {
@@ -333,9 +321,9 @@ export default function Page() {
     endDay.setHours(eh, em, 0, 0)
   }
 
-  // 🔥 Lag ett event per valgt kalender
+  // 🔥 Opprett ett event per kalender
   await Promise.all(
-    formCalIds.map((cid) =>
+    selectedCalIds.map((cid: string) =>
       fetch('/api/events/create', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -355,8 +343,6 @@ export default function Page() {
   setModalOpen(false)
   refreshWeek()
 }
-
-
 
 
   // Update existing
