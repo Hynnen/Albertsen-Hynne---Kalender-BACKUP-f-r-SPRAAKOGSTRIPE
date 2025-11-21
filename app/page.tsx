@@ -381,15 +381,22 @@ export default function Page() {
       endDay.setHours(eh, em, 0, 0)
     }
 
-    const payload = {
+    let payload: any = {
       calendarId: selected.calendarId,
       eventId: selected.event.id,
       summary: form.summary,
       location: form.location,
       description: form.description,
-      allDay: form.allDay,
-      startISO: isoLocal(startDay),
-      endISO: isoLocal(endDay),
+    }
+
+    if (form.allDay) {
+      payload.allDay = true
+      payload.startDate = form.date
+      payload.endDate = form.endDate || form.date
+    } else {
+      payload.allDay = false
+      payload.startISO = isoLocal(startDay)
+      payload.endISO = isoLocal(endDay)
     }
 
     await fetch('/api/events/update', {
@@ -704,7 +711,6 @@ export default function Page() {
               style={{ display: 'grid', gap: 10 }}
             >
               {/* Kalender / Person */}
-              if (!authed || !cals.length) return <div>Laster...</div>
               {!selected ? (
                 <div>
                   <div style={{ marginBottom: 4 }}>Kalender / Person</div>
@@ -1166,7 +1172,7 @@ export default function Page() {
                             <div style={{ fontSize: 11 }}>
                               {e.start.dateTime
                                 ? fmtTime(new Date(e.start.dateTime))
-                                : 'Hele dagen'}
+                                : ''}
                             </div>
                           </div>
                         ))}
