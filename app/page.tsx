@@ -972,13 +972,19 @@ export default function Page() {
                         start = parseGoogleDateOnly(e.start.date)
                         end = parseGoogleDateOnly(e.end.date)
 
-                        // Google all-day events: end.date = dagen etter (riktig format)
-                        // Gamle events: end.date = samme dato (feil format, men vi støtter det)
-                        if (end.getTime() !== start.getTime()) {
-                          // Riktig Google-format → trekk fra 1 dag
+                        const diff = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
+
+                        if (diff === 1) {
+                          // Google all-day standard (slutt = dagen etter)
+                          end.setDate(end.getDate() - 1)
+                        } else if (diff === 0) {
+                          // All-day bare denne dagen → behold begge
+                          // Ikke trekk 1 dag!
+                        } else {
+                          // Rare tilfeller → behold som Google gir
+                          // (multidager: f.eks start 22, end 25)
                           end.setDate(end.getDate() - 1)
                         }
-                        // Hvis start == end → IKKE trekk fra 1 → behandle som én-dags event
                       }
                       // 🔵 Event med klokkeslett (start.dateTime / end.dateTime)
                       else if (e.start.dateTime && e.end.dateTime) {
@@ -1145,14 +1151,20 @@ export default function Page() {
                         start = parseGoogleDateOnly(e.start.date)
                         end = parseGoogleDateOnly(e.end.date)
 
-                        // Google all-day events: end.date = dagen etter (riktig format)
-                        // Gamle events: end.date = samme dato (feil format, men vi støtter det)
-                        if (end.getTime() !== start.getTime()) {
-                          // Riktig Google-format → trekk fra 1 dag
+                        const diff = (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)
+
+                        if (diff === 1) {
+                          // Google all-day standard (slutt = dagen etter)
+                          end.setDate(end.getDate() - 1)
+                        } else if (diff === 0) {
+                          // All-day bare denne dagen → behold begge
+                          // Ikke trekk 1 dag!
+                        } else {
+                          // Rare tilfeller → behold som Google gir
+                          // (multidager: f.eks start 22, end 25)
                           end.setDate(end.getDate() - 1)
                         }
-                        // Hvis start == end → IKKE trekk fra 1 → behandle som én-dags event
-                      } else if (e.start.dateTime && e.end.dateTime) {
+                      }else if (e.start.dateTime && e.end.dateTime) {
                         start = new Date(e.start.dateTime)
                         end = new Date(e.end.dateTime)
                       } else {
