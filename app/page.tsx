@@ -172,6 +172,7 @@ export default function Page() {
   const [showWeekPicker, setShowWeekPicker] = useState(false)
   const [weekInput, setWeekInput] = useState('')
   const [weekDateInput, setWeekDateInput] = useState('')
+  const multiDay = form.date && form.endDate && form.date !== form.endDate
 
   const [fullView, setFullView] = useState(false)
 
@@ -798,7 +799,11 @@ export default function Page() {
                   type="date"
                   value={form.date}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, date: e.target.value }))
+                    setForm((f) => ({
+                      ...f,
+                      date: e.target.value,
+                      allDay: f.endDate && e.target.value !== f.endDate ? true : f.allDay,
+                    }))
                   }
                   required
                   style={inputStyle}
@@ -811,7 +816,11 @@ export default function Page() {
                   type="date"
                   value={form.endDate}
                   onChange={(e) =>
-                    setForm((f) => ({ ...f, endDate: e.target.value }))
+                    setForm((f) => ({
+                      ...f,
+                      endDate: e.target.value,
+                      allDay: f.date && e.target.value !== f.date ? true : f.allDay,
+                    }))
                   }
                   style={inputStyle}
                 />
@@ -831,64 +840,35 @@ export default function Page() {
               </label>
 
               {/* Hele dagen */}
-              <label>
-                Hele dagen
-                <input
-                  type="checkbox"
-                  checked={form.allDay}
-                  onChange={(e) => {
-                    const isAllDay = e.target.checked
-
-                    setForm((f) => {
-                      if (!isAllDay) {
-                        // Når heldag → timed
-                        const [sh, sm] = f.start.split(":").map(Number)
-                        const endH = Math.min(sh + 1, 23)
-
-                        return {
-                          ...f,
-                          allDay: false,
-                          endDate: f.date, // 🔥 sørg for at slutt-dato blir samme dag
-                          start: f.start || "12:00",
-                          end: `${String(endH).padStart(2, "0")}:${String(sm).padStart(2, "0")}`,
-                        }
-                      }
-
-                      // Timed → heldag
-                      return {
-                        ...f,
-                        allDay: true,
-                        start: "00:00",
-                        end: "23:59",
-                      }
-                    })
-                  }}
-                />
-
-              </label>
-
+              {/* Hele dagen — skjules hvis flerdagers */}
+              {!multiDay && (
+                <label>
+                  Hele dagen
+                  <input
+                    type="checkbox"
+                    checked={form.allDay}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, allDay: e.target.checked }))
+                    }
+                    style={{ marginLeft: 8 }}
+                  />
+                </label>
+              )}
               {/* Tid bare hvis ikke heldag */}
-              {!form.allDay && (
+              {!form.allDay && !multiDay && (
                 <>
                   <label>
                     Start
                     <input
                       type="time"
                       value={form.start}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        const [h, m] = v.split(":").map(Number);
-                        const endH = Math.min(h + 1, 23);
-
-                        setForm((f) => ({
-                          ...f,
-                          start: v,
-                          end: `${String(endH).padStart(2, "0")}:${String(m).padStart(2, "0")}`,
-                        }));
-                      }}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, start: e.target.value }))
+                      }
                       style={inputStyle}
                     />
                   </label>
+
                   <label>
                     Slutt
                     <input
@@ -902,7 +882,6 @@ export default function Page() {
                   </label>
                 </>
               )}
-
               {/* Sted (valgfritt) */}
               <label>
                 Sted
