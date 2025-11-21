@@ -299,18 +299,27 @@ export default function Page() {
 }
 
   // Create event
- async function createEvent(e: React.FormEvent) {
+async function createEvent(e: React.FormEvent) {
   e.preventDefault()
 
+  // 1) Må ha minst én kalender
   if (!selectedCalIds.length) {
-    alert("Velg minst én person")
+    alert('Velg minst én person')
     return
   }
 
-  const startDay = new Date(form.date + "T00:00:00")
-  const endDay = new Date(form.endDate + "T00:00:00")
+  // 2) Må ha startdato
+  if (!form.date) {
+    alert('Velg dato')
+    return
+  }
+
+  // 3) Hvis sluttdato ikke er satt → bruk samme som startdato
+  const startDay = new Date(form.date + 'T00:00:00')
+  const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
 
   if (form.allDay) {
+    // Google all-day → slutt er dagen etter
     endDay.setDate(endDay.getDate() + 1)
   } else {
     const [sh, sm] = form.start.split(':').map(Number)
@@ -319,29 +328,32 @@ export default function Page() {
     endDay.setHours(eh, em, 0, 0)
   }
 
-  // 🔥 Opprett ett event per kalender
-  await Promise.all(
-    selectedCalIds.map((cid: string) =>
-      fetch('/api/events/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          calendarId: cid,
-          summary: form.summary || 'Aktivitet',
-          description: form.description || '',
-          location: form.location || '',
-          startISO: isoLocal(startDay),
-          endISO: isoLocal(endDay),
-          allDay: form.allDay,
-        }),
-      })
+  try {
+    await Promise.all(
+      selectedCalIds.map((cid: string) =>
+        fetch('/api/events/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            calendarId: cid,
+            summary: form.summary || 'Aktivitet',
+            description: form.description || '',
+            location: form.location || '',
+            startISO: isoLocal(startDay),
+            endISO: isoLocal(endDay),
+            allDay: form.allDay,
+          }),
+        })
+      )
     )
-  )
 
-  setModalOpen(false)
-  refreshWeek()
+    setModalOpen(false)
+    refreshWeek()
+  } catch (err) {
+    console.error('Feil ved createEvent', err)
+    alert('Klarte ikke å lagre aktiviteten. Sjekk konsollen (F12 → Console).')
+  }
 }
-
 
   // Update existing
     async function updateEvent(e: React.FormEvent) {
