@@ -8,40 +8,73 @@ export async function POST(req: Request) {
       calendarId,
       eventId,
       summary,
-      location,
       description,
+      location,
       allDay,
       startISO,
       endISO,
+      startDate,
+      endDate,
     } = body;
+
+    if (!calendarId || !eventId) {
+      return NextResponse.json(
+        { error: "Missing calendarId or eventId" },
+        { status: 400 }
+      );
+    }
 
     const cal = await calendarClientFromCookie();
 
     const event: any = {
       summary,
-      location,
       description,
+      location,
     };
 
     if (allDay) {
-      const sd = startISO.slice(0, 10);
-      const ed = endISO.slice(0, 10);
+      if (!startDate || !endDate) {
+        return NextResponse.json(
+          { error: "Missing startDate/endDate for allDay event" },
+          { status: 400 }
+        );
+      }
 
-      event.start = { date: sd, timeZone: "Europe/Oslo" };
-      event.end = { date: ed, timeZone: "Europe/Oslo" };
+      event.start = {
+        date: startDate,
+        timeZone: "Europe/Oslo",
+      };
+      event.end = {
+        date: endDate,
+        timeZone: "Europe/Oslo",
+      };
     } else {
-      event.start = { dateTime: startISO, timeZone: "Europe/Oslo" };
-      event.end = { dateTime: endISO, timeZone: "Europe/Oslo" };
+      if (!startISO || !endISO) {
+        return NextResponse.json(
+          { error: "Missing startISO/endISO for timed event" },
+          { status: 400 }
+        );
+      }
+
+      event.start = {
+        dateTime: startISO,
+        timeZone: "Europe/Oslo",
+      };
+      event.end = {
+        dateTime: endISO,
+        timeZone: "Europe/Oslo",
+      };
     }
 
-    const res = await cal.events.patch({
+    const response = await cal.events.patch({
       calendarId,
       eventId,
       requestBody: event,
     });
 
-    return NextResponse.json(res.data);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 400 });
+    return NextResponse.json(response.data);
+  } catch (e: any) {
+    console.error("Update error:", e);
+    return NextResponse.json({ error: e.message }, { status: 400 });
   }
 }
