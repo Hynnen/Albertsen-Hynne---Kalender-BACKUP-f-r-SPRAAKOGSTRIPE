@@ -277,6 +277,71 @@ export default function Page() {
   const touchStartX = useRef(0)
   const touchEndX = useRef(0)
 
+  useEffect(() => {
+    let wakeLock: any = null;
+
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator && wakeLock == null) {
+          wakeLock = await (navigator as any).wakeLock.request("screen");
+          console.log("🔋 Wake Lock aktivert");
+
+          wakeLock.addEventListener("release", () => {
+            console.log("⚠️ Wake Lock mistet – prøver igjen");
+            wakeLock = null;
+            requestWakeLock();
+          });
+        }
+      } catch (err) {
+        console.warn("Wake lock feilet:", err);
+      }
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        console.log("🌙 Wake Lock avslått etter kl. 22");
+        wakeLock.release();
+        wakeLock = null;
+      }
+    }
+
+    // ---- AUTO RELOAD KLOKKEN 06:00 ----
+    function checkForMorningReload() {
+      const now = new Date();
+      const hours = now.getHours();
+      const minutes = now.getMinutes();
+
+      // Laster siden på EXACT 06:00 (minute = 0)
+      if (hours === 6 && minutes === 0) {
+        console.log("🔄 Automatisk reload kl 06:00");
+        window.location.reload();
+      }
+    }
+
+    // ---- MAIN LOOP (check hver 60 sek) ----
+    const loop = setInterval(() => {
+      const now = new Date();
+      const hour = now.getHours();
+
+      // Sjekk reload først
+      checkForMorningReload();
+
+      // Wake Lock tidsstyring
+      if (hour >= 22 || hour < 6) {
+        releaseWakeLock(); // natt
+      } else {
+        requestWakeLock(); // dag
+      }
+    }, 60 * 1000);
+
+    // Start umiddelbart
+    requestWakeLock();
+
+    return () => clearInterval(loop);
+  }, []);
+
+
+
   // ---- AUTOREFRESH HVER 15. MIN ----
   useEffect(() => {
     const id = setInterval(() => {
@@ -813,7 +878,6 @@ export default function Page() {
         </>
       )}
 
-      {/* NY / REDIGER MODAL */}
       {/* NY / REDIGER MODAL */}
       {modalOpen && (
         <div style={modalBackdrop}>
