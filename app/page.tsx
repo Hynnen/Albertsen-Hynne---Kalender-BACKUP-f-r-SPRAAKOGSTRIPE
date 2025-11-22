@@ -251,6 +251,7 @@ export default function Page() {
 
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [form, setForm] = useState({
     summary: '',
@@ -279,65 +280,78 @@ export default function Page() {
   const touchEndX = useRef(0)
 
   useEffect(() => {
-  let wakeLock: any = null;
+    let wakeLock: any = null;
 
-  async function requestWakeLock() {
-    try {
-      if ("wakeLock" in navigator && wakeLock == null) {
-        wakeLock = await (navigator as any).wakeLock.request("screen");
-        console.log("🔋 Wake Lock aktivert");
-        setWakeLockActive(true);
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
-        wakeLock.addEventListener("release", () => {
-          console.log("⚠️ Wake Lock mistet – prøver igjen");
-          wakeLock = null;
-          setWakeLockActive(false);
-          requestWakeLock();
-        });
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator && !isIOS) {
+          wakeLock = await (navigator as any).wakeLock.request("screen");
+          console.log("🔋 WakeLock aktivert");
+          setWakeLockActive(true);
+
+          wakeLock.addEventListener("release", () => {
+            console.log("⚠️ WakeLock mistet – prøver igjen");
+            setWakeLockActive(false);
+            requestWakeLock();
+          });
+        }
+      } catch (err) {
+        console.log("WakeLock feilet:", err);
+        setWakeLockActive(false);
       }
-    } catch (err) {
-      console.warn("Wake lock feilet:", err);
+    }
+
+    function startIOSVideoHack() {
+      if (!videoRef.current) return;
+
+      const v = videoRef.current;
+      const play = () => {
+        v.play().catch(() => {});
+      };
+
+      v.addEventListener("loadeddata", play);
+      play();
+
+      console.log("📱 iOS video-wakelock aktiv");
+      setWakeLockActive(true);
+
+      return () => v.removeEventListener("loadeddata", play);
+    }
+
+    function releaseWake() {
+      if (wakeLock) {
+        wakeLock.release();
+        wakeLock = null;
+      }
       setWakeLockActive(false);
     }
-  }
 
-  function releaseWakeLock() {
-    if (wakeLock) {
-      console.log("🌙 Wake Lock avslått (nattetid)");
-      wakeLock.release();
-      wakeLock = null;
-      setWakeLockActive(false);
-    }
-  }
+    // Reload hver dag kl 06:00
+    const timer = setInterval(() => {
+      const now = new Date();
+      const h = now.getHours();
 
-  // ---- AUTO RELOAD KLOKKEN 06:00 ----
-  function checkForMorningReload() {
-    const now = new Date();
-    if (now.getHours() === 6 && now.getMinutes() === 0) {
-      console.log("🔄 Automatisk reload kl 06:00");
-      window.location.reload();
-    }
-  }
+      if (h === 6 && now.getMinutes() === 0) {
+        window.location.reload();
+      }
 
-  // ---- MAIN LOOP ----
-  const loop = setInterval(() => {
-    const now = new Date();
-    const hour = now.getHours();
+      if (h >= 22 || h < 6) {
+        releaseWake();
+      } else {
+        if (isIOS) startIOSVideoHack();
+        else requestWakeLock();
+      }
+    }, 60 * 1000);
 
-    checkForMorningReload();
+    // Start med én gang
+    if (isIOS) startIOSVideoHack();
+    else requestWakeLock();
 
-    if (hour >= 22 || hour < 6) {
-      releaseWakeLock(); // natt
-    } else {
-      requestWakeLock(); // dag
-    }
-  }, 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-  // Prøv wake lock med én gang
-  requestWakeLock();
-
-  return () => clearInterval(loop);
-}, []);
 
   // ---- AUTOREFRESH HVER 15. MIN ----
   useEffect(() => {
@@ -1365,6 +1379,26 @@ export default function Page() {
           </button>
         )}
       </div>
+      {/* iOS wakelock fallback */}
+      <video
+        ref={videoRef}
+        playsInline
+        muted
+        loop
+        autoPlay
+        style={{
+          position: "fixed",
+          width: "1px",
+          height: "1px",
+          opacity: 0.01,
+          bottom: 0,
+          left: 0,
+          zIndex: -1,
+          pointerEvents: "none",
+        }}
+      >
+        <source src="data:video/mp4;base64,AAAA" type="video/mp4" />
+      </video>
     </div>
   )
 }
