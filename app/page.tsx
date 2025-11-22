@@ -273,74 +273,71 @@ export default function Page() {
   const multiDay = form.date && form.endDate && form.date !== form.endDate
 
   const [fullView, setFullView] = useState(false)
+  const [wakeLockActive, setWakeLockActive] = useState(false);
 
   const touchStartX = useRef(0)
   const touchEndX = useRef(0)
 
   useEffect(() => {
-    let wakeLock: any = null;
+  let wakeLock: any = null;
 
-    async function requestWakeLock() {
-      try {
-        if ("wakeLock" in navigator && wakeLock == null) {
-          wakeLock = await (navigator as any).wakeLock.request("screen");
-          console.log("🔋 Wake Lock aktivert");
+  async function requestWakeLock() {
+    try {
+      if ("wakeLock" in navigator && wakeLock == null) {
+        wakeLock = await (navigator as any).wakeLock.request("screen");
+        console.log("🔋 Wake Lock aktivert");
+        setWakeLockActive(true);
 
-          wakeLock.addEventListener("release", () => {
-            console.log("⚠️ Wake Lock mistet – prøver igjen");
-            wakeLock = null;
-            requestWakeLock();
-          });
-        }
-      } catch (err) {
-        console.warn("Wake lock feilet:", err);
+        wakeLock.addEventListener("release", () => {
+          console.log("⚠️ Wake Lock mistet – prøver igjen");
+          wakeLock = null;
+          setWakeLockActive(false);
+          requestWakeLock();
+        });
       }
+    } catch (err) {
+      console.warn("Wake lock feilet:", err);
+      setWakeLockActive(false);
     }
+  }
 
-    function releaseWakeLock() {
-      if (wakeLock) {
-        console.log("🌙 Wake Lock avslått etter kl. 22");
-        wakeLock.release();
-        wakeLock = null;
-      }
+  function releaseWakeLock() {
+    if (wakeLock) {
+      console.log("🌙 Wake Lock avslått (nattetid)");
+      wakeLock.release();
+      wakeLock = null;
+      setWakeLockActive(false);
     }
+  }
 
-    // ---- AUTO RELOAD KLOKKEN 06:00 ----
-    function checkForMorningReload() {
-      const now = new Date();
-      const hours = now.getHours();
-      const minutes = now.getMinutes();
-
-      // Laster siden på EXACT 06:00 (minute = 0)
-      if (hours === 6 && minutes === 0) {
-        console.log("🔄 Automatisk reload kl 06:00");
-        window.location.reload();
-      }
+  // ---- AUTO RELOAD KLOKKEN 06:00 ----
+  function checkForMorningReload() {
+    const now = new Date();
+    if (now.getHours() === 6 && now.getMinutes() === 0) {
+      console.log("🔄 Automatisk reload kl 06:00");
+      window.location.reload();
     }
+  }
 
-    // ---- MAIN LOOP (check hver 60 sek) ----
-    const loop = setInterval(() => {
-      const now = new Date();
-      const hour = now.getHours();
+  // ---- MAIN LOOP ----
+  const loop = setInterval(() => {
+    const now = new Date();
+    const hour = now.getHours();
 
-      // Sjekk reload først
-      checkForMorningReload();
+    checkForMorningReload();
 
-      // Wake Lock tidsstyring
-      if (hour >= 22 || hour < 6) {
-        releaseWakeLock(); // natt
-      } else {
-        requestWakeLock(); // dag
-      }
-    }, 60 * 1000);
+    if (hour >= 22 || hour < 6) {
+      releaseWakeLock(); // natt
+    } else {
+      requestWakeLock(); // dag
+    }
+  }, 60 * 1000);
 
-    // Start umiddelbart
-    requestWakeLock();
+  // Prøv wake lock med én gang
+  requestWakeLock();
 
-    return () => clearInterval(loop);
-  }, []);
-
-
+  return () => clearInterval(loop);
+}, []);
 
   // ---- AUTOREFRESH HVER 15. MIN ----
   useEffect(() => {
@@ -1339,6 +1336,23 @@ export default function Page() {
           </table>
         </div>
       )}
+      {/* Wake Lock status indikator */}
+      <div
+        style={{
+          position: "fixed",
+          bottom: 12,
+          right: 12,
+          width: 16,
+          height: 16,
+          borderRadius: "50%",
+          background: wakeLockActive ? "#22c55e" : "#ef4444", // grønn / rød
+          border: "2px solid #000",
+          boxShadow: "0 0 6px rgba(0,0,0,0.4)",
+          zIndex: 9999,
+        }}
+        title={wakeLockActive ? "Wake Lock aktiv" : "Wake Lock AV"}
+      ></div>
+
       {/* LOGG UT/INN NEDERST */}
       <div style={{ marginTop: 50, textAlign: 'center' }}>
         {authed ? (
