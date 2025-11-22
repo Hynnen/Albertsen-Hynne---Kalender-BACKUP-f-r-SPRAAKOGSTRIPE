@@ -8,6 +8,13 @@ import React, {
   CSSProperties,
 } from 'react'
 
+const iconStyle: CSSProperties = {
+  width: 20,
+  height: 20,
+  color: "var(--icon-default)",
+  transition: "0.2s",
+};
+
 const modalBackdrop: CSSProperties = {
   position: 'fixed',
   inset: 0,
@@ -249,6 +256,7 @@ export default function Page() {
   const [now, setNow] = useState(new Date())
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
+  const [bubbleMode, setBubbleMode] = useState(true); // true = bobler, false = stripe
 
   const [form, setForm] = useState({
     summary: '',
@@ -353,6 +361,14 @@ export default function Page() {
     location.reload()
   }
 
+  function getCalColor(name: string) {
+    const key = name.toLowerCase();
+    return `var(--person-${key})`;
+  }
+
+  function getCalTextColor() {
+    return `var(--person-text)`;
+  }
   // ---- ÅPNE MODAL FOR NY AKTIVITET FRA KNAPP ----
   function openNewEmptyModal() {
     setSelected(null)
@@ -430,7 +446,7 @@ export default function Page() {
 
     setModalOpen(true)
   }
-  
+
   // ---- CREATE EVENT (NY) ----
     async function createEvent(e: React.FormEvent) {
     e.preventDefault()
@@ -658,7 +674,28 @@ export default function Page() {
         >
           {fullView ? IconCalendarFull : IconCalendarWeek}
         </button>
-
+        <button
+          onClick={() => setBubbleMode((b) => !b)}
+          style={{
+            ...btnIcon,
+            color: bubbleMode ? "var(--icon-active)" : "var(--icon-default)",
+          }}
+        >
+          {/* Ikon: sirkel = boble, firkant = stripe */}
+          {bubbleMode ? (
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+              viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"
+              style={{ width: 20, height: 20 }}>
+              <circle cx="12" cy="12" r="8" />
+            </svg>
+          ) : (
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+              viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"
+              style={{ width: 20, height: 20 }}>
+              <rect x="4" y="4" width="16" height="16" />
+            </svg>
+          )}
+        </button>
         
       </div>
 
@@ -1013,8 +1050,8 @@ export default function Page() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {cals.map((cal) => {
             const evs = eventsByCal[cal.id] || []
-            const color = cal.backgroundColor || '#3b82f6'
-
+            const color = getCalColor(cal.summary);
+            const textColor = getCalTextColor();
             return (
               <div
                 key={cal.id}
@@ -1039,6 +1076,7 @@ export default function Page() {
                       height: 10,
                       borderRadius: 999,
                       background: color,
+                      color: textColor,
                     }}
                   />
                   {cal.summary}
@@ -1112,12 +1150,20 @@ export default function Page() {
                                 onSelectEvent(cal.id, e)
                               }}
                               style={{
-                                border: '1px solid #30363d',
                                 borderRadius: 6,
                                 padding: '4px 6px',
-                                background: '#1f6feb',
-                                color: '#ffffff',
                                 cursor: 'pointer',
+                                ...(bubbleMode
+                                  ? {
+                                      background: getCalColor(cal.summary),
+                                      color: 'var(--person-text)',
+                                    }
+                                  : {
+                                      background: '#0d1117',
+                                      color: 'var(--person-text)',
+                                      border: '1px solid #30363d',
+                                      borderLeft: `3px solid ${getCalColor(cal.summary)}`,
+                                    }),
                               }}
                             >
                               <div
@@ -1245,10 +1291,19 @@ export default function Page() {
                               marginBottom: 6,
                               padding: '4px 6px',
                               borderRadius: 6,
-                              background: cal.backgroundColor || '#3b82f6',
-                              color: '#fff',
+                              cursor: 'pointer',
                               fontSize: 12,
-                              cursor: "pointer",
+                              ...(bubbleMode
+                                ? {
+                                    background: getCalColor(cal.summary),
+                                    color: 'var(--person-text)',
+                                  }
+                                : {
+                                    background: '#0d1117',
+                                    color: 'var(--person-text)',
+                                    border: '1px solid #30363d',
+                                    borderLeft: `3px solid ${getCalColor(cal.summary)}`,
+                                  }),
                             }}
                           >
                             <div style={{ fontWeight: 600 }}>

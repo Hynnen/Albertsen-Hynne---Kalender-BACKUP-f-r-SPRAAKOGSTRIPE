@@ -11,6 +11,20 @@ input, textarea, select {
   --text: #e5e7eb;
   --border: #30363d;
   --accent: #3b82f6;
+    /* Rolig tema basert på veggen */
+  --person-alex:    #4a6358; /* dyp grågrønn */
+  --person-fillip:  #506d5f; /* mørkere grønn */
+  --person-martine: #6d7f70; /* grønn-grå */
+  --person-emmelin: #7e8c83; /* varm grågrønn */
+  --person-frida:   #8a9a90; /* lysere, men fortsatt mørk nok */
+  --person-diverse: #9ea89f; /* nøytral sand/grågrønn tone */
+
+  /* Tekstfarge – lik for alle */
+  --person-text: #ffffff;
+
+  --icon-default: #7e8c83;
+  --icon-active:  #b7c2b9;
+  --icon-hover:   #9ea89f;
 }
 
 html {
