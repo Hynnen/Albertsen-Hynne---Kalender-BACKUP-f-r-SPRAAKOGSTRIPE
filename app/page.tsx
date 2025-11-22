@@ -248,7 +248,7 @@ export default function Page() {
   const [cals, setCals] = useState<Cal[]>([])
   const [eventsByCal, setEventsByCal] = useState<Record<string, GEvent[]>>({})
   const [now, setNow] = useState(new Date())
-
+  const [keepAwake, setKeepAwake] = useState(true);
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -337,12 +337,21 @@ export default function Page() {
         window.location.reload();
       }
 
+      // nattmodus stopper alltid wake lock
       if (h >= 22 || h < 6) {
         releaseWake();
-      } else {
-        if (isIOS) startIOSVideoHack();
-        else requestWakeLock();
+        return;
       }
+
+      // manuelt deaktivert
+      if (!keepAwake) {
+        releaseWake();
+        return;
+      }
+
+      // aktiv "alltid på"
+      if (isIOS) startIOSVideoHack();
+      else requestWakeLock();
     }, 60 * 1000);
 
     // Start med én gang
@@ -1368,17 +1377,38 @@ export default function Page() {
       ></div>
 
       {/* LOGG UT/INN NEDERST */}
-      <div style={{ marginTop: 50, textAlign: 'center' }}>
+      <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        {/* Alltid på-knapp */}
+        <button
+          onClick={() => setKeepAwake(k => !k)}
+          style={{
+            ...btnSmall,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            background: keepAwake ? '#064e3b' : '#7f1d1d',
+            border: '1px solid #334155'
+          }}
+        >
+          <div
+            style={{
+              width: 10,
+              height: 10,
+              borderRadius: '50%',
+              background: keepAwake ? '#10b981' : '#ef4444',
+            }}
+          />
+          Alltid på
+        </button>
+
+        {/* Logg inn / ut */}
         {authed ? (
-          <button onClick={logout} style={btnSmall}>
-            Logg ut
-          </button>
+          <button onClick={logout} style={btnSmall}>Logg ut</button>
         ) : (
-          <button onClick={login} style={btnSmall}>
-            Logg inn
-          </button>
+          <button onClick={login} style={btnSmall}>Logg inn</button>
         )}
       </div>
+
       {/* iOS wakelock fallback */}
       <video
         ref={videoRef}
