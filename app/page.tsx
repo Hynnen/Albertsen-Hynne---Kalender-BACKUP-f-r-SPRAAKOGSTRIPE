@@ -134,7 +134,6 @@ function getEventRange(e: any): { start: Date; end: Date } | null {
   return { start, end }
 }
 
-
 function startOfWeek(d: Date) {
   const n = new Date(d)
   const dow = (n.getDay() + 6) % 7 // mandag = 0
@@ -248,10 +247,8 @@ export default function Page() {
   const [cals, setCals] = useState<Cal[]>([])
   const [eventsByCal, setEventsByCal] = useState<Record<string, GEvent[]>>({})
   const [now, setNow] = useState(new Date())
-  const [keepAwake, setKeepAwake] = useState(true);
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
-  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const [form, setForm] = useState({
     summary: '',
@@ -272,95 +269,10 @@ export default function Page() {
   const [weekInput, setWeekInput] = useState('')
   const [weekDateInput, setWeekDateInput] = useState('')
   const multiDay = form.date && form.endDate && form.date !== form.endDate
-
   const [fullView, setFullView] = useState(false)
-  const [wakeLockActive, setWakeLockActive] = useState(false);
 
   const touchStartX = useRef(0)
   const touchEndX = useRef(0)
-
-  useEffect(() => {
-    let wakeLock: any = null;
-
-    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-
-    async function requestWakeLock() {
-      try {
-        if ("wakeLock" in navigator && !isIOS) {
-          wakeLock = await (navigator as any).wakeLock.request("screen");
-          console.log("🔋 WakeLock aktivert");
-          setWakeLockActive(true);
-
-          wakeLock.addEventListener("release", () => {
-            console.log("⚠️ WakeLock mistet – prøver igjen");
-            setWakeLockActive(false);
-            requestWakeLock();
-          });
-        }
-      } catch (err) {
-        console.log("WakeLock feilet:", err);
-        setWakeLockActive(false);
-      }
-    }
-
-    function startIOSVideoHack() {
-      if (!videoRef.current) return;
-
-      const v = videoRef.current;
-      const play = () => {
-        v.play().catch(() => {});
-      };
-
-      v.addEventListener("loadeddata", play);
-      play();
-
-      console.log("📱 iOS video-wakelock aktiv");
-      setWakeLockActive(true);
-
-      return () => v.removeEventListener("loadeddata", play);
-    }
-
-    function releaseWake() {
-      if (wakeLock) {
-        wakeLock.release();
-        wakeLock = null;
-      }
-      setWakeLockActive(false);
-    }
-
-    // Reload hver dag kl 06:00
-    const timer = setInterval(() => {
-      const now = new Date();
-      const h = now.getHours();
-
-      if (h === 6 && now.getMinutes() === 0) {
-        window.location.reload();
-      }
-
-      // nattmodus stopper alltid wake lock
-      if (h >= 22 || h < 6) {
-        releaseWake();
-        return;
-      }
-
-      // manuelt deaktivert
-      if (!keepAwake) {
-        releaseWake();
-        return;
-      }
-
-      // aktiv "alltid på"
-      if (isIOS) startIOSVideoHack();
-      else requestWakeLock();
-    }, 60 * 1000);
-
-    // Start med én gang
-    if (isIOS) startIOSVideoHack();
-    else requestWakeLock();
-
-    return () => clearInterval(timer);
-  }, []);
-
 
   // ---- AUTOREFRESH HVER 15. MIN ----
   useEffect(() => {
@@ -518,8 +430,7 @@ export default function Page() {
 
     setModalOpen(true)
   }
-
-
+  
   // ---- CREATE EVENT (NY) ----
     async function createEvent(e: React.FormEvent) {
     e.preventDefault()
@@ -1359,76 +1270,18 @@ export default function Page() {
           </table>
         </div>
       )}
-      {/* Wake Lock status indikator */}
-      <div
-        style={{
-          position: "fixed",
-          bottom: 12,
-          right: 12,
-          width: 16,
-          height: 16,
-          borderRadius: "50%",
-          background: wakeLockActive ? "#22c55e" : "#ef4444", // grønn / rød
-          border: "2px solid #000",
-          boxShadow: "0 0 6px rgba(0,0,0,0.4)",
-          zIndex: 9999,
-        }}
-        title={wakeLockActive ? "Wake Lock aktiv" : "Wake Lock AV"}
-      ></div>
-
       {/* LOGG UT/INN NEDERST */}
-      <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
-        {/* Alltid på-knapp */}
-        <button
-          onClick={() => setKeepAwake(k => !k)}
-          style={{
-            ...btnSmall,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            background: keepAwake ? '#064e3b' : '#7f1d1d',
-            border: '1px solid #334155'
-          }}
-        >
-          <div
-            style={{
-              width: 10,
-              height: 10,
-              borderRadius: '50%',
-              background: keepAwake ? '#10b981' : '#ef4444',
-            }}
-          />
-          Alltid på
-        </button>
-
-        {/* Logg inn / ut */}
+      <div style={{ marginTop: 50, textAlign: 'center' }}>
         {authed ? (
-          <button onClick={logout} style={btnSmall}>Logg ut</button>
+          <button onClick={logout} style={btnSmall}>
+            Logg ut
+          </button>
         ) : (
-          <button onClick={login} style={btnSmall}>Logg inn</button>
+          <button onClick={login} style={btnSmall}>
+            Logg inn
+          </button>
         )}
       </div>
-
-      {/* iOS wakelock fallback */}
-      <video
-        ref={videoRef}
-        playsInline
-        muted
-        loop
-        autoPlay
-        style={{
-          position: "fixed",
-          width: "1px",
-          height: "1px",
-          opacity: 0.01,
-          bottom: 0,
-          left: 0,
-          zIndex: -1,
-          pointerEvents: "none",
-        }}
-      >
-        <source src="data:video/mp4;base64,AAAA" type="video/mp4" />
-      </video>
     </div>
   )
 }
