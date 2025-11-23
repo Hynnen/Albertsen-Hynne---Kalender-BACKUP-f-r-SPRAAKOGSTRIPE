@@ -1215,7 +1215,7 @@ export default function Page() {
                     border: '1px solid #4b5563',
                     padding: '6px 8px',
                     textAlign: 'left',
-                    background: '#111827',
+                    background: '#707774',
                   }}
                 >
                   Uke: {weekNumber}
@@ -1227,7 +1227,7 @@ export default function Page() {
                       border: '1px solid #4b5563',
                       padding: '6px 8px',
                       textAlign: 'center',
-                      background: '#111827',
+                      background: '#707774',
                     }}
                   >
                     {cal.summary}
@@ -1242,7 +1242,7 @@ export default function Page() {
                     style={{
                       border: '1px solid #4b5563',
                       padding: '6px 8px',
-                      background: '#020617',
+                      background: '#707774',
                       whiteSpace: 'nowrap',
                     }}
                   >
