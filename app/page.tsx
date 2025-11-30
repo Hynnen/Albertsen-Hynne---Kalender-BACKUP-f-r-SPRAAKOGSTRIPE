@@ -109,6 +109,12 @@ const IconCalendarFull = (
 type Cal = { id: string; summary: string; primary?: boolean; backgroundColor?: string }
 type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
+const HOURS = Array.from({ length: 24 }, (_, i) =>
+  String(i).padStart(2, '0')
+)
+
+const MINUTES = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55']
+
 
 // -------- HJELPEFUNKSJONER --------
 function parseGoogleDateOnly(dateStr: string) {
@@ -436,7 +442,7 @@ export default function Page() {
   }
 
   // ---- VELG EKSISTERENDE EVENT (REDIGER) ----
-  function onSelectEvent(calendarId: string, ev: GEvent) {
+    function onSelectEvent(calendarId: string, ev: GEvent) {
     setSelected({ event: ev, calendarId })
 
     const isAllDay = !!ev.start?.date && !!ev.end?.date
@@ -445,34 +451,46 @@ export default function Page() {
     let en: Date
 
     if (isAllDay) {
-      // All-day: Google bruker end.date = dagen ETTER
-      st = new Date(ev.start.date + "T00:00:00")
-      en = new Date(ev.end.date + "T00:00:00")
+      // All-day: Google bruker end.date = dagen etter
+      st = new Date(ev.start.date + 'T00:00:00')
+      en = new Date(ev.end.date + 'T00:00:00')
       en.setDate(en.getDate() - 1)
     } else {
       st = new Date(ev.start.dateTime)
       en = new Date(ev.end.dateTime)
     }
 
+    // 🔹 Rund av til 5-minutters intervaller for dropdownene
+    const round5 = (m: number) => Math.floor(m / 5) * 5
+
+    const startStr = isAllDay
+      ? '00:00'
+      : `${String(st.getHours()).padStart(2, '0')}:${String(
+          round5(st.getMinutes())
+        ).padStart(2, '0')}`
+
+    const endStr = isAllDay
+      ? '23:59'
+      : `${String(en.getHours()).padStart(2, '0')}:${String(
+          round5(en.getMinutes())
+        ).padStart(2, '0')}`
+
     setSelectedCalIds([calendarId])
 
     setForm({
-      summary: ev.summary || "",
+      summary: ev.summary || '',
       date: toDateInput(st),
       endDate: toDateInput(en),
-      start: isAllDay
-        ? "00:00"
-        : `${String(st.getHours()).padStart(2, "0")}:${String(st.getMinutes()).padStart(2, "0")}`,
-      end: isAllDay
-        ? "23:59"
-        : `${String(en.getHours()).padStart(2, "0")}:${String(en.getMinutes()).padStart(2, "0")}`,
+      start: startStr,
+      end: endStr,
       allDay: isAllDay,
-      location: ev.location || "",
-      description: ev.description || "",
+      location: ev.location || '',
+      description: ev.description || '',
     })
 
     setModalOpen(true)
   }
+
 
   // ---- CREATE EVENT (NY) ----
     async function createEvent(e: React.FormEvent) {
@@ -1006,35 +1024,87 @@ export default function Page() {
               {/* Tid bare hvis ikke heldag */}
               {!form.allDay && !multiDay && (
               <>
+                {/* Start-tid */}
                 <label>
                   Start
-                  <input
-                    type="time"
-                    step="300" // hint til browser (noen ignorerer det)
-                    value={form.start}
-                    onChange={(e) => {
-                      const v = roundTimeTo5(e.target.value)
-                      setForm((f) => ({ ...f, start: v }))
-                    }}
-                    style={inputStyle}
-                  />
+                  <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                    <select
+                      value={form.start.split(':')[0]}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          start: `${e.target.value}:${f.start.split(':')[1] || '00'}`,
+                        }))
+                      }
+                      style={{ ...inputStyle, width: '50%' }}
+                    >
+                      {HOURS.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={form.start.split(':')[1] || '00'}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          start: `${f.start.split(':')[0] || '00'}:${e.target.value}`,
+                        }))
+                      }
+                      style={{ ...inputStyle, width: '50%' }}
+                    >
+                      {MINUTES.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </label>
 
+                {/* Slutt-tid */}
                 <label>
                   Slutt
-                  <input
-                    type="time"
-                    step="300"
-                    value={form.end}
-                    onChange={(e) => {
-                      const v = roundTimeTo5(e.target.value)
-                      setForm((f) => ({ ...f, end: v }))
-                    }}
-                    style={inputStyle}
-                  />
+                  <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                    <select
+                      value={form.end.split(':')[0]}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          end: `${e.target.value}:${f.end.split(':')[1] || '00'}`,
+                        }))
+                      }
+                      style={{ ...inputStyle, width: '50%' }}
+                    >
+                      {HOURS.map((h) => (
+                        <option key={h} value={h}>
+                          {h}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      value={form.end.split(':')[1] || '00'}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          end: `${f.end.split(':')[0] || '00'}:${e.target.value}`,
+                        }))
+                      }
+                      style={{ ...inputStyle, width: '50%' }}
+                    >
+                      {MINUTES.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </label>
               </>
-            )}
+              )}
               {/* Sted (valgfritt) */}
               <label>
                 Sted
