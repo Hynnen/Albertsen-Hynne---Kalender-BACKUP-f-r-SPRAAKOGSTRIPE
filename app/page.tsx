@@ -29,13 +29,19 @@ const modalBackdrop: CSSProperties = {
 const modalBoxAnimated: CSSProperties = {
   background: '#0d1117',
   border: '1px solid #30363d',
-  padding: 20,
+  padding: 16,
   borderRadius: 12,
   width: '100%',
   maxWidth: 380,
   color: '#fff',
   animation: 'scaleIn 0.18s ease-out',
+
+  // 👇 Viktig for landskap på mobil
+  maxHeight: '90vh',
+  overflowY: 'auto',
+  boxSizing: 'border-box',
 };
+
 
 // Keyframes (inline via style injection)
 if (typeof document !== 'undefined') {
@@ -983,6 +989,7 @@ export default function Page() {
                     Start
                     <input
                       type="time"
+                      step="300" // 5 minutter
                       value={form.start}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, start: e.target.value }))
@@ -995,6 +1002,7 @@ export default function Page() {
                     Slutt
                     <input
                       type="time"
+                      step="300" // 5 minutter
                       value={form.end}
                       onChange={(e) =>
                         setForm((f) => ({ ...f, end: e.target.value }))
