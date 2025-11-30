@@ -116,6 +116,27 @@ function parseGoogleDateOnly(dateStr: string) {
   return new Date(y, m - 1, d)
 }
 
+function roundTimeTo5(value: string) {
+  if (!value) return value
+  const [hStr, mStr] = value.split(':')
+  let h = parseInt(hStr, 10)
+  let m = parseInt(mStr, 10)
+
+  if (Number.isNaN(h) || Number.isNaN(m)) return value
+
+  const rounded = Math.round(m / 5) * 5
+
+  if (rounded === 60) {
+    h = (h + 1) % 24
+    m = 0
+  } else {
+    m = rounded
+  }
+
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+
 // 🆕 Felles helper: regn ut [start, end) for et event
 function getEventRange(e: any): { start: Date; end: Date } | null {
   if (!e.start || !e.end) return null
@@ -984,34 +1005,36 @@ export default function Page() {
               )}
               {/* Tid bare hvis ikke heldag */}
               {!form.allDay && !multiDay && (
-                <>
-                  <label>
-                    Start
-                    <input
-                      type="time"
-                      step="300" // 5 minutter
-                      value={form.start}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, start: e.target.value }))
-                      }
-                      style={inputStyle}
-                    />
-                  </label>
+              <>
+                <label>
+                  Start
+                  <input
+                    type="time"
+                    step="300" // hint til browser (noen ignorerer det)
+                    value={form.start}
+                    onChange={(e) => {
+                      const v = roundTimeTo5(e.target.value)
+                      setForm((f) => ({ ...f, start: v }))
+                    }}
+                    style={inputStyle}
+                  />
+                </label>
 
-                  <label>
-                    Slutt
-                    <input
-                      type="time"
-                      step="300" // 5 minutter
-                      value={form.end}
-                      onChange={(e) =>
-                        setForm((f) => ({ ...f, end: e.target.value }))
-                      }
-                      style={inputStyle}
-                    />
-                  </label>
-                </>
-              )}
+                <label>
+                  Slutt
+                  <input
+                    type="time"
+                    step="300"
+                    value={form.end}
+                    onChange={(e) => {
+                      const v = roundTimeTo5(e.target.value)
+                      setForm((f) => ({ ...f, end: v }))
+                    }}
+                    style={inputStyle}
+                  />
+                </label>
+              </>
+            )}
               {/* Sted (valgfritt) */}
               <label>
                 Sted
