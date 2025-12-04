@@ -300,6 +300,7 @@ export default function Page() {
     allDay: true,
     location: '',
     description: '',
+    repeat: '',
   })
 
   // hvilke kalendere er valgt for NY aktivitet
@@ -415,6 +416,7 @@ export default function Page() {
       allDay: true,
       location: '',
       description: '',
+      repeat: '',
     })
     setModalOpen(true)
   }
@@ -436,6 +438,7 @@ export default function Page() {
       allDay: true,
       location: '',
       description: '',
+      repeat: '',
     })
 
     setModalOpen(true)
@@ -486,6 +489,7 @@ export default function Page() {
       allDay: isAllDay,
       location: ev.location || '',
       description: ev.description || '',
+      repeat: '',  // NYTT: kan utvides senere ved å tolke RRULE
     })
 
     setModalOpen(true)
@@ -1105,6 +1109,25 @@ export default function Page() {
                 </label>
               </>
               )}
+              {/* Gjenta / Repeat */}
+              <label>
+                Gjenta
+                <select
+                  value={form.repeat || ""}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      repeat: e.target.value,
+                    }))
+                  }
+                  style={inputStyle}
+                >
+                  <option value="">Ingen</option>
+                  <option value="weekly">Hver uke</option>
+                  <option value="biweekly">Hver 14. dag</option>
+                  <option value="monthly">Hver måned</option>
+                </select>
+              </label>
               {/* Sted (valgfritt) */}
               <label>
                 Sted
