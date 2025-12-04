@@ -290,6 +290,8 @@ export default function Page() {
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
   const [bubbleMode, setBubbleMode] = useState(true); // true = bobler, false = stripe
+  const [editScope, setEditScope] = useState<'single' | 'series'>('single')
+
 
   const [form, setForm] = useState({
     summary: '',
@@ -445,55 +447,51 @@ export default function Page() {
   }
 
   // ---- VELG EKSISTERENDE EVENT (REDIGER) ----
-    function onSelectEvent(calendarId: string, ev: GEvent) {
-    setSelected({ event: ev, calendarId })
+  function onSelectEvent(calendarId: string, ev: GEvent) {
+  setSelected({ event: ev, calendarId })
 
-    const isAllDay = !!ev.start?.date && !!ev.end?.date
+  const isAllDay = !!ev.start?.date && !!ev.end?.date
 
-    let st: Date
-    let en: Date
+  let st: Date
+  let en: Date
 
-    if (isAllDay) {
-      // All-day: Google bruker end.date = dagen etter
-      st = new Date(ev.start.date + 'T00:00:00')
-      en = new Date(ev.end.date + 'T00:00:00')
-      en.setDate(en.getDate() - 1)
-    } else {
-      st = new Date(ev.start.dateTime)
-      en = new Date(ev.end.dateTime)
-    }
+  if (isAllDay) {
+    st = new Date(ev.start.date + 'T00:00:00')
+    en = new Date(ev.end.date + 'T00:00:00')
+    en.setDate(en.getDate() - 1)
+  } else {
+    st = new Date(ev.start.dateTime)
+    en = new Date(ev.end.dateTime)
+  }
 
-    // 🔹 Rund av til 5-minutters intervaller for dropdownene
-    const round5 = (m: number) => Math.floor(m / 5) * 5
+  setSelectedCalIds([calendarId])
 
-    const startStr = isAllDay
+  setForm({
+    summary: ev.summary || '',
+    date: toDateInput(st),
+    endDate: toDateInput(en),
+    start: isAllDay
       ? '00:00'
       : `${String(st.getHours()).padStart(2, '0')}:${String(
-          round5(st.getMinutes())
-        ).padStart(2, '0')}`
-
-    const endStr = isAllDay
+          st.getMinutes()
+        ).padStart(2, '0')}`,
+    end: isAllDay
       ? '23:59'
       : `${String(en.getHours()).padStart(2, '0')}:${String(
-          round5(en.getMinutes())
-        ).padStart(2, '0')}`
+          en.getMinutes()
+        ).padStart(2, '0')}`,
+    allDay: isAllDay,
+    location: ev.location || '',
+    description: ev.description || '',
+    repeat: ev.recurrence ? ev.recurrence[0] || '' : '',
+  })
 
-    setSelectedCalIds([calendarId])
+  // 🆕: standard til "kun denne"
+  setEditScope('single')
 
-    setForm({
-      summary: ev.summary || '',
-      date: toDateInput(st),
-      endDate: toDateInput(en),
-      start: startStr,
-      end: endStr,
-      allDay: isAllDay,
-      location: ev.location || '',
-      description: ev.description || '',
-      repeat: '',  // NYTT: kan utvides senere ved å tolke RRULE
-    })
+  setModalOpen(true)
+}
 
-    setModalOpen(true)
-  }
 
 
   // ---- CREATE EVENT (NY) ----
@@ -550,50 +548,64 @@ export default function Page() {
   }
 
   // ---- UPDATE EVENT (REDIGER) ----
-  async function updateEvent(e: React.FormEvent) {
-    e.preventDefault()
-    if (!selected) return
+ async function updateEvent(e: React.FormEvent) {
+  e.preventDefault()
+  if (!selected) return
 
-    const startDay = new Date(form.date + 'T00:00:00')
-    const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
+  const startDay = new Date(form.date + 'T00:00:00')
+  const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
 
-    if (form.allDay) {
-      endDay.setDate(endDay.getDate() + 1)
-    } else {
-      const [sh, sm] = form.start.split(':').map(Number)
-      const [eh, em] = form.end.split(':').map(Number)
-      startDay.setHours(sh, sm, 0, 0)
-      endDay.setHours(eh, em, 0, 0)
-    }
-
-    let payload: any = {
-      calendarId: selected.calendarId,
-      eventId: selected.event.id,
-      summary: form.summary,
-      location: form.location,
-      description: form.description,
-    }
-
-    if (form.allDay) {
-      payload.allDay = true
-      payload.startDate = form.date
-      payload.endDate = form.endDate || form.date
-    } else {
-      payload.allDay = false
-      payload.startISO = isoLocal(startDay)
-      payload.endISO = isoLocal(endDay)
-    }
-
-    await fetch('/api/events/update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-
-    setModalOpen(false)
-    setSelected(null)
-    refreshWeek()
+  if (form.allDay) {
+    endDay.setDate(endDay.getDate() + 1)
+  } else {
+    const [sh, sm] = form.start.split(':').map(Number)
+    const [eh, em] = form.end.split(':').map(Number)
+    startDay.setHours(sh, sm, 0, 0)
+    endDay.setHours(eh, em, 0, 0)
   }
+
+  let payload: any = {
+    calendarId: selected.calendarId,
+    eventId: selected.event.id,
+    summary: form.summary,
+    location: form.location,
+    description: form.description,
+  }
+
+  if (form.allDay) {
+    payload.allDay = true
+    payload.startDate = form.date
+    payload.endDate = form.endDate || form.date
+  } else {
+    payload.allDay = false
+    payload.startISO = isoLocal(startDay)
+    payload.endISO = isoLocal(endDay)
+  }
+
+  // 🆕: scope single / series
+  const isRecurring =
+    !!selected.event.recurringEventId ||
+    Array.isArray(selected.event.recurrence)
+
+  payload.scope = 'single' as const
+
+  if (isRecurring && editScope === 'series') {
+    payload.scope = 'series'
+    payload.masterEventId =
+      selected.event.recurringEventId || selected.event.id
+  }
+
+  await fetch('/api/events/update', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  })
+
+  setModalOpen(false)
+  setSelected(null)
+  refreshWeek()
+}
+
 
   // ---- DELETE EVENT ----
   async function deleteEvent() {
@@ -902,6 +914,29 @@ export default function Page() {
             <h3 style={{ marginTop: 0 }}>
               {selected ? 'Rediger aktivitet' : 'Ny aktivitet'}
             </h3>
+            {selected && (selected.event.recurringEventId || selected.event.recurrence) && (
+              <div style={{ marginBottom: 8, fontSize: 13 }}>
+                <div style={{ marginBottom: 4 }}>Gjelder endringen</div>
+                <label style={{ marginRight: 12 }}>
+                  <input
+                    type="radio"
+                    name="editScope"
+                    checked={editScope === 'single'}
+                    onChange={() => setEditScope('single')}
+                  />{' '}
+                  Kun denne dagen
+                </label>
+                <label>
+                  <input
+                    type="radio"
+                    name="editScope"
+                    checked={editScope === 'series'}
+                    onChange={() => setEditScope('series')}
+                  />{' '}
+                  Hele serien
+                </label>
+              </div>
+            )}
 
             <form
               onSubmit={selected ? updateEvent : createEvent}

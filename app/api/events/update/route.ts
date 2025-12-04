@@ -1,9 +1,25 @@
-import { NextResponse } from "next/server";
-import { calendarClientFromCookie } from "@/lib/oauth";
+import { NextResponse } from 'next/server'
+import { calendarClientFromCookie } from '@/lib/oauth'
+
+type UpdateBody = {
+  calendarId: string
+  eventId: string
+  summary?: string
+  description?: string
+  location?: string
+  allDay: boolean
+  startISO?: string
+  endISO?: string
+  startDate?: string
+  endDate?: string
+  scope?: 'single' | 'series'
+  masterEventId?: string
+}
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) as UpdateBody
+
     const {
       calendarId,
       eventId,
@@ -15,63 +31,50 @@ export async function POST(req: Request) {
       endISO,
       startDate,
       endDate,
-    } = body;
+      scope = 'single',
+      masterEventId,
+    } = body
 
-    const cal = await calendarClientFromCookie();
+    const cal = await calendarClientFromCookie()
 
-    // Hent eksisterende event
-    const existing = await cal.events.get({ calendarId, eventId });
-    const wasAllDay = !!existing.data.start?.date;
+    // 👇 Hvis bruker velger "hele serien", oppdaterer vi master-eventet
+    const idToUpdate =
+      scope === 'series' && masterEventId ? masterEventId : eventId
 
-    // --- CASE 1: type endres (allDay ↔ timed) → delete + recreate ---
-    if (wasAllDay !== allDay) {
-      // 1) Slett gammel
-      await cal.events.delete({ calendarId, eventId });
-
-      // 2) Lag ny
-      const newEvent: any = { summary, description, location };
-
-      if (allDay) {
-        newEvent.start = { date: startDate, timeZone: "Europe/Oslo" };
-        newEvent.end = { date: endDate, timeZone: "Europe/Oslo" };
-      } else {
-        newEvent.start = { dateTime: startISO, timeZone: "Europe/Oslo" };
-        newEvent.end = { dateTime: endISO, timeZone: "Europe/Oslo" };
-      }
-
-      const created = await cal.events.insert({
-        calendarId,
-        requestBody: newEvent,
-      });
-
-      return NextResponse.json(created.data);
-    }
-
-    // --- CASE 2: samme type → patch fungerer ---
-    const eventBody: any = {
+    const event: any = {
       summary,
       description,
       location,
-    };
-
-    if (allDay) {
-      eventBody.start = { date: startDate, timeZone: "Europe/Oslo" };
-      eventBody.end = { date: endDate, timeZone: "Europe/Oslo" };
-    } else {
-      eventBody.start = { dateTime: startISO, timeZone: "Europe/Oslo" };
-      eventBody.end = { dateTime: endISO, timeZone: "Europe/Oslo" };
     }
 
-    const updated = await cal.events.patch({
+    if (allDay) {
+      const sd = (startDate || startISO || '').slice(0, 10)
+      const ed = (endDate || endISO || '').slice(0, 10)
+
+      if (!sd || !ed) {
+        throw new Error('Missing startDate/endDate for all-day event')
+      }
+
+      event.start = { date: sd, timeZone: 'Europe/Oslo' }
+      event.end = { date: ed, timeZone: 'Europe/Oslo' }
+    } else {
+      if (!startISO || !endISO) {
+        throw new Error('Missing startISO/endISO for timed event')
+      }
+
+      event.start = { dateTime: startISO, timeZone: 'Europe/Oslo' }
+      event.end = { dateTime: endISO, timeZone: 'Europe/Oslo' }
+    }
+
+    const res = await cal.events.patch({
       calendarId,
-      eventId,
-      requestBody: eventBody,
-    });
+      eventId: idToUpdate,
+      requestBody: event,
+    })
 
-    return NextResponse.json(updated.data);
-
-  } catch (err: any) {
-    console.error("UPDATE ERROR:", err);
-    return NextResponse.json({ error: err.message }, { status: 400 });
+    return NextResponse.json(res.data)
+  } catch (e: any) {
+    console.error('Update error', e)
+    return NextResponse.json({ error: e.message }, { status: 400 })
   }
 }
