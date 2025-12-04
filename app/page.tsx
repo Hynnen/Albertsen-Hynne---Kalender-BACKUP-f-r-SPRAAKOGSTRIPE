@@ -559,64 +559,53 @@ export default function Page() {
   }
 
   // ---- UPDATE EVENT (REDIGER) ----
- async function updateEvent(e: React.FormEvent) {
-  e.preventDefault()
-  if (!selected) return
+  async function updateEvent(e: React.FormEvent) {
+    e.preventDefault()
+    if (!selected) return
 
-  const startDay = new Date(form.date + 'T00:00:00')
-  const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
+    const startDay = new Date(form.date + 'T00:00:00')
+    const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
 
-  if (form.allDay) {
-    endDay.setDate(endDay.getDate() + 1)
-  } else {
-    const [sh, sm] = form.start.split(':').map(Number)
-    const [eh, em] = form.end.split(':').map(Number)
-    startDay.setHours(sh, sm, 0, 0)
-    endDay.setHours(eh, em, 0, 0)
+    if (form.allDay) {
+      endDay.setDate(endDay.getDate() + 1)
+    } else {
+      const [sh, sm] = form.start.split(':').map(Number)
+      const [eh, em] = form.end.split(':').map(Number)
+      startDay.setHours(sh, sm, 0, 0)
+      endDay.setHours(eh, em, 0, 0)
+    }
+
+    const payload: any = {
+      calendarId: selected.calendarId,
+      eventId: selected.event.id,
+      summary: form.summary,
+      location: form.location,
+      description: form.description,
+      repeat: form.repeat,                      // 🔁 serie-info
+      editScope,                               // "single" / "series"
+      recurringEventId: selected.event.recurringEventId ?? null,
+    }
+
+    if (form.allDay) {
+      payload.allDay = true
+      payload.startDate = form.date
+      payload.endDate = form.endDate || form.date
+    } else {
+      payload.allDay = false
+      payload.startISO = isoLocal(startDay)
+      payload.endISO = isoLocal(endDay)
+    }
+
+    await fetch('/api/events/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+
+    setModalOpen(false)
+    setSelected(null)
+    refreshWeek()
   }
-
-  let payload: any = {
-    calendarId: selected.calendarId,
-    eventId: selected.event.id,
-    summary: form.summary,
-    location: form.location,
-    description: form.description,
-  }
-
-  if (form.allDay) {
-    payload.allDay = true
-    payload.startDate = form.date
-    payload.endDate = form.endDate || form.date
-  } else {
-    payload.allDay = false
-    payload.startISO = isoLocal(startDay)
-    payload.endISO = isoLocal(endDay)
-  }
-
-  // 🆕: scope single / series
-  const isRecurring =
-    !!selected.event.recurringEventId ||
-    Array.isArray(selected.event.recurrence)
-
-  payload.scope = 'single' as const
-
-  if (isRecurring && editScope === 'series') {
-    payload.scope = 'series'
-    payload.masterEventId =
-      selected.event.recurringEventId || selected.event.id
-  }
-
-  await fetch('/api/events/update', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
-
-  setModalOpen(false)
-  setSelected(null)
-  refreshWeek()
-}
-
 
   // ---- DELETE EVENT ----
   async function deleteEvent() {
