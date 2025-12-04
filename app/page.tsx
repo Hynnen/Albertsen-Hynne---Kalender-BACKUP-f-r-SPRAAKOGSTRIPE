@@ -302,7 +302,7 @@ export default function Page() {
     allDay: true,
     location: '',
     description: '',
-    repeat: '',
+    repeat: 'none',
   })
 
   // hvilke kalendere er valgt for NY aktivitet
@@ -418,7 +418,7 @@ export default function Page() {
       allDay: true,
       location: '',
       description: '',
-      repeat: '',
+      repeat: 'none',
     })
     setModalOpen(true)
   }
@@ -440,59 +440,69 @@ export default function Page() {
       allDay: true,
       location: '',
       description: '',
-      repeat: '',
+      repeat: 'none',
     })
 
     setModalOpen(true)
   }
 
   // ---- VELG EKSISTERENDE EVENT (REDIGER) ----
-  function onSelectEvent(calendarId: string, ev: GEvent) {
-  setSelected({ event: ev, calendarId })
+    function onSelectEvent(calendarId: string, ev: GEvent) {
+      setSelected({ event: ev, calendarId })
 
-  const isAllDay = !!ev.start?.date && !!ev.end?.date
+      const isAllDay = !!ev.start?.date && !!ev.end?.date
 
-  let st: Date
-  let en: Date
+      let st: Date
+      let en: Date
 
-  if (isAllDay) {
-    st = new Date(ev.start.date + 'T00:00:00')
-    en = new Date(ev.end.date + 'T00:00:00')
-    en.setDate(en.getDate() - 1)
-  } else {
-    st = new Date(ev.start.dateTime)
-    en = new Date(ev.end.dateTime)
-  }
+      if (isAllDay) {
+        st = new Date(ev.start.date + 'T00:00:00')
+        en = new Date(ev.end.date + 'T00:00:00')
+        en.setDate(en.getDate() - 1)
+      } else {
+        st = new Date(ev.start.dateTime)
+        en = new Date(ev.end.dateTime)
+      }
 
-  setSelectedCalIds([calendarId])
+      // 🔁 Les gjentakelse fra RRULE
+      let repeat: 'none' | 'weekly' | 'biweekly' | 'monthly' = 'none'
+      const rrule = Array.isArray(ev.recurrence) ? ev.recurrence[0] as string : undefined
 
-  setForm({
-    summary: ev.summary || '',
-    date: toDateInput(st),
-    endDate: toDateInput(en),
-    start: isAllDay
-      ? '00:00'
-      : `${String(st.getHours()).padStart(2, '0')}:${String(
-          st.getMinutes()
-        ).padStart(2, '0')}`,
-    end: isAllDay
-      ? '23:59'
-      : `${String(en.getHours()).padStart(2, '0')}:${String(
-          en.getMinutes()
-        ).padStart(2, '0')}`,
-    allDay: isAllDay,
-    location: ev.location || '',
-    description: ev.description || '',
-    repeat: ev.recurrence ? ev.recurrence[0] || '' : '',
-  })
+      if (rrule) {
+        if (rrule.includes('FREQ=WEEKLY') && rrule.includes('INTERVAL=2')) {
+          repeat = 'biweekly'
+        } else if (rrule.includes('FREQ=WEEKLY')) {
+          repeat = 'weekly'
+        } else if (rrule.includes('FREQ=MONTHLY')) {
+          repeat = 'monthly'
+        }
+      }
 
-  // 🆕: standard til "kun denne"
-  setEditScope('single')
+      setSelectedCalIds([calendarId])
 
-  setModalOpen(true)
-}
+      setForm({
+        summary: ev.summary || '',
+        date: toDateInput(st),
+        endDate: toDateInput(en),
+        start: isAllDay
+          ? '00:00'
+          : `${String(st.getHours()).padStart(2, '0')}:${String(
+              st.getMinutes()
+            ).padStart(2, '0')}`,
+        end: isAllDay
+          ? '23:59'
+          : `${String(en.getHours()).padStart(2, '0')}:${String(
+              en.getMinutes()
+            ).padStart(2, '0')}`,
+        allDay: isAllDay,
+        location: ev.location || '',
+        description: ev.description || '',
+        repeat,   // 🔁 sett riktig verdi her
+      })
 
-
+      setEditScope('single')
+      setModalOpen(true)
+    }
 
   // ---- CREATE EVENT (NY) ----
     async function createEvent(e: React.FormEvent) {
@@ -534,6 +544,7 @@ export default function Page() {
               allDay: form.allDay,
               startISO: isoLocal(startDay),
               endISO: isoLocal(endDay),
+              repeat: form.repeat,
             })
           })
         )

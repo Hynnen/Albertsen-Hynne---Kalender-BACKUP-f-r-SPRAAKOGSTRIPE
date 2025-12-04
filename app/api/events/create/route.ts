@@ -5,7 +5,7 @@ import { NewEvent } from '@/types'
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as NewEvent & {
-      repeat?: string | null
+      repeat?: 'none' | 'weekly' | 'biweekly' | 'monthly'
     }
 
     const {
@@ -16,33 +16,55 @@ export async function POST(req: Request) {
       startISO,
       endISO,
       allDay,
-      repeat,  // 👈 NYTT
+      repeat = 'none',
     } = body
 
     const cal = await calendarClientFromCookie()
 
-    const event: any = { summary, description, location }
-
-    // 🔁 Gjentakende aktivitet (RRULE)
-    if (repeat) {
-      if (repeat === 'weekly') {
-        event.recurrence = ['RRULE:FREQ=WEEKLY']
-      } else if (repeat === 'biweekly') {
-        event.recurrence = ['RRULE:FREQ=WEEKLY;INTERVAL=2']
-      } else if (repeat === 'monthly') {
-        event.recurrence = ['RRULE:FREQ=MONTHLY']
-      }
-      // (Hvis repeat har andre verdier, lar vi det bare være uten recurrence)
+    const event: any = {
+      summary,
+      description,
+      location,
     }
 
-    // ⏱️ Tid / heldag
+    // 🔁 Gjentakelse (RRULE)
+    if (repeat && repeat !== 'none') {
+      let rule: string | null = null
+
+      switch (repeat) {
+        case 'weekly':
+          rule = 'RRULE:FREQ=WEEKLY'
+          break
+        case 'biweekly':
+          rule = 'RRULE:FREQ=WEEKLY;INTERVAL=2'
+          break
+        case 'monthly':
+          rule = 'RRULE:FREQ=MONTHLY'
+          break
+      }
+
+      if (rule) {
+        event.recurrence = [rule]
+      }
+    }
+
+    // ⏰ Tid / heldag
     if (allDay) {
-      // startISO / endISO er fortsatt full ISO fra frontend → klipper til dato
-      const sd = startISO.slice(0, 10)
-      const ed = endISO.slice(0, 10)
+      // startISO / endISO kan være full ISO, vi tar bare dato-delen
+      const sd = (startISO || '').slice(0, 10)
+      const ed = (endISO || '').slice(0, 10)
+
+      if (!sd || !ed) {
+        throw new Error('Missing startISO/endISO for all-day event')
+      }
+
       event.start = { date: sd, timeZone: 'Europe/Oslo' }
       event.end = { date: ed, timeZone: 'Europe/Oslo' }
     } else {
+      if (!startISO || !endISO) {
+        throw new Error('Missing startISO/endISO for timed event')
+      }
+
       event.start = { dateTime: startISO, timeZone: 'Europe/Oslo' }
       event.end = { dateTime: endISO, timeZone: 'Europe/Oslo' }
     }
@@ -50,6 +72,7 @@ export async function POST(req: Request) {
     const res = await cal.events.insert({ calendarId, requestBody: event })
     return NextResponse.json(res.data)
   } catch (e: any) {
+    console.error('Create error', e)
     return NextResponse.json({ error: e.message }, { status: 400 })
   }
 }
