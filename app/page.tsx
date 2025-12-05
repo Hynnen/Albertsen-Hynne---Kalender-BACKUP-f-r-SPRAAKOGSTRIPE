@@ -1566,12 +1566,13 @@ export default function Page() {
                                 }}
                               >
                                 {e.summary}
-                              </div>
-                              <div style={{ fontSize: 11 }}>
+                                <div style={{ fontSize: 11 }}>
                                 {e.start.dateTime
                                   ? fmtTime(new Date(e.start.dateTime))
                                   : ''}
                               </div>
+                              </div>
+                              
                             </div>
                           ))}
                         </div>
