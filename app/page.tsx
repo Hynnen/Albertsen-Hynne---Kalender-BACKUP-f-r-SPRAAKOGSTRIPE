@@ -298,7 +298,7 @@ const btnIcon: CSSProperties = {
 };
 
 const btnSmall: CSSProperties = {
-  marginLeft: 8,
+  //marginLeft: 8,
   padding: '6px 10px',
   borderRadius: 999,
   border: '1px solid #4b5563',
@@ -308,7 +308,7 @@ const btnSmall: CSSProperties = {
 }
 
 const btnDelete: CSSProperties = {
-  background: '#7f1d1d',
+  //background: '#7f1d1d',
   padding: '6px 10px',
   borderRadius: 999,
   border: '1px solid #b91c1c',
@@ -341,6 +341,9 @@ export default function Page() {
     // Filter / valgt person
   const [personFilter, setPersonFilter] = useState<string | null>(null)
   const [personMenuOpen, setPersonMenuOpen] = useState(false)
+  const selectedCal = selected
+  ? cals.find((c) => c.id === selected.calendarId) ?? null
+  : null
 
 
 
@@ -1116,7 +1119,8 @@ export default function Page() {
                             padding: '4px 8px',
                             borderRadius: 999,
                             border: '1px solid #30363d',
-                            background: checked ? '#1f2937' : '#020617',
+                            background: checked ? getCalColor(c.summary) : '#020617',
+                            color: 'var(--person-text)',
                             cursor: 'pointer',
                             fontSize: 13,
                           }}
@@ -1124,6 +1128,7 @@ export default function Page() {
                           <input
                             type="checkbox"
                             checked={checked}
+                            style={{ accentColor: '#52b375' }}
                             onChange={() => {
                               setSelectedCalIds((prev) =>
                                 prev.includes(c.id)
@@ -1144,17 +1149,27 @@ export default function Page() {
                   <div
                     style={{
                       padding: '4px 8px',
-                      borderRadius: 6,
+                      borderRadius: 999,
                       border: '1px solid #30363d',
-                      background: '#020617',
+                      background: selectedCal ? getCalColor(selectedCal.summary) : '#020617',
+                      color: 'var(--person-text)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
                     }}
                   >
-                    {cals.find((c) => c.id === selected.calendarId)?.summary ??
-                      'Ukjent kalender'}
+                    <span
+                      style={{
+                        width: 10,
+                        height: 10,
+                        borderRadius: 999,
+                        background: selectedCal ? getCalColor(selectedCal.summary) : '#4b5563',
+                      }}
+                    />
+                    {selectedCal?.summary ?? 'Ukjent kalender'}
                   </div>
                 </div>
               )}
-
               {/* Dato + Sluttdato */}
               <label>
                 Dato
@@ -1213,7 +1228,7 @@ export default function Page() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, allDay: e.target.checked }))
                     }
-                    style={{ marginLeft: 8 }}
+                    style={{ marginLeft: 8, accentColor: '#52b375' }}
                   />
                 </label>
               )}
