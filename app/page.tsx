@@ -1519,7 +1519,7 @@ export default function Page() {
                                 onSelectEvent(cal.id, e)
                               }}
                               style={{
-                                border: '1px solid #30363d',
+                                //border: '1px solid #30363d',
                                 borderRadius: 6,
                                 padding: '4px 6px',
                                 //background: '#1f6feb',
@@ -1532,7 +1532,7 @@ export default function Page() {
                                   fontSize: 12,
                                   padding: '4px 6px',
                                   marginBottom: 4,
-                                  borderRadius: bubbleMode ? 999 : 6,
+                                  borderRadius: 6,
                                   cursor: 'pointer',
                                   ...(bubbleMode
                                     ? {
