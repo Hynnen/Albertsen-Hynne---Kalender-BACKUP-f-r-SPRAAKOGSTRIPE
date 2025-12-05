@@ -106,6 +106,29 @@ const IconCalendarFull = (
   </svg>
 )
 
+const IconPerson = (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    strokeWidth="2"
+    stroke="currentColor"
+    style={{ width: 22, height: 22 }}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M4.5 20.25a8.25 8.25 0 0115 0"
+    />
+  </svg>
+)
+
+
 type Cal = { id: string; summary: string; primary?: boolean; backgroundColor?: string }
 type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
@@ -292,6 +315,10 @@ export default function Page() {
   const [modalBusy, setModalBusy] = useState(false)
   const [bubbleMode, setBubbleMode] = useState(true); // true = bobler, false = stripe
   const [editScope, setEditScope] = useState<'single' | 'series'>('single')
+    // Filter / valgt person
+  const [personFilter, setPersonFilter] = useState<string | null>(null)
+  const [personMenuOpen, setPersonMenuOpen] = useState(false)
+
 
 
   const [form, setForm] = useState({
@@ -386,6 +413,11 @@ export default function Page() {
     const s = startOfWeek(now)
     return [...Array(7)].map((_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))
   }, [now])
+
+    // Hvilke kalendere skal vises (alle eller filtrert på én person)
+  const visibleCals = personFilter
+    ? cals.filter((c) => c.id === personFilter)
+    : cals
 
   async function login() {
     const r = await fetch('/api/auth/url')
@@ -700,7 +732,7 @@ export default function Page() {
       onTouchStart={() => {}}
       onTouchEnd={() => {}}
     >
-      {/* TOP BAR */}
+            {/* TOP BAR */}
       <div
         style={{
           position: 'sticky',
@@ -734,6 +766,7 @@ export default function Page() {
         >
           I dag
         </button>
+
         <button
           onClick={() =>
             setNow((d) => {
@@ -770,50 +803,87 @@ export default function Page() {
         >
           {fullView ? IconCalendarFull : IconCalendarWeek}
         </button>
-        <button
-          onClick={() => setBubbleMode((b) => !b)}
-          style={{
-            ...btnIcon,
-            color: bubbleMode ? "var(--icon-active)" : "var(--icon-default)",
-          }}
-        >
-          const IconPerson = (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth="2"
-            stroke="currentColor"
-            style={{ width: 22, height: 22 }}
+
+        {/* PERSON-FILTER */}
+        <div style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setPersonMenuOpen((v) => !v)}
+            style={{
+              ...btnIcon,
+              border:
+                personFilter !== null
+                  ? '2px solid #86efac' // litt highlight når filtrert
+                  : '1px solid #4b5563',
+            }}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"
-            />
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4.5 20.25a8.25 8.25 0 0115 0"
-            />
-          </svg>
-          ) 
-          {/* Ikon: sirkel = boble, firkant = stripe */}
-          {bubbleMode ? (
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none"
-              viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"
-              style={{ width: 20, height: 20 }}>
-              <circle cx="12" cy="12" r="8" />
-            </svg>
-          ) : (
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none"
-              viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"
-              style={{ width: 20, height: 20 }}>
-              <rect x="4" y="4" width="16" height="16" />
-            </svg>
+            {IconPerson}
+          </button>
+
+          {personMenuOpen && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '110%',
+                right: 0,
+                background: '#020617',
+                border: '1px solid #30363d',
+                borderRadius: 10,
+                padding: 6,
+                minWidth: 140,
+                boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
+                zIndex: 1000,
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setPersonFilter(null)
+                  setPersonMenuOpen(false)
+                }}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '6px 8px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: personFilter === null ? '#1f2937' : 'transparent',
+                  color: '#e5e7eb',
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                👨‍👩‍👧‍👦 Alle
+              </button>
+
+              {cals.map((cal) => (
+                <button
+                  key={cal.id}
+                  type="button"
+                  onClick={() => {
+                    setPersonFilter(cal.id)
+                    setFullView(false) // 🔥 sørg for at vi går til personvisning
+                    setPersonMenuOpen(false)
+                  }}
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '6px 8px',
+                    borderRadius: 6,
+                    border: 'none',
+                    background:
+                      personFilter === cal.id ? '#1f2937' : 'transparent',
+                    color: '#e5e7eb',
+                    cursor: 'pointer',
+                    fontSize: 14,
+                  }}
+                >
+                  {cal.summary}
+                </button>
+              ))}
+            </div>
           )}
-        </button>
-        
+        </div>
       </div>
 
       {/* UKEVELGER-MODAL */}
@@ -1312,10 +1382,10 @@ export default function Page() {
       {/* PERSON-VISNING */}
       {authed && !fullView && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {cals.map((cal) => {
+          {visibleCals.map((cal) => {
             const evs = eventsByCal[cal.id] || []
-            const color = getCalColor(cal.summary);
-            const textColor = getCalTextColor();
+            const color = getCalColor(cal.summary)
+            const textColor = getCalTextColor()
             return (
               <div
                 key={cal.id}
@@ -1361,7 +1431,11 @@ export default function Page() {
                       const range = getEventRange(e)
                       if (!range) return false
 
-                      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                      const dayStart = new Date(
+                        d.getFullYear(),
+                        d.getMonth(),
+                        d.getDate()
+                      )
                       const dayEnd = new Date(dayStart)
                       dayEnd.setDate(dayEnd.getDate() + 1)
 
@@ -1414,20 +1488,12 @@ export default function Page() {
                                 onSelectEvent(cal.id, e)
                               }}
                               style={{
+                                border: '1px solid #30363d',
                                 borderRadius: 6,
                                 padding: '4px 6px',
+                                background: '#1f6feb',
+                                color: '#ffffff',
                                 cursor: 'pointer',
-                                ...(bubbleMode
-                                  ? {
-                                      background: getCalColor(cal.summary),
-                                      color: 'var(--person-text)',
-                                    }
-                                  : {
-                                      background: '#0d1117',
-                                      color: 'var(--person-text)',
-                                      border: '1px solid #30363d',
-                                      borderLeft: `3px solid ${getCalColor(cal.summary)}`,
-                                    }),
                               }}
                             >
                               <div
@@ -1455,6 +1521,7 @@ export default function Page() {
           })}
         </div>
       )}
+
 
       {/* FULLKALENDER */}
       {authed && fullView && (
@@ -1484,7 +1551,7 @@ export default function Page() {
                 >
                   Uke: {weekNumber}
                 </th>
-                {cals.map((cal) => (
+                  {visibleCals.map((cal) => (
                   <th
                     key={cal.id}
                     style={{
@@ -1517,7 +1584,7 @@ export default function Page() {
                     })}
                   </td>
 
-                  {cals.map((cal) => {
+                  {visibleCals.map((cal) => {
                     const evs = eventsByCal[cal.id] || []
 
                     const dayEvents = evs.filter((e: any) => {
