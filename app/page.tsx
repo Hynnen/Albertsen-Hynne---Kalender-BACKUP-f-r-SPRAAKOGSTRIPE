@@ -289,6 +289,7 @@ export default function Page() {
   const [now, setNow] = useState(new Date())
   const [modalOpen, setModalOpen] = useState(false)
   const [selected, setSelected] = useState<SelectedEvent>(null)
+  const [modalBusy, setModalBusy] = useState(false)
   const [bubbleMode, setBubbleMode] = useState(true); // true = bobler, false = stripe
   const [editScope, setEditScope] = useState<'single' | 'series'>('single')
 
@@ -505,32 +506,35 @@ export default function Page() {
     }
 
   // ---- CREATE EVENT (NY) ----
-    async function createEvent(e: React.FormEvent) {
+  async function createEvent(e: React.FormEvent) {
     e.preventDefault()
 
-    if (!selectedCalIds.length) {
-      alert("Velg minst én person")
-      return
-    }
-    if (!form.date) {
-      alert("Velg dato")
-      return
-    }
-
-    const startDay = new Date(form.date + "T00:00:00")
-    const endDay = new Date((form.endDate || form.date) + "T00:00:00")
-
-    if (form.allDay) {
-      // Google: end-date = dagen etter
-      endDay.setDate(endDay.getDate() + 1)
-    } else {
-      const [sh, sm] = form.start.split(":").map(Number)
-      const [eh, em] = form.end.split(":").map(Number)
-      startDay.setHours(sh, sm, 0, 0)
-      endDay.setHours(eh, em, 0, 0)
-    }
+    if (modalBusy) return
+    setModalBusy(true)
 
     try {
+      if (!selectedCalIds.length) {
+        alert("Velg minst én person")
+        return
+      }
+      if (!form.date) {
+        alert("Velg dato")
+        return
+      }
+
+      const startDay = new Date(form.date + "T00:00:00")
+      const endDay = new Date((form.endDate || form.date) + "T00:00:00")
+
+      if (form.allDay) {
+        // Google: end-date = dagen etter
+        endDay.setDate(endDay.getDate() + 1)
+      } else {
+        const [sh, sm] = form.start.split(":").map(Number)
+        const [eh, em] = form.end.split(":").map(Number)
+        startDay.setHours(sh, sm, 0, 0)
+        endDay.setHours(eh, em, 0, 0)
+      }
+
       await Promise.all(
         selectedCalIds.map((cid) =>
           fetch("/api/events/create", {
@@ -544,7 +548,6 @@ export default function Page() {
               allDay: form.allDay,
               startISO: isoLocal(startDay),
               endISO: isoLocal(endDay),
-              repeat: form.repeat,
             })
           })
         )
@@ -555,62 +558,70 @@ export default function Page() {
     } catch (err) {
       console.error("Feil ved createEvent", err)
       alert("Klarte ikke å lagre aktiviteten.")
+    } finally {
+      setModalBusy(false)
     }
   }
 
-  // ---- UPDATE EVENT (REDIGER) ----
+    // ---- UPDATE EVENT (REDIGER) ----
   async function updateEvent(e: React.FormEvent) {
     e.preventDefault()
     if (!selected) return
+    if (modalBusy) return
+    setModalBusy(true)
 
-    const startDay = new Date(form.date + 'T00:00:00')
-    const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
+    try {
+      const startDay = new Date(form.date + 'T00:00:00')
+      const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
 
-    if (form.allDay) {
-      endDay.setDate(endDay.getDate() + 1)
-    } else {
-      const [sh, sm] = form.start.split(':').map(Number)
-      const [eh, em] = form.end.split(':').map(Number)
-      startDay.setHours(sh, sm, 0, 0)
-      endDay.setHours(eh, em, 0, 0)
+      if (form.allDay) {
+        endDay.setDate(endDay.getDate() + 1)
+      } else {
+        const [sh, sm] = form.start.split(':').map(Number)
+        const [eh, em] = form.end.split(':').map(Number)
+        startDay.setHours(sh, sm, 0, 0)
+        endDay.setHours(eh, em, 0, 0)
+      }
+
+      let payload: any = {
+        calendarId: selected.calendarId,
+        eventId: selected.event.id,
+        summary: form.summary,
+        location: form.location,
+        description: form.description,
+      }
+
+      if (form.allDay) {
+        payload.allDay = true
+        payload.startDate = form.date
+        payload.endDate = form.endDate || form.date
+      } else {
+        payload.allDay = false
+        payload.startISO = isoLocal(startDay)
+        payload.endISO = isoLocal(endDay)
+      }
+
+      await fetch('/api/events/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+
+      setModalOpen(false)
+      setSelected(null)
+      refreshWeek()
+    } catch (err) {
+      console.error('Feil ved updateEvent', err)
+      alert('Klarte ikke å oppdatere aktiviteten.')
+    } finally {
+      setModalBusy(false)
     }
-
-    const payload: any = {
-      calendarId: selected.calendarId,
-      eventId: selected.event.id,
-      summary: form.summary,
-      location: form.location,
-      description: form.description,
-      repeat: form.repeat,                      // 🔁 serie-info
-      editScope,                               // "single" / "series"
-      recurringEventId: selected.event.recurringEventId ?? null,
-    }
-
-    if (form.allDay) {
-      payload.allDay = true
-      payload.startDate = form.date
-      payload.endDate = form.endDate || form.date
-    } else {
-      payload.allDay = false
-      payload.startISO = isoLocal(startDay)
-      payload.endISO = isoLocal(endDay)
-    }
-
-    await fetch('/api/events/update', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-
-    setModalOpen(false)
-    setSelected(null)
-    refreshWeek()
   }
 
   // ---- DELETE EVENT ----
   async function deleteEvent(scope: 'single' | 'series' = 'single') {
     if (!selected) return
-
+    if (modalBusy) return
     const isRecurring = !!selected.event.recurringEventId
 
     const targetEventId =
@@ -625,20 +636,27 @@ export default function Page() {
     )
     if (!ok) return
 
-    await fetch('/api/events/delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        calendarId: selected.calendarId,
-        eventId: targetEventId,
-      }),
-    })
+    setModalBusy(true)
+    try {
+      await fetch('/api/events/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          calendarId: selected.calendarId,
+          eventId: targetEventId,
+        }),
+      })
 
-    setSelected(null)
-    setModalOpen(false)
-    refreshWeek()
+      setSelected(null)
+      setModalOpen(false)
+      refreshWeek()
+    } catch (err) {
+      console.error('Feil ved deleteEvent', err)
+      alert('Klarte ikke å slette avtalen.')
+    } finally {
+      setModalBusy(false)
+    }
   }
-
 
   // ---- MODAL STYLES ----
   const modalStyle: CSSProperties = {
@@ -1188,12 +1206,20 @@ export default function Page() {
                   style={inputStyle}
                 />
               </label>
-
               {/* Knapper */}
-                            
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-                <button type="submit" style={btnSmall}>
-                  {selected ? 'Lagre endringer' : 'Lagre'}
+                <button
+                  type="submit"
+                  style={{
+                    ...btnSmall,
+                    opacity: modalBusy ? 0.6 : 1,
+                    pointerEvents: modalBusy ? 'none' : 'auto',
+                  }}
+                  disabled={modalBusy}
+                >
+                  {modalBusy
+                    ? (selected ? 'Lagrer...' : 'Lagrer...')
+                    : (selected ? 'Lagre endringer' : 'Lagre')}
                 </button>
 
                 {/* Slett-knapper */}
@@ -1201,7 +1227,12 @@ export default function Page() {
                   <button
                     type="button"
                     onClick={() => deleteEvent('single')}
-                    style={btnDelete}
+                    style={{
+                      ...btnDelete,
+                      opacity: modalBusy ? 0.6 : 1,
+                      pointerEvents: modalBusy ? 'none' : 'auto',
+                    }}
+                    disabled={modalBusy}
                   >
                     Slett
                   </button>
@@ -1212,14 +1243,24 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={() => deleteEvent('single')}
-                      style={btnSmall}
+                      style={{
+                        ...btnSmall,
+                        opacity: modalBusy ? 0.6 : 1,
+                        pointerEvents: modalBusy ? 'none' : 'auto',
+                      }}
+                      disabled={modalBusy}
                     >
                       Slett dagen
                     </button>
                     <button
                       type="button"
                       onClick={() => deleteEvent('series')}
-                      style={btnDelete}
+                      style={{
+                        ...btnDelete,
+                        opacity: modalBusy ? 0.6 : 1,
+                        pointerEvents: modalBusy ? 'none' : 'auto',
+                      }}
+                      disabled={modalBusy}
                     >
                       Slett serien
                     </button>
@@ -1228,8 +1269,13 @@ export default function Page() {
 
                 <button
                   type="button"
-                  onClick={() => setModalOpen(false)}
-                  style={btnSmall}
+                  onClick={() => !modalBusy && setModalOpen(false)}
+                  style={{
+                    ...btnSmall,
+                    opacity: modalBusy ? 0.6 : 1,
+                    pointerEvents: modalBusy ? 'none' : 'auto',
+                  }}
+                  disabled={modalBusy}
                 >
                   Avbryt
                 </button>
