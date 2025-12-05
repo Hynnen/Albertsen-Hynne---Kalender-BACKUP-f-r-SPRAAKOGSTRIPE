@@ -783,7 +783,7 @@ export default function Page() {
           }}
           onClick={() => setShowWeekPicker(true)}
         >
-          Familie-ukeplan – Uke {weekNumber}
+          Albertsen Hynne | Uke {weekNumber}
         </h1>
 
         <button
