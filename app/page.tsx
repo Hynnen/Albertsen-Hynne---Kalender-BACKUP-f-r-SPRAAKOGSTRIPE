@@ -777,6 +777,27 @@ export default function Page() {
             color: bubbleMode ? "var(--icon-active)" : "var(--icon-default)",
           }}
         >
+          const IconPerson = (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            strokeWidth="2"
+            stroke="currentColor"
+            style={{ width: 22, height: 22 }}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"
+            />
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M4.5 20.25a8.25 8.25 0 0115 0"
+            />
+          </svg>
+          ) 
           {/* Ikon: sirkel = boble, firkant = stripe */}
           {bubbleMode ? (
             <svg xmlns="http://www.w3.org/2000/svg" fill="none"
