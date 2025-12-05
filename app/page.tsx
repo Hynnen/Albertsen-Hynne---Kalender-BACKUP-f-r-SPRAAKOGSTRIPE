@@ -526,7 +526,7 @@ export default function Page() {
       const endDay = new Date((form.endDate || form.date) + "T00:00:00")
 
       if (form.allDay) {
-        // Google: end-date = dagen etter
+        // Google: end-date = dagen etter siste dag
         endDay.setDate(endDay.getDate() + 1)
       } else {
         const [sh, sm] = form.start.split(":").map(Number)
@@ -548,7 +548,10 @@ export default function Page() {
               allDay: form.allDay,
               startISO: isoLocal(startDay),
               endISO: isoLocal(endDay),
-            })
+
+              // 🔁 SEND REPEAT TIL BACKEND
+              repeat: (form as any).repeat ?? "none",
+            }),
           })
         )
       )
