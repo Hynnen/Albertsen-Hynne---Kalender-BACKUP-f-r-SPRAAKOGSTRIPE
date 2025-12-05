@@ -128,6 +128,29 @@ const IconPerson = (
   </svg>
 )
 
+const IconBubble = (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    fill="currentColor"
+    viewBox="0 0 24 24"
+    style={{ width: 20, height: 20 }}
+  >
+    <circle cx="12" cy="12" r="7" />
+  </svg>
+)
+
+const IconStripe = (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    fill="currentColor"
+    viewBox="0 0 24 24"
+    style={{ width: 20, height: 20 }}
+  >
+    <rect x="5" y="7" width="14" height="10" rx="2" />
+  </svg>
+)
+
+
 
 type Cal = { id: string; summary: string; primary?: boolean; backgroundColor?: string }
 type GEvent = any
@@ -802,6 +825,14 @@ export default function Page() {
           style={btnIcon}
         >
           {fullView ? IconCalendarFull : IconCalendarWeek}
+
+        </button>
+          <button
+          type="button"
+          onClick={() => setBubbleMode((v) => !v)}
+          style={btnIcon}
+        >
+          {bubbleMode ? IconBubble : IconStripe}
         </button>
 
         {/* PERSON-FILTER */}
@@ -1498,8 +1529,25 @@ export default function Page() {
                             >
                               <div
                                 style={{
-                                  fontWeight: 600,
                                   fontSize: 12,
+                                  padding: '4px 6px',
+                                  marginBottom: 4,
+                                  borderRadius: bubbleMode ? 999 : 6,
+                                  cursor: 'pointer',
+                                  ...(bubbleMode
+                                    ? {
+                                        // Boble: fylt sirkel i personfarge
+                                        background: getCalColor(cal.summary),
+                                        color: 'var(--person-text)',
+                                        border: '1px solid transparent',
+                                      }
+                                    : {
+                                        // Stripe: mørk bakgrunn, farget venstrekant
+                                        background: '#0d1117',
+                                        color: 'var(--person-text)',
+                                        border: '1px solid #30363d',
+                                        borderLeft: `3px solid ${getCalColor(cal.summary)}`,
+                                      }),
                                 }}
                               >
                                 {e.summary}
@@ -1586,6 +1634,7 @@ export default function Page() {
 
                   {visibleCals.map((cal) => {
                     const evs = eventsByCal[cal.id] || []
+                    //const color = getCalColor(cal.summary)
 
                     const dayEvents = evs.filter((e: any) => {
                       const range = getEventRange(e)
