@@ -1155,17 +1155,17 @@ export default function Page() {
                       color: 'var(--person-text)',
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 6,
+                      //gap: 6,
                     }}
                   >
-                    <span
+                    {/* <span
                       style={{
                         width: 10,
                         height: 10,
                         borderRadius: 999,
                         background: selectedCal ? getCalColor(selectedCal.summary) : '#4b5563',
                       }}
-                    />
+                    /> */}
                     {selectedCal?.summary ?? 'Ukjent kalender'}
                   </div>
                 </div>
