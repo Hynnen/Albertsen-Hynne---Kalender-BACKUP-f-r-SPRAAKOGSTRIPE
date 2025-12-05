@@ -976,7 +976,7 @@ export default function Page() {
               style={{
                 width: '100%',
                 padding: '8px 0',
-                background: '#1f6feb',
+                background: '#52b375',
                 color: '#fff',
                 border: '1px solid #3b82f6',
                 borderRadius: 8,
@@ -1027,7 +1027,7 @@ export default function Page() {
               style={{
                 width: '100%',
                 padding: '8px 0',
-                background: '#1f6feb',
+                background: '#52b375',
                 color: '#fff',
                 border: '1px solid #3b82f6',
                 borderRadius: 8,
@@ -1522,7 +1522,7 @@ export default function Page() {
                                 border: '1px solid #30363d',
                                 borderRadius: 6,
                                 padding: '4px 6px',
-                                background: '#1f6feb',
+                                //background: '#1f6feb',
                                 color: '#ffffff',
                                 cursor: 'pointer',
                               }}
