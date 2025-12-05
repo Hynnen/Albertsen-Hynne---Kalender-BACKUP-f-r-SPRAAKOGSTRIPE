@@ -608,16 +608,29 @@ export default function Page() {
   }
 
   // ---- DELETE EVENT ----
-  async function deleteEvent() {
+  async function deleteEvent(scope: 'single' | 'series' = 'single') {
     if (!selected) return
-    if (!confirm('Slette avtale?')) return
+
+    const isRecurring = !!selected.event.recurringEventId
+
+    const targetEventId =
+      scope === 'series' && isRecurring
+        ? selected.event.recurringEventId
+        : selected.event.id
+
+    const ok = window.confirm(
+      scope === 'series'
+        ? 'Slette hele serien? Dette kan ikke angres.'
+        : 'Slette denne avtalen?'
+    )
+    if (!ok) return
 
     await fetch('/api/events/delete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         calendarId: selected.calendarId,
-        eventId: selected.event.id,
+        eventId: targetEventId,
       }),
     })
 
@@ -625,6 +638,7 @@ export default function Page() {
     setModalOpen(false)
     refreshWeek()
   }
+
 
   // ---- MODAL STYLES ----
   const modalStyle: CSSProperties = {
@@ -1176,19 +1190,40 @@ export default function Page() {
               </label>
 
               {/* Knapper */}
-              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                            
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
                 <button type="submit" style={btnSmall}>
                   {selected ? 'Lagre endringer' : 'Lagre'}
                 </button>
 
-                {selected && (
+                {/* Slett-knapper */}
+                {selected && !selected.event.recurringEventId && (
                   <button
                     type="button"
-                    onClick={deleteEvent}
+                    onClick={() => deleteEvent('single')}
                     style={btnDelete}
                   >
                     Slett
                   </button>
+                )}
+
+                {selected && selected.event.recurringEventId && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => deleteEvent('single')}
+                      style={btnSmall}
+                    >
+                      Slett dagen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteEvent('series')}
+                      style={btnDelete}
+                    >
+                      Slett serien
+                    </button>
+                  </>
                 )}
 
                 <button
