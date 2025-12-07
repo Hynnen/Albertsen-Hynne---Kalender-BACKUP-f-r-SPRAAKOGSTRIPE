@@ -347,17 +347,19 @@ export default function Page() {
 
 
 
-  const [form, setForm] = useState({
-    summary: '',
-    date: '',
-    endDate: '',
-    start: '17:00',
-    end: '18:00',
-    allDay: true,
-    location: '',
-    description: '',
-    repeat: 'none',
-  })
+ const [form, setForm] = useState({
+  summary: '',
+  date: '',
+  endDate: '',
+  start: '17:00',
+  end: '18:00',
+  allDay: true,
+  location: '',
+  description: '',
+  repeat: '' as '' | 'weekly' | 'biweekly' | 'monthly',
+  repeatUntil: '',
+})
+
 
   // hvilke kalendere er valgt for NY aktivitet
   const [selectedCalIds, setSelectedCalIds] = useState<string[]>([])
@@ -466,21 +468,23 @@ export default function Page() {
   }
   // ---- ÅPNE MODAL FOR NY AKTIVITET FRA KNAPP ----
   function openNewEmptyModal() {
-    setSelected(null)
-    setSelectedCalIds([])
-    setForm({
-      summary: '',
-      date: '',
-      endDate: '',
-      start: '17:00',
-      end: '18:00',
-      allDay: true,
-      location: '',
-      description: '',
-      repeat: 'none',
-    })
-    setModalOpen(true)
-  }
+  setSelected(null)
+  setSelectedCalIds([])
+  setForm({
+    summary: '',
+    date: '',
+    endDate: '',
+    start: '17:00',
+    end: '18:00',
+    allDay: true,
+    location: '',
+    description: '',
+    repeat: '',
+    repeatUntil: '',
+  })
+  setModalOpen(true)
+}
+
 
   // ---- ÅPNE MODAL FRA KLIKK I KALENDER ----
   function openNewModalForDate(calId: string, date: Date) {
@@ -499,8 +503,10 @@ export default function Page() {
       allDay: true,
       location: '',
       description: '',
-      repeat: 'none',
+      repeat: '',
+      repeatUntil: '',
     })
+
 
     setModalOpen(true)
   }
@@ -515,6 +521,7 @@ export default function Page() {
       let en: Date
 
       if (isAllDay) {
+        // All-day: Google bruker end.date = dagen ETTER
         st = new Date(ev.start.date + 'T00:00:00')
         en = new Date(ev.end.date + 'T00:00:00')
         en.setDate(en.getDate() - 1)
@@ -523,17 +530,39 @@ export default function Page() {
         en = new Date(ev.end.dateTime)
       }
 
-      // 🔁 Les gjentakelse fra RRULE
-      let repeat: 'none' | 'weekly' | 'biweekly' | 'monthly' = 'none'
-      const rrule = Array.isArray(ev.recurrence) ? ev.recurrence[0] as string : undefined
+      // --- LES RRULE (gjentakelse) ---
+      let repeat: '' | 'weekly' | 'biweekly' | 'monthly' = ''
+      let repeatUntil = ''
 
-      if (rrule) {
-        if (rrule.includes('FREQ=WEEKLY') && rrule.includes('INTERVAL=2')) {
-          repeat = 'biweekly'
-        } else if (rrule.includes('FREQ=WEEKLY')) {
-          repeat = 'weekly'
-        } else if (rrule.includes('FREQ=MONTHLY')) {
-          repeat = 'monthly'
+      if (ev.recurrence && Array.isArray(ev.recurrence)) {
+        const rruleLine = ev.recurrence.find((r: string) => r.startsWith('RRULE:')) as
+          | string
+          | undefined
+
+        if (rruleLine) {
+          const rule = rruleLine.replace('RRULE:', '')
+          const parts = Object.fromEntries(
+            rule.split(';').map((p) => {
+              const [k, v] = p.split('=')
+              return [k, v]
+            })
+          )
+
+          const freq = parts.FREQ
+          const interval = parts.INTERVAL ? parseInt(parts.INTERVAL, 10) : 1
+
+          if (freq === 'WEEKLY' && interval === 1) repeat = 'weekly'
+          else if (freq === 'WEEKLY' && interval === 2) repeat = 'biweekly'
+          else if (freq === 'MONTHLY') repeat = 'monthly'
+
+          if (parts.UNTIL) {
+            // 20251231T235959Z eller 20251231
+            const u = parts.UNTIL
+            const y = u.slice(0, 4)
+            const m = u.slice(4, 6)
+            const d = u.slice(6, 8)
+            repeatUntil = `${y}-${m}-${d}`
+          }
         }
       }
 
@@ -556,86 +585,38 @@ export default function Page() {
         allDay: isAllDay,
         location: ev.location || '',
         description: ev.description || '',
-        repeat,   // 🔁 sett riktig verdi her
+        repeat,
+        repeatUntil,
       })
 
-      setEditScope('single')
       setModalOpen(true)
     }
 
+
   // ---- CREATE EVENT (NY) ----
   async function createEvent(e: React.FormEvent) {
-    e.preventDefault()
+      e.preventDefault()
 
-    if (modalBusy) return
-    setModalBusy(true)
-
-    try {
       if (!selectedCalIds.length) {
-        alert("Velg minst én person")
+        alert('Velg minst én person')
         return
       }
       if (!form.date) {
-        alert("Velg dato")
+        alert('Velg dato')
         return
       }
 
-      const startDay = new Date(form.date + "T00:00:00")
-      const endDay = new Date((form.endDate || form.date) + "T00:00:00")
-
-      if (form.allDay) {
-        // Google: end-date = dagen etter siste dag
-        endDay.setDate(endDay.getDate() + 1)
-      } else {
-        const [sh, sm] = form.start.split(":").map(Number)
-        const [eh, em] = form.end.split(":").map(Number)
-        startDay.setHours(sh, sm, 0, 0)
-        endDay.setHours(eh, em, 0, 0)
+      // Hvis gjentakelse valgt → krev sluttdato
+      if (form.repeat && !form.repeatUntil) {
+        alert('Velg sluttdato for gjentakende aktivitet')
+        return
       }
 
-      await Promise.all(
-        selectedCalIds.map((cid) =>
-          fetch("/api/events/create", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              calendarId: cid,
-              summary: form.summary || "Aktivitet",
-              description: form.description || "",
-              location: form.location || "",
-              allDay: form.allDay,
-              startISO: isoLocal(startDay),
-              endISO: isoLocal(endDay),
-
-              // 🔁 SEND REPEAT TIL BACKEND
-              repeat: (form as any).repeat ?? "none",
-            }),
-          })
-        )
-      )
-
-      setModalOpen(false)
-      refreshWeek()
-    } catch (err) {
-      console.error("Feil ved createEvent", err)
-      alert("Klarte ikke å lagre aktiviteten.")
-    } finally {
-      setModalBusy(false)
-    }
-  }
-
-    // ---- UPDATE EVENT (REDIGER) ----
-  async function updateEvent(e: React.FormEvent) {
-    e.preventDefault()
-    if (!selected) return
-    if (modalBusy) return
-    setModalBusy(true)
-
-    try {
       const startDay = new Date(form.date + 'T00:00:00')
       const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
 
       if (form.allDay) {
+        // Google: end-date = dagen etter siste dag
         endDay.setDate(endDay.getDate() + 1)
       } else {
         const [sh, sm] = form.start.split(':').map(Number)
@@ -644,24 +625,83 @@ export default function Page() {
         endDay.setHours(eh, em, 0, 0)
       }
 
-      let payload: any = {
-        calendarId: selected.calendarId,
-        eventId: selected.event.id,
-        summary: form.summary,
-        location: form.location,
-        description: form.description,
-      }
+      try {
+        await Promise.all(
+          selectedCalIds.map((cid) =>
+            fetch('/api/events/create', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                calendarId: cid,
+                summary: form.summary || 'Aktivitet',
+                description: form.description || '',
+                location: form.location || '',
+                allDay: form.allDay,
+                startISO: isoLocal(startDay),
+                endISO: isoLocal(endDay),
+                repeat: form.repeat || '',
+                repeatUntil: form.repeatUntil || '',
+              }),
+            })
+          )
+        )
 
-      if (form.allDay) {
-        payload.allDay = true
-        payload.startDate = form.date
-        payload.endDate = form.endDate || form.date
-      } else {
-        payload.allDay = false
-        payload.startISO = isoLocal(startDay)
-        payload.endISO = isoLocal(endDay)
+        setModalOpen(false)
+        refreshWeek()
+      } catch (err) {
+        console.error('Feil ved createEvent', err)
+        alert('Klarte ikke å lagre aktiviteten.')
       }
+    }
 
+    // ---- UPDATE EVENT (REDIGER) ----
+  async function updateEvent(e: React.FormEvent) {
+    e.preventDefault()
+    if (!selected) return
+
+    // Dersom vi redigerer serien, og det er gjentakelse, krev sluttdato
+    if (editScope === 'series' && form.repeat && !form.repeatUntil) {
+      alert('Velg sluttdato for gjentakende aktivitet')
+      return
+    }
+
+    const startDay = new Date(form.date + 'T00:00:00')
+    const endDay = new Date((form.endDate || form.date) + 'T00:00:00')
+
+    if (form.allDay) {
+      endDay.setDate(endDay.getDate() + 1)
+    } else {
+      const [sh, sm] = form.start.split(':').map(Number)
+      const [eh, em] = form.end.split(':').map(Number)
+      startDay.setHours(sh, sm, 0, 0)
+      endDay.setHours(eh, em, 0, 0)
+    }
+
+    const scope: 'single' | 'series' =
+      selected.event.recurringEventId || selected.event.recurrence
+        ? editScope
+        : 'single'
+
+    const payload: any = {
+      calendarId: selected.calendarId,
+      eventId: selected.event.id,
+      masterId: selected.event.recurringEventId || selected.event.id,
+      summary: form.summary,
+      location: form.location,
+      description: form.description,
+      allDay: form.allDay,
+      startISO: isoLocal(startDay),
+      endISO: isoLocal(endDay),
+      scope,
+    }
+
+    if (scope === 'series') {
+      payload.repeat = form.repeat || ''
+      payload.repeatUntil = form.repeatUntil || ''
+    }
+
+    setModalBusy(true)
+    try {
       await fetch('/api/events/update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -671,13 +711,11 @@ export default function Page() {
       setModalOpen(false)
       setSelected(null)
       refreshWeek()
-    } catch (err) {
-      console.error('Feil ved updateEvent', err)
-      alert('Klarte ikke å oppdatere aktiviteten.')
     } finally {
       setModalBusy(false)
     }
   }
+
 
   // ---- DELETE EVENT ----
   async function deleteEvent(scope: 'single' | 'series' = 'single') {
@@ -1317,24 +1355,45 @@ export default function Page() {
               </>
               )}
               {/* Gjenta / Repeat */}
-              <label>
-                Gjenta
-                <select
-                  value={form.repeat || ""}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      repeat: e.target.value,
-                    }))
-                  }
-                  style={inputStyle}
-                >
-                  <option value="">Ingen</option>
-                  <option value="weekly">Hver uke</option>
-                  <option value="biweekly">Hver 14. dag</option>
-                  <option value="monthly">Hver måned</option>
-                </select>
-              </label>
+                <label>
+                  Gjenta
+                  <select
+                    value={form.repeat || ''}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        repeat: e.target.value as '' | 'weekly' | 'biweekly' | 'monthly',
+                        // hvis man velger "Ingen", nullstill repeatUntil
+                        repeatUntil: e.target.value ? f.repeatUntil : '',
+                      }))
+                    }
+                    style={inputStyle}
+                  >
+                    <option value="">Ingen</option>
+                    <option value="weekly">Hver uke</option>
+                    <option value="biweekly">Hver 14. dag</option>
+                    <option value="monthly">Hver måned</option>
+                  </select>
+                </label>
+
+                {form.repeat && (
+                  <label>
+                    Sluttdato for gjentakelse
+                    <input
+                      type="date"
+                      value={form.repeatUntil || ''}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, repeatUntil: e.target.value }))
+                      }
+                      style={inputStyle}
+                      required
+                    />
+                    <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>
+                      Serien stopper etter denne datoen.
+                    </div>
+                  </label>
+                )}
+
               {/* Sted (valgfritt) */}
               <label>
                 Sted

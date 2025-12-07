@@ -1,30 +1,48 @@
 import { NextResponse } from 'next/server'
 import { calendarClientFromCookie } from '@/lib/oauth'
 
-type RepeatType = 'none' | 'weekly' | 'biweekly' | 'monthly'
-type EditScope = 'single' | 'series'
+function buildRRule(repeat?: string, repeatUntil?: string | null) {
+  if (!repeat) return null
+
+  const parts: string[] = []
+
+  switch (repeat) {
+    case 'weekly':
+      parts.push('FREQ=WEEKLY')
+      break
+    case 'biweekly':
+      parts.push('FREQ=WEEKLY', 'INTERVAL=2')
+      break
+    case 'monthly':
+      parts.push('FREQ=MONTHLY')
+      break
+    default:
+      return null
+  }
+
+  if (repeatUntil) {
+    const [y, m, d] = repeatUntil.split('-').map(Number)
+    if (!Number.isNaN(y) && !Number.isNaN(m) && !Number.isNaN(d)) {
+      const until =
+        String(y).padStart(4, '0') +
+        String(m).padStart(2, '0') +
+        String(d).padStart(2, '0') +
+        'T235959Z'
+      parts.push(`UNTIL=${until}`)
+    }
+  }
+
+  return 'RRULE:' + parts.join(';')
+}
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json() as {
-      calendarId: string
-      eventId: string
-      summary?: string
-      description?: string
-      location?: string
-      allDay: boolean
-      startISO?: string
-      endISO?: string
-      startDate?: string
-      endDate?: string
-      repeat?: RepeatType
-      editScope?: EditScope
-      recurringEventId?: string | null
-    }
+    const body = await req.json()
 
     const {
       calendarId,
       eventId,
+      masterId,
       summary,
       description,
       location,
@@ -33,115 +51,88 @@ export async function POST(req: Request) {
       endISO,
       startDate,
       endDate,
-      repeat = 'none',
-      editScope = 'single',
-      recurringEventId,
-    } = body
+      scope,
+      repeat,
+      repeatUntil,
+    } = body as {
+      calendarId: string
+      eventId: string
+      masterId?: string
+      summary?: string
+      description?: string
+      location?: string
+      allDay?: boolean
+      startISO?: string
+      endISO?: string
+      startDate?: string
+      endDate?: string
+      scope?: 'single' | 'series'
+      repeat?: string
+      repeatUntil?: string
+    }
 
     const cal = await calendarClientFromCookie()
 
-    // Helper: bygg Google-event body (start, end, recurrence)
-    const buildEventBody = () => {
-      const ev: any = {
-        summary,
-        description,
-        location,
+    const baseEvent: any = {
+      summary,
+      description,
+      location,
+    }
+
+    const useAllDay = !!allDay
+
+    if (useAllDay) {
+      const sd = (startDate || startISO || '').slice(0, 10)
+      const ed = (endDate || endISO || '').slice(0, 10)
+
+      if (!sd || !ed) {
+        return NextResponse.json(
+          { error: 'Missing start/end date for all-day event.' },
+          { status: 400 }
+        )
       }
 
-      // 🔁 recurrence (RRULE)
-      if (repeat && repeat !== 'none') {
-        let rule: string | null = null
-
-        switch (repeat) {
-          case 'weekly':
-            rule = 'RRULE:FREQ=WEEKLY'
-            break
-          case 'biweekly':
-            rule = 'RRULE:FREQ=WEEKLY;INTERVAL=2'
-            break
-          case 'monthly':
-            rule = 'RRULE:FREQ=MONTHLY'
-            break
-        }
-
-        if (rule) {
-          ev.recurrence = [rule]
-        }
+      baseEvent.start = { date: sd, timeZone: 'Europe/Oslo' }
+      baseEvent.end = { date: ed, timeZone: 'Europe/Oslo' }
+    } else {
+      if (!startISO || !endISO) {
+        return NextResponse.json(
+          { error: 'Missing startISO/endISO for timed event.' },
+          { status: 400 }
+        )
       }
+      baseEvent.start = { dateTime: startISO, timeZone: 'Europe/Oslo' }
+      baseEvent.end = { dateTime: endISO, timeZone: 'Europe/Oslo' }
+    }
 
-      // ⏰ tid / heldag
-      if (allDay) {
-        const sd = startDate
-        const ed = endDate
-        if (!sd || !ed) {
-          throw new Error('Missing startDate/endDate for all-day event')
-        }
+    const isSeriesEdit = scope === 'series' && (masterId || eventId)
 
-        ev.start = { date: sd, timeZone: 'Europe/Oslo' }
-        ev.end = { date: ed, timeZone: 'Europe/Oslo' }
+    if (isSeriesEdit) {
+      const e: any = { ...baseEvent }
+      const rrule = buildRRule(repeat, repeatUntil || null)
+      if (rrule) {
+        e.recurrence = [rrule]
       } else {
-        if (!startISO || !endISO) {
-          throw new Error('Missing startISO/endISO for timed event')
-        }
-
-        ev.start = { dateTime: startISO, timeZone: 'Europe/Oslo' }
-        ev.end = { dateTime: endISO, timeZone: 'Europe/Oslo' }
+        e.recurrence = null
       }
 
-      return ev
-    }
-
-    //
-    // CASE 1: "Kun denne dagen" på en hendelse som tilhører en serie
-    //
-    if (editScope === 'single' && recurringEventId) {
-      // 1) Avlys / slett forekomsten i serien
-      await cal.events.delete({
+      const res = await cal.events.patch({
         calendarId,
-        eventId, // dette er instans-id'en for akkurat denne dagen
+        eventId: masterId || eventId,
+        requestBody: e,
       })
-
-      // 2) Opprett en NY, helt vanlig hendelse (uten recurrence)
-      const singleBody = buildEventBody()
-      delete singleBody.recurrence // viktig: denne skal ikke lenger være del av serien
-
-      const inserted = await cal.events.insert({
+      return NextResponse.json(res.data)
+    } else {
+      // enkelt forekomst (også innen serie → gir "exception instance")
+      const res = await cal.events.patch({
         calendarId,
-        requestBody: singleBody,
+        eventId,
+        requestBody: baseEvent,
       })
-
-      return NextResponse.json(inserted.data)
+      return NextResponse.json(res.data)
     }
-
-    //
-    // CASE 2: "Hele serien" – oppdater master-event (recurringEventId)
-    //
-    if (editScope === 'series' && recurringEventId) {
-      const seriesBody = buildEventBody()
-
-      const updatedSeries = await cal.events.patch({
-        calendarId,
-        eventId: recurringEventId, // master-event
-        requestBody: seriesBody,
-      })
-
-      return NextResponse.json(updatedSeries.data)
-    }
-
-    //
-    // CASE 3: Vanlig enkelthendelse (ikke del av serie)
-    //
-    const normalBody = buildEventBody()
-
-    const updatedSingle = await cal.events.patch({
-      calendarId,
-      eventId, // vanlig event
-      requestBody: normalBody,
-    })
-
-    return NextResponse.json(updatedSingle.data)
   } catch (e: any) {
-    console.error('Update error', e)
+    console.error('Update event error', e)
     return NextResponse.json({ error: e.message }, { status: 400 })
   }
 }
