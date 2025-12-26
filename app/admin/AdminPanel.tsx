@@ -1,0 +1,670 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type CalendarRow = {
+  id: string;
+  summary: string;
+  created_at: string;
+  sort_order?: number | null;
+};
+
+type Member = {
+  user_id: string;
+  role: "admin" | "member";
+  created_at: string;
+  email: string | null;
+};
+
+type Invite = {
+  id: string;
+  email: string;
+  role: "admin" | "member";
+  status: "pending" | "accepted" | "revoked" | "expired";
+  token: string;
+  created_at: string;
+  expires_at: string;
+  accepted_at: string | null;
+};
+
+export default function AdminPanel() {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [invites, setInvites] = useState<Invite[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [calendars, setCalendars] = useState<CalendarRow[]>([]);
+  const [calTitle, setCalTitle] = useState("");
+  const [calBusy, setCalBusy] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [calSummary, setCalSummary] = useState("");
+
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
+  const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
+  const [origin, setOrigin] = useState("");
+  const [familyName, setFamilyName] = useState<string>("");
+  const [familyBusy, setFamilyBusy] = useState(false);
+
+  async function loadFamily() {
+    const r = await fetch("/api/admin/family");
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to load family");
+    setFamilyName(j?.family?.name ?? "");
+  }
+
+  async function saveFamilyName() {
+    const name = familyName.trim();
+    if (!name) return setError("Familienavn kan ikke være tomt.");
+
+    setFamilyBusy(true);
+    setError(null);
+    const r = await fetch("/api/admin/family/update-name", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setFamilyBusy(false);
+
+    if (!r.ok) return setError(j?.error ?? "Failed to update family name");
+  }
+
+    useEffect(() => {
+    setOrigin(window.location.origin);
+    }, []);
+
+    function fmtIso(dt: string) {
+    // Stabil på server/klient
+    const iso = new Date(dt).toISOString(); // 2025-12-17T12:34:56.789Z
+    return iso.slice(0, 16).replace("T", " ") + "Z"; // 2025-12-17 12:34Z
+    }
+
+  async function loadMembers() {
+    const r = await fetch("/api/admin/members");
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to load members");
+    setMembers(j.members ?? []);
+  }
+    async function cancelInvite(id: string) {
+    setError(null);
+    setBusyId(id);
+
+    const r = await fetch("/api/admin/invites/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+
+    const j = await r.json().catch(() => ({}));
+    setBusyId(null);
+
+    if (!r.ok) return setError(j?.error ?? "Failed to cancel invite");
+
+    await loadInvites(); // du har allerede denne
+  }
+
+  async function loadCalendars() {
+    const r = await fetch("/api/admin/calendars/list");
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to load calendars");
+    setCalendars(j.calendars ?? []);
+  }
+async function deleteCalendar(calendarId: string, summary?: string) {
+  if (!confirm(`Slett kalender "${summary ?? calendarId}"?\n\n(Dette kan også slette tilhørende hendelser hvis du velger det.)`)) {
+    return;
+  }
+
+  setCalBusy(true);
+  try {
+    let r = await fetch("/api/admin/calendars/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId }),
+    });
+
+    // Hvis kalenderen har events → tilby “force”
+    if (r.status === 409) {
+      const j = await r.json().catch(() => ({}));
+      const msg = String(j?.error ?? "Kalenderen har hendelser.");
+      const ok = confirm(`${msg}\n\nVil du slette kalenderen OG alle hendelser i den?`);
+      if (!ok) return;
+
+      r = await fetch("/api/admin/calendars/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ calendarId, force: true }),
+      });
+    }
+
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to delete calendar");
+
+    await loadCalendars();
+  } catch (e: any) {
+    alert(e?.message ?? "Noe gikk galt ved sletting.");
+  } finally {
+    setCalBusy(false);
+  }
+}
+const [editCalId, setEditCalId] = useState<string | null>(null);
+const [editCalSummary, setEditCalSummary] = useState("");
+
+function getCalName(c: any) {
+  return (c?.summary ?? c?.title ?? "").toString();
+}
+
+async function startEditCalendar(c: CalendarRow) {
+  setEditCalId(c.id);
+  setEditCalSummary(getCalName(c));
+}
+
+async function saveCalendarName(calendarId: string) {
+  const summary = editCalSummary.trim();
+  if (!summary) {
+    setError("Navn kan ikke være tomt.");
+    return;
+  }
+
+  setCalBusy(true);
+  setError(null);
+  try {
+    const r = await fetch("/api/admin/calendars/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId, summary }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to update calendar");
+
+    setEditCalId(null);
+    setEditCalSummary("");
+    await loadCalendars();
+  } catch (e: any) {
+    setError(e?.message ?? "Kunne ikke oppdatere kalender.");
+  } finally {
+    setCalBusy(false);
+  }
+}
+
+ async function createCalendar(e: React.FormEvent) {
+  e.preventDefault();
+  setError(null);
+
+  const summary = calSummary.trim();
+  if (!summary) return setError("Skriv inn navn på kalender.");
+
+  setCalBusy(true);
+  const r = await fetch("/api/admin/calendars/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ summary }), // ✅ VIKTIG
+  });
+  const j = await r.json().catch(() => ({}));
+  setCalBusy(false);
+
+  if (!r.ok) return setError(j?.error ?? "Failed to create calendar");
+
+  setCalSummary("");
+  await loadCalendars();
+}
+
+  async function loadInvites() {
+    const r = await fetch("/api/admin/invites/list");
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to load invites");
+    setInvites(j.invites ?? []);
+  }
+
+  async function loadAll() {
+    setError(null);
+    try {
+      await Promise.all([loadFamily(), loadMembers(), loadInvites(), loadCalendars()]);
+    } catch (e: any) {
+      setError(e?.message ?? "Load failed");
+    }
+  }
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  async function setRole(userId: string, role: "admin" | "member") {
+    setBusyId(userId);
+    setError(null);
+
+    const r = await fetch("/api/admin/members/role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, role }),
+    });
+
+    const j = await r.json().catch(() => ({}));
+    setBusyId(null);
+
+    if (!r.ok) return setError(j?.error ?? "Failed to update role");
+
+    setMembers((prev) => prev.map((m) => (m.user_id === userId ? { ...m, role } : m)));
+  }
+
+  async function createInvite(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLastInviteUrl(null);
+    setInviteBusy(true);
+
+    const r = await fetch("/api/admin/invites/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+    });
+
+    const j = await r.json().catch(() => ({}));
+    setInviteBusy(false);
+
+    if (!r.ok) {
+      setError(j?.error ?? "Failed to create invite");
+      return;
+    }
+
+    const acceptPath = j?.acceptUrl as string | undefined;
+    if (acceptPath) {
+      const abs = origin ? `${origin}${acceptPath}` : acceptPath;
+        setLastInviteUrl(abs);
+    }
+
+    setInviteEmail("");
+    await loadInvites();
+  }
+
+  async function copy(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // fallback
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+  }
+
+  return (
+  <div style={{ padding: 16, maxWidth: 980, margin: "0 auto" }}>
+    <h1>Admin</h1>
+    <div style={{ marginTop: 10, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
+      <h2 style={{ marginTop: 0 }}>Familie</h2>
+
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <label style={{ display: "grid", gap: 6 }}>
+          Navn
+          <input
+            value={familyName}
+            onChange={(e) => setFamilyName(e.target.value)}
+            style={{ padding: 10, minWidth: 260 }}
+            placeholder="Familienavn"
+          />
+        </label>
+
+        <button onClick={saveFamilyName} disabled={familyBusy} style={{ padding: 10 }}>
+          {familyBusy ? "Lagrer…" : "Lagre navn"}
+        </button>
+      </div>
+    </div>
+
+    <p style={{ opacity: 0.8 }}>
+      Medlemmer i familien + invitasjoner. Invitasjon sendes på e-post. Mottaker setter passord selv og kobles til
+      familien.
+    </p>
+
+    {error && (
+      <div style={{ margin: "12px 0", padding: 12, border: "1px solid #ef4444", borderRadius: 8 }}>{error}</div>
+    )}
+
+    {/* INVITES */}
+    <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
+      <h2 style={{ marginTop: 0 }}>Inviter medlem</h2>
+
+      <form onSubmit={createInvite} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <label style={{ display: "grid", gap: 6 }}>
+          E-post
+          <input
+            type="email"
+            value={inviteEmail}
+            onChange={(e) => setInviteEmail(e.target.value)}
+            required
+            placeholder="navn@domene.no"
+            style={{ padding: 10, minWidth: 260 }}
+          />
+        </label>
+
+        <label style={{ display: "grid", gap: 6 }}>
+          Rolle
+          <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as any)} style={{ padding: 10 }}>
+            <option value="member">member</option>
+            <option value="admin">admin</option>
+          </select>
+        </label>
+
+        <button type="submit" disabled={inviteBusy} style={{ padding: 10 }}>
+          {inviteBusy ? "Oppretter…" : "Opprett invitasjon"}
+        </button>
+      </form>
+
+      {lastInviteUrl && (
+        <div style={{ marginTop: 10, padding: 10, border: "1px solid #222", borderRadius: 10 }}>
+          <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>Invitasjonslenke</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <code style={{ padding: 8, border: "1px solid #222", borderRadius: 8, overflowX: "auto" }}>
+              {lastInviteUrl}
+            </code>
+            <button onClick={() => copy(lastInviteUrl)} style={{ padding: 8 }}>
+              Kopier
+            </button>
+          </div>
+          <div style={{ marginTop: 6, fontSize: 12, opacity: 0.75 }}>
+            (Hvis e-postinvitasjon er aktivert, trenger du vanligvis ikke denne lenken – den er mest for debugging.)
+          </div>
+        </div>
+      )}
+
+      <h3 style={{ marginTop: 16 }}>Invitasjoner</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Status</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Utløper</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Lenke</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {invites.map((inv) => {
+              const acceptPath = `/accept-invite?token=${inv.token}`;
+              const fullUrl =
+                typeof window !== "undefined"
+                  ? new URL(acceptPath, window.location.origin).toString()
+                  : acceptPath;
+
+              const isPending = inv.status === "pending";
+              const isBusy = busyId === inv.id;
+
+              return (
+                <tr key={inv.id}>
+                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{inv.email}</td>
+                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{inv.role}</td>
+                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{inv.status}</td>
+                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{fmtIso(inv.expires_at)}</td>
+
+                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                    <button onClick={() => copy(fullUrl)} style={{ padding: 8 }}>
+                      Kopier lenke
+                    </button>
+                  </td>
+
+                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                    {isPending ? (
+                      <button
+                        onClick={() => cancelInvite(inv.id)}
+                        disabled={isBusy}
+                        style={{ padding: 8 }}
+                        title="Sletter invitasjonen (kun pending)"
+                      >
+                        {isBusy ? "Avbryter…" : "Avbryt"}
+                      </button>
+                    ) : (
+                      <span style={{ opacity: 0.6, fontSize: 12 }}>—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+
+            {!invites.length && (
+              <tr>
+                <td colSpan={6} style={{ padding: 8, opacity: 0.8 }}>
+                  Ingen invitasjoner ennå.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {/* CALENDARS */}
+      <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
+        <h2 style={{ marginTop: 0 }}>Kalendere</h2>
+
+        <form
+          onSubmit={createCalendar}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}
+        >
+          <label style={{ display: "grid", gap: 6 }}>
+            Ny kalender (navn)
+            <input
+              value={calTitle}
+              onChange={(e) => setCalTitle(e.target.value)}
+              required
+              placeholder="F.eks. Martine / Diverse"
+              style={{ padding: 10, minWidth: 260 }}
+            />
+          </label>
+
+          <button type="submit" disabled={calBusy} style={{ padding: 10 }}>
+            {calBusy ? "Oppretter…" : "Opprett kalender"}
+          </button>
+        </form>
+
+        <h3 style={{ marginTop: 16 }}>Kalenderliste</h3>
+
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Navn</th>
+                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Prioritet</th>
+                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>ID</th>
+                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Opprettet</th>
+                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {calendars.map((c) => {
+                const name = String((c as any).summary ?? (c as any).title ?? "");
+                const isEditing = editCalId === c.id;
+
+                return (
+                  <tr key={c.id}>
+                    {/* Navn */}
+                    <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                      {isEditing ? (
+                        <input
+                          value={editCalSummary}
+                          onChange={(e) => setEditCalSummary(e.target.value)}
+                          style={{ padding: 8, minWidth: 220 }}
+                          autoFocus
+                        />
+                      ) : (
+                        name || <span style={{ opacity: 0.7 }}>—</span>
+                      )}
+                    </td>
+
+                    {/* Prioritet */}
+                    <td style={{ padding: 8, borderBottom: "1px solid #222", whiteSpace: "nowrap" }}>
+                      <input
+                        type="number"
+                        value={(c as any).sort_order ?? 100}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          setCalendars((prev) =>
+                            prev.map((x) => (x.id === c.id ? ({ ...x, sort_order: n } as any) : x))
+                          );
+                        }}
+                        style={{ width: 90, padding: 8 }}
+                      />
+
+                      <button
+                        onClick={async () => {
+                          setCalBusy(true);
+                          setError(null);
+                          try {
+                            const r = await fetch("/api/admin/calendars/order", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                calendarId: c.id,
+                                sortOrder: (c as any).sort_order ?? 100,
+                              }),
+                            });
+                            const j = await r.json().catch(() => ({}));
+                            if (!r.ok) throw new Error(j?.error ?? "Failed to update order");
+                            await loadCalendars();
+                          } catch (e: any) {
+                            setError(e?.message ?? "Kunne ikke oppdatere prioritet.");
+                          } finally {
+                            setCalBusy(false);
+                          }
+                        }}
+                        disabled={calBusy || isEditing}
+                        style={{ padding: 8, marginLeft: 8 }}
+                        title="Lagre prioritet"
+                        type="button"
+                      >
+                        Lagre
+                      </button>
+                    </td>
+
+                    {/* ID */}
+                    <td style={{ padding: 8, borderBottom: "1px solid #222", fontFamily: "monospace" }}>
+                      {c.id}
+                    </td>
+
+                    {/* Opprettet */}
+                    <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                      {fmtIso((c as any).created_at)}
+                    </td>
+
+                    {/* Handling */}
+                    <td style={{ padding: 8, borderBottom: "1px solid #222", display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {isEditing ? (
+                        <>
+                          <button
+                            onClick={() => saveCalendarName(c.id)}
+                            disabled={calBusy}
+                            style={{ padding: 8 }}
+                            type="button"
+                          >
+                            {calBusy ? "Lagrer…" : "Lagre"}
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setEditCalId(null);
+                              setEditCalSummary("");
+                            }}
+                            disabled={calBusy}
+                            style={{ padding: 8 }}
+                            type="button"
+                          >
+                            Avbryt
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => startEditCalendar(c as any)}
+                            disabled={calBusy}
+                            style={{ padding: 8 }}
+                            type="button"
+                          >
+                            Endre navn
+                          </button>
+
+                          <button
+                            onClick={() => deleteCalendar(c.id, name)}
+                            disabled={calBusy}
+                            style={{ padding: 8 }}
+                            type="button"
+                            title="Slett kalender"
+                          >
+                            Slett
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {!calendars.length && (
+                <tr>
+                  <td colSpan={5} style={{ padding: 8, opacity: 0.8 }}>
+                    Ingen kalendere ennå.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+        {/* MEMBERS */}
+    <div style={{ marginTop: 16 }}>
+      <h2>Medlemmer</h2>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>User ID</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((m) => (
+              <tr key={m.user_id}>
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  {m.email ?? <span style={{ opacity: 0.7 }}>—</span>}
+                </td>
+                <td style={{ padding: 8, borderBottom: "1px solid #222", fontFamily: "monospace" }}>{m.user_id}</td>
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  <select
+                    value={m.role}
+                    disabled={busyId === m.user_id}
+                    onChange={(e) => setRole(m.user_id, e.target.value as any)}
+                    style={{ padding: 6 }}
+                  >
+                    <option value="admin">admin</option>
+                    <option value="member">member</option>
+                  </select>
+                  {busyId === m.user_id && <span style={{ marginLeft: 8 }}>…</span>}
+                </td>
+              </tr>
+            ))}
+
+            {!members.length && (
+              <tr>
+                <td colSpan={3} style={{ padding: 8, opacity: 0.8 }}>
+                  Ingen medlemmer funnet.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <button onClick={loadAll} style={{ marginTop: 12, padding: 10 }}>
+        Oppdater alt
+      </button>
+    </div>
+  </div>
+);
+
+}

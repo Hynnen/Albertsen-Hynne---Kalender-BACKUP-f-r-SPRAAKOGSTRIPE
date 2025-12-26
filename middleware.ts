@@ -1,0 +1,94 @@
+// middleware.ts
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+
+export async function middleware(req: NextRequest) {
+  const res = NextResponse.next();
+
+  const { pathname, search } = req.nextUrl;
+
+  // ✅ Public routes som aldri skal auth-redirigeres (hindrer redirect-loop)
+  const isAuthRoute =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/signup") ||
+    pathname.startsWith("/auth/callback") ||
+    pathname.startsWith("/reset-password") ||
+    pathname.startsWith("/set-password") ||
+    pathname.startsWith("/onboarding"); // ✅
+
+
+  const isInviteRoute = pathname.startsWith("/accept-invite");
+
+  const isApiRoute = pathname.startsWith("/api");
+  const isAdminRoute = pathname.startsWith("/admin");
+
+  // Next internals
+  const isNextInternal =
+    pathname.startsWith("/_next") || pathname === "/favicon.ico";
+
+  if (isNextInternal) return res;
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return req.cookies.get(name)?.value;
+        },
+        set(name, value, options) {
+          res.cookies.set({ name, value, ...options });
+        },
+        remove(name, options) {
+          res.cookies.set({ name, value: "", ...options });
+        },
+      },
+    }
+  );
+
+  const { data: { user } } = await supabase.auth.getUser();
+
+  // ✅ Ikke innlogget:
+  if (!user) {
+    // API => 401 (som før)
+    if (isApiRoute) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // Tillat /login, /signup, /accept-invite uten redirect
+    if (isAuthRoute || isInviteRoute) {
+      return res;
+    }
+
+    // Redirect til login, med redirect tilbake til opprinnelig side
+    const url = new URL("/login", req.url);
+
+    const redirectTo = `${pathname}${search ?? ""}`;
+    // Extra sikkerhet: aldri redirect tilbake til /login (hindrer loop hvis noe rart skjer)
+    url.searchParams.set("redirect", redirectTo.startsWith("/login") ? "/" : redirectTo);
+
+    return NextResponse.redirect(url);
+  }
+
+  // ✅ Innlogget: admin-gate for /admin
+  if (isAdminRoute) {
+    const { data: membership, error } = await supabase
+      .from("family_members")
+      .select("role")
+      .eq("user_id", user.id)
+      .eq("role", "admin")
+      .limit(1)
+      .maybeSingle();
+
+    if (error || !membership) {
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+  }
+
+  return res;
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+};

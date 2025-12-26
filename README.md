@@ -1,41 +1,40 @@
-# Ukeplan (Google Calendar hub)
+# Familiens kalenderapp (Next.js + Supabase)
 
-En enkel ukeplan/nettapp for iPad, med Google-innlogging, les/skriv av avtaler, rediger/slett og farge per deltaker.
+En enkel familiens kalender med flere kalendere per familie, invitasjoner, admin-panel og støtte for repeterende hendelser (inkl. overrides/exdates).
 
-## Kom i gang
+## ✨ Funksjoner
 
-1. Opprett et Google Cloud-prosjekt. Aktiver **Google Calendar API**.
-2. Lag **OAuth Client (Web)**:
-   - Authorized JavaScript origins: `http://localhost:3000`
-   - Authorized redirect URIs: `http://localhost:3000/api/auth/callback`
-3. Lag `.env.local` i prosjektroten:
+- Innlogging via Supabase Auth (email/magic link eller email/passord – avhengig av oppsett)
+- Familier og roller (admin/member)
+- Flere kalendere i samme familie (sortering via `sort_order`)
+- Hendelser med repetering (V2), DST-sikker ekspandering ved visning
+- Edit/delete scope: enkeltforekomst / fremtid / hele serie
+- Overrides / exdates (f.eks. flytting av én forekomst)
+- Adminpanel:
+  - invitere medlemmer
+  - endre roller
+  - opprette/redigere/slette kalendere
+  - endre familienavn
 
-```
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-OAUTH_REDIRECT=http://localhost:3000/api/auth/callback
-ENCRYPTION_KEY_BASE64=... # 32 bytes base64
-SESSION_COOKIE_NAME=ukep_rt
-```
+## 🧱 Teknologi
 
-4. Installer og kjør:
-```
-npm install
-npm run dev
-```
+- Next.js (App Router)
+- Supabase (Auth + Postgres + RLS)
+- TypeScript
 
-## Produksjon
+## 📁 Struktur (kort)
 
-- Oppdater OAuth-innstillinger med din produksjonsdomene og redirect.
-- Sett env-variablene i hosting (Vercel/Fly/Netlify).
+- `app/` – Next.js routes (UI + API routes)
+- `lib/` – felles logikk (inkl. recurrence/normalisering)
+- `supabase/` – (hvis du har) SQL/migrations/policies eller dokumentasjon
 
-## Sikkerhet
+> Merk: Strukturen kan avvike litt fra dette, men README-en er skrevet for et “typisk” Next.js/Supabase-oppsett.
 
-- Refresh token lagres kryptert i HttpOnly-cookie (AES-256-GCM).
-- Ingen tokens i localStorage.
+---
 
-## Bruk
+## ✅ Kom i gang lokalt
 
-- Logg inn, velg kalender, se ukevisning.
-- Klikk en hendelse for å redigere/slette.
-- Opprett nye via skjema. All-day støttes.
+### 1) Klon repoet
+```bash
+git clone <repo-url>
+cd <repo-mappe>

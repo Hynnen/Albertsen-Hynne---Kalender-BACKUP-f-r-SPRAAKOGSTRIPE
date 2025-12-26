@@ -1,101 +1,219 @@
-import { NextResponse } from 'next/server'
-import { calendarClientFromCookie } from '@/lib/oauth'
-import { NewEvent } from '@/types'
+// app/api/events/create/route.ts
+import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { bumpUserVersion } from "@/lib/eventsListCache";
+import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
 
-function buildRRule(repeat?: string, repeatUntil?: string | null) {
-  if (!repeat) return null
 
-  const parts: string[] = []
+type RepeatFrequency = "daily" | "weekly" | "biweekly" | "monthly";
+type RepeatRule = {
+  frequency: RepeatFrequency;
+  until: string | null;     // YYYY-MM-DD (Oslo)
+  exdates: string[];        // YYYY-MM-DD (Oslo)
+  tz?: "Europe/Oslo";
 
-  switch (repeat) {
-    case 'weekly':
-      parts.push('FREQ=WEEKLY')
-      break
-    case 'biweekly':
-      parts.push('FREQ=WEEKLY', 'INTERVAL=2')
-      break
-    case 'monthly':
-      parts.push('FREQ=MONTHLY')
-      break
-    default:
-      return null
-  }
+  // timed (kan fortsatt settes, men listMany kan også avlede)
+  timeOfDay?: string;       // HH:mm
+  durationMinutes?: number; // minutes
 
-  if (repeatUntil) {
-    const [y, m, d] = repeatUntil.split('-').map(Number)
-    if (!Number.isNaN(y) && !Number.isNaN(m) && !Number.isNaN(d)) {
-      const until =
-        String(y).padStart(4, '0') +
-        String(m).padStart(2, '0') +
-        String(d).padStart(2, '0') +
-        'T235959Z'
-      parts.push(`UNTIL=${until}`)
-    }
-  }
+  // 1A / MVP ekstra
+  interval?: number;        // default 1
+  byWeekday?: number[];     // 1..7
+  byMonthDay?: number;      // 1..31
+};
 
-  return 'RRULE:' + parts.join(';')
+
+type CreateEventInput = {
+  calendarId: string; // calendars.id (uuid)
+  summary?: string;
+  description?: string;
+  allDay?: boolean;
+  startISO: string;
+  endISO: string;
+  repeat?: "" | RepeatFrequency;
+  repeatUntil?: string;
+  color?: string;
+
+  // 1A / MVP (valgfritt)
+  repeatInterval?: number;      // default 1
+  repeatByWeekday?: number[];   // 1..7
+  repeatByMonthDay?: number;    // 1..31
+};
+
+
+const OSLO_HM = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Oslo",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function ymd(s?: string | null) {
+  if (!s) return null;
+  const v = String(s).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
 }
 
+function isTimeOfDay(s: any): s is string {
+  if (typeof s !== "string") return false;
+  if (!/^\d{2}:\d{2}$/.test(s)) return false;
+  const hh = +s.slice(0, 2);
+  const mm = +s.slice(3, 5);
+  return hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59;
+}
+
+function hmOsloFromTs(ts: string) {
+  const parts = OSLO_HM.formatToParts(new Date(ts));
+  const h = parts.find((p) => p.type === "hour")?.value ?? "00";
+  const m = parts.find((p) => p.type === "minute")?.value ?? "00";
+  return `${h}:${m}`;
+}
+
+function clampInterval(n: any) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v <= 0) return undefined;
+  return Math.floor(v);
+}
+
+function normalizeByWeekday(arr: any): number[] | undefined {
+  if (!Array.isArray(arr)) return undefined;
+  const xs = Array.from(
+    new Set<number>(
+      arr.map((n: unknown) => Number(n)).filter((n: number) => Number.isFinite(n) && n >= 1 && n <= 7)
+    )
+  ).sort((a, b) => a - b);
+  return xs.length ? xs : undefined;
+}
+
+function normalizeByMonthDay(n: any) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v < 1 || v > 31) return undefined;
+  return Math.floor(v);
+}
+
+
 export async function POST(req: Request) {
-  try {
-    const body = (await req.json()) as NewEvent & {
-      repeat?: string
-      repeatUntil?: string
-      startDate?: string
-      endDate?: string
-    }
+  const supabase = createSupabaseServerClient();
 
-    const {
-      calendarId = 'primary',
-      summary,
-      description,
-      location,
-      startISO,
-      endISO,
-      allDay,
-      repeat,
-      repeatUntil,
-      startDate,
-      endDate,
-    } = body
+  const {
+    data: { user },
+    error: userErr,
+  } = await supabase.auth.getUser();
 
-    const cal = await calendarClientFromCookie()
+  if (userErr || !user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-    const event: any = { summary, description, location }
+  const body = (await req.json().catch(() => null)) as CreateEventInput | null;
+
+  if (!body?.calendarId) {
+    return NextResponse.json({ error: "Missing calendarId" }, { status: 400 });
+  }
+  if (!body?.startISO || !body?.endISO) {
+    return NextResponse.json({ error: "Missing startISO/endISO" }, { status: 400 });
+  }
+
+  const allDay = !!body.allDay;
+  const repeat = body.repeat ? String(body.repeat) : "";
+  const repeatUntil = ymd(body.repeatUntil);
+
+  let repeat_rule: RepeatRule | null = null;
+
+  if (repeat === "daily" || repeat === "weekly" || repeat === "biweekly" || repeat === "monthly") {
+    const interval = clampInterval(body.repeatInterval);
+    const byWeekday = normalizeByWeekday(body.repeatByWeekday);
+    const byMonthDay = normalizeByMonthDay(body.repeatByMonthDay);
+
+    const extra: Partial<RepeatRule> = {
+      ...(interval ? { interval } : {}),
+      ...(byWeekday ? { byWeekday } : {}),
+      ...(byMonthDay ? { byMonthDay } : {}),
+    };
 
     if (allDay) {
-      const sd = (startDate || startISO || '').slice(0, 10)
-      const ed = (endDate || endISO || '').slice(0, 10)
-
-      if (!sd || !ed) {
-        return NextResponse.json(
-          { error: 'Missing start/end date for all-day event.' },
-          { status: 400 }
-        )
-      }
-
-      event.start = { date: sd, timeZone: 'Europe/Oslo' }
-      event.end = { date: ed, timeZone: 'Europe/Oslo' }
+      repeat_rule = {
+        frequency: repeat,
+        until: repeatUntil,
+        exdates: [],
+        tz: "Europe/Oslo",
+        ...extra,
+      };
     } else {
-      if (!startISO || !endISO) {
-        return NextResponse.json(
-          { error: 'Missing startISO/endISO for timed event.' },
-          { status: 400 }
-        )
-      }
-      event.start = { dateTime: startISO, timeZone: 'Europe/Oslo' }
-      event.end = { dateTime: endISO, timeZone: 'Europe/Oslo' }
-    }
+      const durationMinutes = Math.max(
+        1,
+        Math.round((new Date(body.endISO).getTime() - new Date(body.startISO).getTime()) / 60000)
+      );
+      const timeOfDay = hmOsloFromTs(body.startISO);
 
-    const rrule = buildRRule(repeat, repeatUntil || null)
-    if (rrule) {
-      event.recurrence = [rrule]
+      repeat_rule = {
+        frequency: repeat,
+        until: repeatUntil,
+        exdates: [],
+        tz: "Europe/Oslo",
+        timeOfDay: isTimeOfDay(timeOfDay) ? timeOfDay : undefined,
+        durationMinutes,
+        ...extra,
+      };
     }
-
-    const res = await cal.events.insert({ calendarId, requestBody: event })
-    return NextResponse.json(res.data)
-  } catch (e: any) {
-    console.error('Create event error', e)
-    return NextResponse.json({ error: e.message }, { status: 400 })
   }
+
+
+  // 1) Slå opp kalender (calendars.id finnes, calendars.calendar_id finnes IKKE)
+  const { data: cal, error: calErr } = await supabase
+  .from("calendars")
+  .select("id, family_id")
+  .eq("id", body.calendarId)
+  .maybeSingle();
+
+  if (calErr) {
+    const msg = String(calErr.message ?? "");
+    const isNoRow =
+      msg.includes("Cannot coerce the result to a single JSON object") ||
+      String((calErr as any).code ?? "") === "PGRST116";
+
+    // Av sikkerhetshensyn: ikke skill mellom "finnes ikke" og "ikke tilgang"
+    if (isNoRow) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    return NextResponse.json({ error: calErr.message }, { status: 400 });
+  }
+
+  if (!cal) {
+    // 0 rows (enten finnes ikke eller RLS skjuler)
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+
+  // 3) Insert event (created_by må være user.id pga RLS: created_by = auth.uid())
+  const insertRow: any = {
+    // ⚠️ Fjern denne hvis events ikke har family_id-kolonne
+    family_id: cal.family_id,
+
+    calendar_id: cal.id, // = calendars.id (uuid)
+    title: (body.summary ?? "").trim(),
+    description: body.description ?? null,
+    starts_at: body.startISO,
+    ends_at: body.endISO,
+    all_day: allDay,
+    color: body.color ?? null,
+    repeat_rule,
+    parent_event_id: null,
+    original_date: null,
+    created_by: user.id,
+  };
+
+  const { data, error } = await supabase
+    .from("events")
+    .insert(insertRow)
+    .select("id")
+    .single();
+
+  if (error) {
+    const status = statusFromSupabaseError(error, 400);
+    const msg = normalizeSupabaseMessage(error);
+    return NextResponse.json({ error: msg }, { status });
+  }
+
+
+  bumpUserVersion(user.id);
+  return NextResponse.json({ ok: true, id: data?.id });
 }

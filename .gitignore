@@ -4,3 +4,6 @@ out
 .env
 .env.local
 .DS_Store
+.vercel
+!.env.example
+.env.*

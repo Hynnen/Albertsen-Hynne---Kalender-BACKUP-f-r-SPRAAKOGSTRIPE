@@ -1,0 +1,62 @@
+// app/api/admin/members/route.ts
+import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  const supabase = createSupabaseServerClient();
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Finn familie + min rolle
+  const { data: myMembership, error: myErr } = await supabase
+    .from("family_members")
+    .select("family_id, role")
+    .eq("user_id", user.id)
+    .limit(1)
+    .maybeSingle();
+
+  if (myErr) return NextResponse.json({ error: myErr.message }, { status: 400 });
+  if (!myMembership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
+  if (myMembership.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const familyId = myMembership.family_id;
+
+  // Hent alle medlemmer i familien (RLS + policy tillater dette for admin)
+  const { data: members, error: mErr } = await supabase
+    .from("family_members")
+    .select("user_id, role, created_at")
+    .eq("family_id", familyId)
+    .order("created_at", { ascending: true });
+
+  if (mErr) return NextResponse.json({ error: mErr.message }, { status: 400 });
+
+  const userIds = (members ?? []).map((m) => m.user_id);
+
+  // Hent profiler (email/navn) hvis RLS tillater (via policy over)
+  let profilesById: Record<string, any> = {};
+  if (userIds.length) {
+    const { data: profiles, error: pErr } = await supabase
+      .from("profiles")
+      .select("id, email")
+      .in("id", userIds);
+
+    // Hvis profiles er strammet inn hos deg, kan dette feile – da viser vi bare user_id
+    if (!pErr && profiles) {
+      profilesById = Object.fromEntries(profiles.map((p: any) => [p.id, p]));
+    }
+  }
+
+  const out = (members ?? []).map((m) => {
+    const p = profilesById[m.user_id];
+    return {
+      user_id: m.user_id,
+      role: m.role,
+      created_at: m.created_at,
+      email: p?.email ?? null,
+      name: p?.full_name ?? p?.name ?? null,
+    };
+  });
+
+  return NextResponse.json({ familyId, members: out });
+}
