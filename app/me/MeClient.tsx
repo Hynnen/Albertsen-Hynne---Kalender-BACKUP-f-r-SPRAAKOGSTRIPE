@@ -22,7 +22,7 @@ export default function MeClient() {
         const { data: prof } = await sb
           .from("profiles")
           .select("display_name")
-          .eq("user_id", data.user.id)
+          .eq("id", data.user.id)
           .maybeSingle();
 
         setDisplayName((prof?.display_name ?? "").toString());

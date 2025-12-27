@@ -19,7 +19,7 @@ export async function POST(req: Request) {
 
   const { error } = await supabase
     .from("profiles")
-    .upsert({ user_id: userId, display_name: name, updated_at: new Date().toISOString() });
+    .upsert({ id: userId, display_name: name, updated_at: new Date().toISOString() });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true });

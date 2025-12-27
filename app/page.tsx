@@ -212,7 +212,7 @@ function UserMiniBar() {
       const { data: prof } = await supabaseBrowser
         .from("profiles")
         .select("display_name")
-        .eq("user_id", u.id)
+        .eq("id", u.id)
         .maybeSingle();
 
       const name = (prof?.display_name ?? "").toString().trim();
