@@ -2161,7 +2161,7 @@ function getCalColor(calOrName: Cal | string) {
                   style={{
                     border: '1px solid #4b5563',
                     padding: '6px 8px',
-                    background: '#17211d',
+                    background: fullHeaderBg,
                     whiteSpace: 'nowrap',
                   }}
                 >
