@@ -494,6 +494,15 @@ export default function Page() {
   }, [modalOpen]); 
 
   useEffect(() => {
+    const load = async () => { /* eksisterende load */ };
+    load();
+
+    const onFocus = () => load();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+  
+  useEffect(() => {
     (async () => {
       const r = await fetch("/api/family");
       const j = await r.json().catch(() => ({}));

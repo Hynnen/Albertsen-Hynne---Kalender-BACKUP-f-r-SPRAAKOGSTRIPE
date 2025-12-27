@@ -1,3 +1,4 @@
+// app/api/me/calendar-prefs/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -17,15 +18,19 @@ export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as Body | null;
   if (!body?.calendarId) return NextResponse.json({ error: "Mangler calendarId." }, { status: 400 });
 
-  const sortOrder = body.sortOrder ?? null;
-  const color = body.color ?? null;
+    const hasSort = Object.prototype.hasOwnProperty.call(body, "sortOrder");
+    const hasColor = Object.prototype.hasOwnProperty.call(body, "color");
 
-  if (sortOrder !== null && (!Number.isInteger(sortOrder) || sortOrder < -9999 || sortOrder > 9999)) {
+    const sortOrder = hasSort ? body.sortOrder : undefined;
+    const color = hasColor ? body.color : undefined;
+
+    if (sortOrder !== undefined && sortOrder !== null && (!Number.isInteger(sortOrder) || sortOrder < -9999 || sortOrder > 9999)) {
     return NextResponse.json({ error: "Ugyldig sortOrder." }, { status: 400 });
-  }
-  if (color !== null && !isHexColor(String(color))) {
+    }
+    if (color !== undefined && color !== null && !isHexColor(String(color))) {
     return NextResponse.json({ error: "Ugyldig farge (må være #RRGGBB)." }, { status: 400 });
-  }
+    }
+
 
   const supabase = createSupabaseServerClient();
   const { data: userRes } = await supabase.auth.getUser();
@@ -53,15 +58,19 @@ export async function POST(req: Request) {
   if (memErr) return NextResponse.json({ error: memErr.message }, { status: 400 });
   if (!member) return NextResponse.json({ error: "Ingen tilgang til denne kalenderen." }, { status: 403 });
 
-  const { error } = await supabase
+  const patch: any = {
+    user_id: user.id,
+    calendar_id: body.calendarId,
+    updated_at: new Date().toISOString(),
+    };
+
+    if (hasSort) patch.sort_order = body.sortOrder; // number | null
+    if (hasColor) patch.color = body.color;         // string | null
+
+    const { error } = await supabase
     .from("calendar_user_prefs")
-    .upsert({
-      user_id: user.id,
-      calendar_id: body.calendarId,
-      sort_order: sortOrder,
-      color,
-      updated_at: new Date().toISOString(),
-    });
+    .upsert(patch);
+
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 

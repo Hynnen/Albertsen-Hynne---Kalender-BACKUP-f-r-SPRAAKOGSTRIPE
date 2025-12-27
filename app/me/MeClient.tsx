@@ -1,16 +1,17 @@
+// app/me/MeClient.tsx
 "use client";
 
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
-
-export default function MeClient() {
-    type Cal = {
+type Cal = {
     id: string;
     summary: string;
     sort_order: number | null;
     primary: boolean;
     backgroundColor?: string;
     };    
+
+export default function MeClient() {
     const [cals, setCals] = useState<Cal[]>([]);
     const [email, setEmail] = useState<string>("");
     const [displayName, setDisplayName] = useState("");
@@ -21,24 +22,29 @@ export default function MeClient() {
     const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    (async () => {
-      const sb = supabaseBrowser;
-      const { data } = await sb.auth.getUser();
-      setEmail(data.user?.email ?? "");
+  (async () => {
+    const sb = supabaseBrowser;
+    const { data } = await sb.auth.getUser();
 
-        await loadCalendars();
+    const u = data.user;
+    setEmail(u?.email ?? "");
 
-      if (data.user?.id) {
-        const { data: prof } = await sb
-          .from("profiles")
-          .select("display_name")
-          .eq("id", data.user.id)
-          .maybeSingle();
+    if (u?.id) {
+      await loadCalendars();
 
-        setDisplayName((prof?.display_name ?? "").toString());
-      }
-    })();
-  }, []);
+      const { data: prof } = await sb
+        .from("profiles")
+        .select("display_name")
+        .eq("id", u.id)
+        .maybeSingle();
+
+      setDisplayName((prof?.display_name ?? "").toString());
+    } else {
+      setCals([]);
+      setDisplayName("");
+    }
+  })();
+}, []);
 
   async function saveName() {
     setErr(null); setMsg(null);
@@ -61,7 +67,11 @@ export default function MeClient() {
     setCals(Array.isArray(j) ? j : (j.calendars ?? []));
     }
 
-    async function savePref(calendarId: string, patch: { sortOrder?: number | null; color?: string | null }) {
+    async function savePref(
+        calendarId: string,
+        patch: { sortOrder?: number | null; color?: string | null },
+        opts?: { reload?: boolean }
+        ) {
         const r = await fetch("/api/me/calendar-prefs", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -72,7 +82,9 @@ export default function MeClient() {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
 
-        await loadCalendars();
+        if (opts?.reload !== false) {
+            await loadCalendars();
+        }
     }
 
   async function savePassword() {
@@ -137,7 +149,7 @@ export default function MeClient() {
                 Oppdater passord
                 </button>
 
-                {/* NYTT: Kalenderinnstillinger */}
+                {/* Kalenderinnstillinger */}
                 <h2 style={{ margin: "16px 0 0" }}>Kalenderinnstillinger</h2>
 
                 <div style={{ display: "grid", gap: 10 }}>
@@ -170,14 +182,24 @@ export default function MeClient() {
                             disabled={busy || idx === 0}
                             onClick={async () => {
                                 try {
-                                setErr(null);
-                                setBusy(true);
-                                // Sett denne kalenderen "før" forrige ved å bruke forrige sort_order
-                                await savePref(c.id, { sortOrder: cals[idx - 1].sort_order ?? 0 });
+                                    setErr(null);
+                                    setBusy(true);
+
+                                    const curr = cals[idx];
+                                    const prev = cals[idx - 1];
+
+                                    const currOrder = curr.sort_order ?? (idx + 1) * 10;
+                                    const prevOrder = prev.sort_order ?? idx * 10;
+
+                                    // SWAP: curr får prev sin order, prev får curr sin order
+                                    await savePref(curr.id, { sortOrder: prevOrder }, { reload: false });
+                                    await savePref(prev.id, { sortOrder: currOrder }, { reload: false });
+
+                                    await loadCalendars();
                                 } catch (e: any) {
-                                setErr(e.message);
+                                    setErr(e.message);
                                 } finally {
-                                setBusy(false);
+                                    setBusy(false);
                                 }
                             }}
                             style={{ padding: 8 }}
@@ -190,16 +212,28 @@ export default function MeClient() {
                             type="button"
                             disabled={busy || idx === cals.length - 1}
                             onClick={async () => {
-                                try {
-                                setErr(null);
-                                setBusy(true);
-                                await savePref(c.id, { sortOrder: cals[idx + 1].sort_order ?? 0 });
+                            try {
+                                    setErr(null);
+                                    setBusy(true);
+
+                                    const curr = cals[idx];
+                                    const next = cals[idx + 1];
+
+                                    const currOrder = curr.sort_order ?? (idx + 1) * 10;
+                                    const nextOrder = next.sort_order ?? (idx + 2) * 10;
+
+                                    // SWAP: curr får next sin order, next får curr sin order
+                                    await savePref(curr.id, { sortOrder: nextOrder }, { reload: false });
+                                    await savePref(next.id, { sortOrder: currOrder }, { reload: false });
+
+                                    await loadCalendars();
                                 } catch (e: any) {
-                                setErr(e.message);
+                                    setErr(e.message);
                                 } finally {
-                                setBusy(false);
+                                    setBusy(false);
                                 }
                             }}
+
                             style={{ padding: 8 }}
                             title="Flytt ned"
                             >
