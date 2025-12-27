@@ -372,7 +372,7 @@ export default function MeClient() {
                         style={{ padding: 8, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
                         >
                         {busy ? <span style={miniSpinner} /> : null}
-                        {busy ? "Tilbakestiller…" : "Tilbakestill til standard"}
+                        {busy ? "" : "Tilbakestill til standard"}
                         </button>
                     </div>
                     ))
