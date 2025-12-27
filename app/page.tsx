@@ -744,7 +744,7 @@ export default function Page() {
     return h % 360;
   }
 
-  function getCalColor(name: string) {
+  function getCalColorByName(name: string) {
   const key = slugKey(name);
   const cssVar = `--person-${key}`;
 
@@ -755,7 +755,19 @@ export default function Page() {
 
   // fallback for alle "ukjente"
   return "#9ea89f";
+}
+
+function getCalColor(calOrName: Cal | string) {
+  // ✅ Hvis vi har cal-objekt: bruk per-user farge fra API først
+  if (typeof calOrName !== "string") {
+    if (calOrName.backgroundColor) return calOrName.backgroundColor;
+    return getCalColorByName(calOrName.summary);
   }
+
+  // Ellers: legacy/kun navn
+  return getCalColorByName(calOrName);
+}
+
 
 
   function getCalTextColor() {
@@ -1566,7 +1578,7 @@ export default function Page() {
                         padding: "4px 10px",
                         borderRadius: 999,
                         border: "1px solid #30363d",
-                        background: checked ? getCalColor(c.summary) : "#020617",
+                        background: checked ? getCalColor(c) : "#020617",
                         color: "var(--person-text)",
                         cursor: "pointer",
                         fontSize: 13,
@@ -1601,7 +1613,7 @@ export default function Page() {
                   padding: "4px 10px",
                   borderRadius: 999,
                   border: "1px solid #30363d",
-                  background: selectedCal ? getCalColor(selectedCal.summary) : "#020617",
+                  background: selectedCal ? getCalColor(selectedCal) : "#020617",
                   color: "var(--person-text)",
                   fontSize: 13,
                 }}
@@ -1990,7 +2002,7 @@ export default function Page() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {visibleCals.map((cal) => {
           const evs = eventsByCal[cal.id] || []
-          const color = getCalColor(cal.summary)
+          const color = getCalColor(cal)
           const textColor = getCalTextColor()
           return (
             <div
@@ -2064,7 +2076,7 @@ export default function Page() {
                                 cursor: 'pointer',
                                 ...(bubbleMode
                                   ? {
-                                      background: getCalColor(cal.summary),
+                                      background: color,
                                       color: 'var(--person-text)',
                                       border: '1px solid transparent',
                                     }
@@ -2072,7 +2084,7 @@ export default function Page() {
                                       background: '#0d1117',
                                       color: 'var(--person-text)',
                                       border: '1px solid #30363d',
-                                      borderLeft: `3px solid ${getCalColor(cal.summary)}`,
+                                      borderLeft: `3px solid ${color}`,
                                     }),
                               }}
                             >
@@ -2149,7 +2161,7 @@ export default function Page() {
                     dayEnd.setDate(dayEnd.getDate() + 1)
                     return range.start < dayEnd && range.end > dayStart
                   })
-
+                  const color = getCalColor(cal)
                   return (
                     <td
                       key={cal.id + d.toDateString()}
@@ -2177,12 +2189,12 @@ export default function Page() {
                             cursor: 'pointer',
                             fontSize: 12,
                             ...(bubbleMode
-                              ? { background: getCalColor(cal.summary), color: 'var(--person-text)' }
+                              ? { background: color, color: 'var(--person-text)' }
                               : {
                                   background: '#0d1117',
                                   color: 'var(--person-text)',
                                   border: '1px solid #30363d',
-                                  borderLeft: `3px solid ${getCalColor(cal.summary)}`,
+                                  borderLeft: `3px solid ${color}`,
                                 }),
                           }}
                         >
