@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 export default function MeClient() {
   const [email, setEmail] = useState<string>("");
@@ -14,7 +14,7 @@ export default function MeClient() {
 
   useEffect(() => {
     (async () => {
-      const sb = createSupabaseServerClient();
+      const sb = supabaseBrowser;
       const { data } = await sb.auth.getUser();
       setEmail(data.user?.email ?? "");
 
