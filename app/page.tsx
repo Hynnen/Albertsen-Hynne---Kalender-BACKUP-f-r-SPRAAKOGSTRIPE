@@ -193,6 +193,56 @@ function roundTimeTo5(value: string) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
+function UserMiniBar() {
+  const [label, setLabel] = useState<string>("");
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function load() {
+      const { data } = await supabaseBrowser.auth.getUser();
+      const u = data.user;
+      if (!mounted) return;
+
+      if (!u) {
+        setLabel("");
+        return;
+      }
+
+      const { data: prof } = await supabaseBrowser
+        .from("profiles")
+        .select("display_name")
+        .eq("user_id", u.id)
+        .maybeSingle();
+
+      const name = (prof?.display_name ?? "").toString().trim();
+      setLabel(name ? `${name} — ${u.email}` : (u.email ?? ""));
+    }
+
+    load();
+
+    const { data: sub } = supabaseBrowser.auth.onAuthStateChange(() => {
+      load();
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  if (!label) return null;
+
+  return (
+    <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 10, fontSize: 14, opacity: 0.9 }}>
+      <span>{label}</span>
+      <a href="/me" style={{ textDecoration: "underline" }}>
+        Min side
+      </a>
+    </div>
+  );
+}
+
 function normalizeToMinuteOptions(t: string, fallback: string = "00:00") {
   if (!t) return fallback
   const [hRaw, mRaw] = t.split(":")
@@ -2151,7 +2201,7 @@ export default function Page() {
     )}
 
     {/* LOGG UT/INN NEDERST */}
-    <div style={{ marginTop: 50, textAlign: 'center' }}>
+    <div style={{ marginTop: 50, textAlign: "center" }}>
       {authed === null ? (
         <button
           type="button"
@@ -2159,19 +2209,23 @@ export default function Page() {
           style={{
             ...btnSmall,
             opacity: 0.7,
-            cursor: 'default',
-            display: 'inline-flex',
+            cursor: "default",
+            display: "inline-flex",
             gap: 10,
-            alignItems: 'center',
+            alignItems: "center",
           }}
         >
           <span style={spinner} />
           Sjekker innlogging…
         </button>
       ) : authed ? (
-        <button onClick={logout} style={btnSmall}>
-          Logg ut
-        </button>
+        <div style={{ display: "grid", gap: 10, justifyItems: "center" }}>
+          <button onClick={logout} style={btnSmall}>
+            Logg ut
+          </button>
+
+          <UserMiniBar />
+        </div>
       ) : (
         <button onClick={login} style={btnSmall}>
           Logg inn
@@ -2180,6 +2234,4 @@ export default function Page() {
     </div>
   </div>
 )
-
-
 }
