@@ -87,6 +87,23 @@ export default function MeClient() {
         }
     }
 
+    async function ensureUserHasUniqueSortOrders() {
+    // Sjekk om vi har duplikater (inkl 0) eller nuller
+    const orders = cals.map((c) => c.sort_order ?? 0);
+    const hasNullOrZero = cals.some((c) => c.sort_order == null || c.sort_order === 0);
+    const hasDuplicates = new Set(orders).size !== orders.length;
+
+    if (!hasNullOrZero && !hasDuplicates) return; // alt ok
+
+    // Sett en ren, unik rekkefølge for denne brukeren: 10,20,30...
+    for (let i = 0; i < cals.length; i++) {
+        const c = cals[i];
+        await savePref(c.id, { sortOrder: (i + 1) * 10 }, { reload: false });
+    }
+
+    await loadCalendars();
+    }
+
   async function savePassword() {
     setErr(null); setMsg(null);
 
@@ -185,6 +202,8 @@ export default function MeClient() {
                                     setErr(null);
                                     setBusy(true);
 
+                                    await ensureUserHasUniqueSortOrders();
+
                                     const curr = cals[idx];
                                     const prev = cals[idx - 1];
 
@@ -216,6 +235,8 @@ export default function MeClient() {
                                     setErr(null);
                                     setBusy(true);
 
+                                    await ensureUserHasUniqueSortOrders();
+                                    
                                     const curr = cals[idx];
                                     const next = cals[idx + 1];
 
