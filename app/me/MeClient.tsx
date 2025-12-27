@@ -4,19 +4,29 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 export default function MeClient() {
-  const [email, setEmail] = useState<string>("");
-  const [displayName, setDisplayName] = useState("");
-  const [pw1, setPw1] = useState("");
-  const [pw2, setPw2] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+    type Cal = {
+    id: string;
+    summary: string;
+    sort_order: number | null;
+    primary: boolean;
+    backgroundColor?: string;
+    };    
+    const [cals, setCals] = useState<Cal[]>([]);
+    const [email, setEmail] = useState<string>("");
+    const [displayName, setDisplayName] = useState("");
+    const [pw1, setPw1] = useState("");
+    const [pw2, setPw2] = useState("");
+    const [msg, setMsg] = useState<string | null>(null);
+    const [err, setErr] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     (async () => {
       const sb = supabaseBrowser;
       const { data } = await sb.auth.getUser();
       setEmail(data.user?.email ?? "");
+
+        await loadCalendars();
 
       if (data.user?.id) {
         const { data: prof } = await sb
@@ -45,6 +55,26 @@ export default function MeClient() {
     setMsg("Navn lagret.");
   }
 
+    async function loadCalendars() {
+    const r = await fetch("/api/calendars", { credentials: "include" });
+    const j = await r.json().catch(() => []);
+    setCals(Array.isArray(j) ? j : (j.calendars ?? []));
+    }
+
+    async function savePref(calendarId: string, patch: { sortOrder?: number | null; color?: string | null }) {
+        const r = await fetch("/api/me/calendar-prefs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ calendarId, ...patch }),
+        });
+
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+
+        await loadCalendars();
+    }
+
   async function savePassword() {
     setErr(null); setMsg(null);
 
@@ -66,34 +96,165 @@ export default function MeClient() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", padding: 16, display: "grid", placeItems: "start center" }}>
-      <div style={{ width: "100%", maxWidth: 560, border: "1px solid #30363d", borderRadius: 12, padding: 16 }}>
-        <h1 style={{ marginTop: 0 }}>Min side</h1>
-        <p style={{ opacity: 0.8, marginTop: 6 }}>Innlogget som: <b>{email || "—"}</b></p>
+        <div style={{ minHeight: "100vh", padding: 16, display: "grid", placeItems: "start center" }}>
+            <div style={{ width: "100%", maxWidth: 560, border: "1px solid #30363d", borderRadius: 12, padding: 16 }}>
+            <h1 style={{ marginTop: 0 }}>Min side</h1>
+            <p style={{ opacity: 0.8, marginTop: 6 }}>
+                Innlogget som: <b>{email || "—"}</b>
+            </p>
 
-        {err && <div style={{ margin: "12px 0", padding: 12, border: "1px solid #ef4444", borderRadius: 10 }}>{err}</div>}
-        {msg && <div style={{ margin: "12px 0", padding: 12, border: "1px solid #22c55e", borderRadius: 10 }}>{msg}</div>}
+            {err && (
+                <div style={{ margin: "12px 0", padding: 12, border: "1px solid #ef4444", borderRadius: 10 }}>
+                {err}
+                </div>
+            )}
+            {msg && (
+                <div style={{ margin: "12px 0", padding: 12, border: "1px solid #22c55e", borderRadius: 10 }}>
+                {msg}
+                </div>
+            )}
 
-        <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
-          <h2 style={{ margin: "8px 0 0" }}>Profil</h2>
-          <label style={{ display: "grid", gap: 6 }}>
-            Navn
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={{ padding: 10 }} />
-          </label>
-          <button onClick={saveName} disabled={busy} style={{ padding: 10 }}>Lagre navn</button>
+            <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+                <h2 style={{ margin: "8px 0 0" }}>Profil</h2>
+                <label style={{ display: "grid", gap: 6 }}>
+                Navn
+                <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={{ padding: 10 }} />
+                </label>
+                <button onClick={saveName} disabled={busy} style={{ padding: 10 }}>
+                Lagre navn
+                </button>
 
-          <h2 style={{ margin: "16px 0 0" }}>Passord</h2>
-          <label style={{ display: "grid", gap: 6 }}>
-            Nytt passord
-            <input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} style={{ padding: 10 }} />
-          </label>
-          <label style={{ display: "grid", gap: 6 }}>
-            Gjenta passord
-            <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={{ padding: 10 }} />
-          </label>
-          <button onClick={savePassword} disabled={busy} style={{ padding: 10 }}>Oppdater passord</button>
+                <h2 style={{ margin: "16px 0 0" }}>Passord</h2>
+                <label style={{ display: "grid", gap: 6 }}>
+                Nytt passord
+                <input type="password" value={pw1} onChange={(e) => setPw1(e.target.value)} style={{ padding: 10 }} />
+                </label>
+                <label style={{ display: "grid", gap: 6 }}>
+                Gjenta passord
+                <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={{ padding: 10 }} />
+                </label>
+                <button onClick={savePassword} disabled={busy} style={{ padding: 10 }}>
+                Oppdater passord
+                </button>
+
+                {/* NYTT: Kalenderinnstillinger */}
+                <h2 style={{ margin: "16px 0 0" }}>Kalenderinnstillinger</h2>
+
+                <div style={{ display: "grid", gap: 10 }}>
+                {cals.length === 0 ? (
+                    <p style={{ opacity: 0.8, margin: 0 }}>Ingen kalendere funnet.</p>
+                ) : (
+                    cals.map((c, idx) => (
+                    <div
+                        key={c.id}
+                        style={{ display: "grid", gap: 8, padding: 10, border: "1px solid #30363d", borderRadius: 10 }}
+                    >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                            <span
+                            style={{
+                                width: 10,
+                                height: 10,
+                                borderRadius: 999,
+                                background: c.backgroundColor ?? "#9ea89f",
+                                display: "inline-block",
+                            }}
+                            />
+                            <b>{c.summary}</b>
+                            {c.primary ? <span style={{ opacity: 0.75 }}>(primær)</span> : null}
+                        </div>
+
+                        <div style={{ display: "flex", gap: 8 }}>
+                            <button
+                            type="button"
+                            disabled={busy || idx === 0}
+                            onClick={async () => {
+                                try {
+                                setErr(null);
+                                setBusy(true);
+                                // Sett denne kalenderen "før" forrige ved å bruke forrige sort_order
+                                await savePref(c.id, { sortOrder: cals[idx - 1].sort_order ?? 0 });
+                                } catch (e: any) {
+                                setErr(e.message);
+                                } finally {
+                                setBusy(false);
+                                }
+                            }}
+                            style={{ padding: 8 }}
+                            title="Flytt opp"
+                            >
+                            ↑
+                            </button>
+
+                            <button
+                            type="button"
+                            disabled={busy || idx === cals.length - 1}
+                            onClick={async () => {
+                                try {
+                                setErr(null);
+                                setBusy(true);
+                                await savePref(c.id, { sortOrder: cals[idx + 1].sort_order ?? 0 });
+                                } catch (e: any) {
+                                setErr(e.message);
+                                } finally {
+                                setBusy(false);
+                                }
+                            }}
+                            style={{ padding: 8 }}
+                            title="Flytt ned"
+                            >
+                            ↓
+                            </button>
+                        </div>
+                        </div>
+
+                        <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        Farge:
+                        <input
+                            type="color"
+                            value={(c.backgroundColor ?? "#9ea89f").toLowerCase()}
+                            disabled={busy}
+                            onChange={async (e) => {
+                            const v = e.target.value;
+                            try {
+                                setErr(null);
+                                setBusy(true);
+                                await savePref(c.id, { color: v });
+                            } catch (er: any) {
+                                setErr(er.message);
+                            } finally {
+                                setBusy(false);
+                            }
+                            }}
+                        />
+                        <span style={{ opacity: 0.8 }}>{c.backgroundColor ?? "#9ea89f"}</span>
+                        </label>
+
+                        <button
+                        type="button"
+                        disabled={busy}
+                        onClick={async () => {
+                            try {
+                            setErr(null);
+                            setBusy(true);
+                            await savePref(c.id, { sortOrder: null, color: null });
+                            } catch (er: any) {
+                            setErr(er.message);
+                            } finally {
+                            setBusy(false);
+                            }
+                        }}
+                        style={{ padding: 8 }}
+                        >
+                        Tilbakestill til standard
+                        </button>
+                    </div>
+                    ))
+                )}
+                </div>
+            </div>
+            </div>
         </div>
-      </div>
-    </div>
-  );
+        );
+
 }
