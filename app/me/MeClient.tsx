@@ -20,7 +20,9 @@ export default function MeClient() {
     const [msg, setMsg] = useState<string | null>(null);
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [fullHeaderBgDraft, setFullHeaderBgDraft] = useState("#17211d");
     const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
+    const [calColorDraft, setCalColorDraft] = useState<Record<string, string>>({});
     const miniSpinner: React.CSSProperties = {
         width: 12,
         height: 12,
@@ -41,6 +43,7 @@ export default function MeClient() {
     const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
     const pj = await pr.json().catch(() => ({}));
     setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
+    setFullHeaderBgDraft(pj.fullcalendarHeaderBg ?? "#17211d");
     if (u?.id) {
       await loadCalendars();
 
@@ -98,6 +101,14 @@ export default function MeClient() {
     const r = await fetch("/api/calendars", { credentials: "include" });
     const j = await r.json().catch(() => []);
     setCals(Array.isArray(j) ? j : (j.calendars ?? []));
+    setCalColorDraft((prev) => {
+        const next: Record<string, string> = { ...prev };
+        for (const c of (Array.isArray(j) ? j : (j.calendars ?? []))) {
+            const v = (c.backgroundColor ?? "#9ea89f").toLowerCase();
+            if (!next[c.id]) next[c.id] = v;
+        }
+        return next;
+    });
     }
 
     async function savePref(
@@ -119,6 +130,7 @@ export default function MeClient() {
             await loadCalendars();
         }
     }
+    
 
     async function ensureUserHasUniqueSortOrders() {
     // Sjekk om vi har duplikater (inkl 0) eller nuller
@@ -302,19 +314,44 @@ export default function MeClient() {
                         Farge:
                         <input
                             type="color"
-                            value={(c.backgroundColor ?? "#9ea89f").toLowerCase()}
+                            value={(calColorDraft[c.id] ?? (c.backgroundColor ?? "#9ea89f")).toLowerCase()}
                             disabled={busy}
-                            onChange={async (e) => {
-                            const v = e.target.value;
-                            try {
+                            onChange={(e) => {
+                                const v = e.target.value.toLowerCase();
+
+                                // preview i UI
+                                setCalColorDraft((m) => ({ ...m, [c.id]: v }));
+
+                                // (valgfritt) oppdater også cals-state så fargeprikken oppdaterer seg med en gang
+                                setCals((prev) => prev.map((x) => (x.id === c.id ? { ...x, backgroundColor: v } : x)));
+                            }}
+                            onMouseUp={async () => {
+                                const v = (calColorDraft[c.id] ?? (c.backgroundColor ?? "#9ea89f")).toLowerCase();
+                                if (v === (c.backgroundColor ?? "#9ea89f").toLowerCase()) return;
+
+                                try {
+                                setErr(null);
+                                setBusy(true);
+                                await savePref(c.id, { color: v }); // denne gjør reloadCalendars etterpå (ok)
+                                } catch (er: any) {
+                                setErr(er.message);
+                                } finally {
+                                setBusy(false);
+                                }
+                            }}
+                            onBlur={async () => {
+                                const v = (calColorDraft[c.id] ?? (c.backgroundColor ?? "#9ea89f")).toLowerCase();
+                                if (v === (c.backgroundColor ?? "#9ea89f").toLowerCase()) return;
+
+                                try {
                                 setErr(null);
                                 setBusy(true);
                                 await savePref(c.id, { color: v });
-                            } catch (er: any) {
+                                } catch (er: any) {
                                 setErr(er.message);
-                            } finally {
+                                } finally {
                                 setBusy(false);
-                            }
+                                }
                             }}
                         />
                         <span style={{ opacity: 0.8 }}>{c.backgroundColor ?? "#9ea89f"}</span>
@@ -346,36 +383,61 @@ export default function MeClient() {
                 <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>
 
                 <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                    FULLKALENDER header-bakgrunn:
-                    <input
-                        type="color"
-                        value={fullHeaderBg}
-                        disabled={busy}
-                        onChange={async (e) => {
-                        const v = e.target.value;
-                        try {
-                            setErr(null);
-                            setBusy(true);
-                            setFullHeaderBg(v);
+                FULLKALENDER header-bakgrunn:
+                <input
+                    type="color"
+                    value={fullHeaderBgDraft}
+                    disabled={busy}
+                    onChange={(e) => {
+                    const v = e.target.value;
+                    setFullHeaderBgDraft(v); // preview
+                    setFullHeaderBg(v);      // oppdater UI direkte
+                    }}
+                    onMouseUp={async () => {
+                    // commit når man slipper mus/touch
+                    if (fullHeaderBgDraft === fullHeaderBg) return;
+                    try {
+                        setErr(null);
+                        setBusy(true);
 
-                            const r = await fetch("/api/me/ui-prefs", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            credentials: "include",
-                            body: JSON.stringify({ fullcalendarHeaderBg: v }),
-                            });
-                            const j = await r.json().catch(() => ({}));
-                            if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
-                        } catch (er: any) {
-                            setErr(er.message);
-                        } finally {
-                            setBusy(false);
-                        }
-                        }}
-                    />
-                    <span style={{ opacity: 0.8 }}>{fullHeaderBg}</span>
-                    {busy ? <span style={{ opacity: 0.8 }}>Lagrer…</span> : null}
-                    </label>
+                        const r = await fetch("/api/me/ui-prefs", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ fullcalendarHeaderBg: fullHeaderBgDraft }),
+                        });
+                        const j = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+                    } catch (er: any) {
+                        setErr(er.message);
+                    } finally {
+                        setBusy(false);
+                    }
+                    }}
+                    onBlur={async () => {
+                    // fallback: commit når feltet mister fokus
+                    try {
+                        setErr(null);
+                        setBusy(true);
+
+                        const r = await fetch("/api/me/ui-prefs", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ fullcalendarHeaderBg: fullHeaderBgDraft }),
+                        });
+                        const j = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+                    } catch (er: any) {
+                        setErr(er.message);
+                    } finally {
+                        setBusy(false);
+                    }
+                    }}
+                />
+                <span style={{ opacity: 0.8 }}>{fullHeaderBgDraft}</span>
+                </label>
+
             </div>
             </div>
         </div>
