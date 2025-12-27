@@ -21,6 +21,15 @@ export default function MeClient() {
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
+    const miniSpinner: React.CSSProperties = {
+        width: 12,
+        height: 12,
+        border: "2px solid rgba(255,255,255,0.25)",
+        borderTopColor: "rgba(255,255,255,0.9)",
+        borderRadius: 999,
+        display: "inline-block",
+        animation: "spin 0.8s linear infinite",
+    };
 
   useEffect(() => {
   (async () => {
@@ -49,6 +58,27 @@ export default function MeClient() {
   })();
 }, []);
 
+    function SavingBar({ busy }: { busy: boolean }) {
+    if (!busy) return null;
+    return (
+        <div
+        style={{
+            margin: "12px 0",
+            padding: 10,
+            border: "1px solid #334155",
+            borderRadius: 10,
+            display: "inline-flex",
+            gap: 10,
+            alignItems: "center",
+            opacity: 0.9,
+        }}
+        >
+        <span style={miniSpinner} />
+        <span>Lagrer…</span>
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+        </div>
+    );
+    }
   async function saveName() {
     setErr(null); setMsg(null);
     setBusy(true);
@@ -131,6 +161,7 @@ export default function MeClient() {
         <div style={{ minHeight: "100vh", padding: 16, display: "grid", placeItems: "start center" }}>
             <div style={{ width: "100%", maxWidth: 560, border: "1px solid #30363d", borderRadius: 12, padding: 16 }}>
             <h1 style={{ marginTop: 0 }}>Min side</h1>
+            <SavingBar busy={busy} />
             <p style={{ opacity: 0.8, marginTop: 6 }}>
                 Innlogget som: <b>{email || "—"}</b>
             </p>
@@ -152,8 +183,9 @@ export default function MeClient() {
                 Navn
                 <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={{ padding: 10 }} />
                 </label>
-                <button onClick={saveName} disabled={busy} style={{ padding: 10 }}>
-                Lagre navn
+                <button onClick={saveName} disabled={busy} style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}>
+                    {busy ? <span style={miniSpinner} /> : null}
+                    {busy ? "Lagrer…" : "Lagre navn"}
                 </button>
 
                 <h2 style={{ margin: "16px 0 0" }}>Passord</h2>
@@ -165,8 +197,9 @@ export default function MeClient() {
                 Gjenta passord
                 <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} style={{ padding: 10 }} />
                 </label>
-                <button onClick={savePassword} disabled={busy} style={{ padding: 10 }}>
-                Oppdater passord
+                <button onClick={savePassword} disabled={busy} style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}>
+                    {busy ? <span style={miniSpinner} /> : null}
+                    {busy ? "Oppdaterer…" : "Oppdater passord"}
                 </button>
 
                 {/* Kalenderinnstillinger */}
@@ -200,6 +233,7 @@ export default function MeClient() {
                             <button
                             type="button"
                             disabled={busy || idx === 0}
+                            style={{ padding: 8, display: "inline-flex", gap: 8, alignItems: "center", justifyContent: "center" }}
                             onClick={async () => {
                                 try {
                                     setErr(null);
@@ -224,10 +258,9 @@ export default function MeClient() {
                                     setBusy(false);
                                 }
                             }}
-                            style={{ padding: 8 }}
                             title="Flytt opp"
                             >
-                            ↑
+                            {busy ? <span style={miniSpinner} /> : "↑"}
                             </button>
 
                             <button
@@ -257,11 +290,10 @@ export default function MeClient() {
                                     setBusy(false);
                                 }
                             }}
-
-                            style={{ padding: 8 }}
+                            style={{ padding: 8, display: "inline-flex", gap: 8, alignItems: "center", justifyContent: "center" }}
                             title="Flytt ned"
                             >
-                            ↓
+                            {busy ? <span style={miniSpinner} /> : "↓"}
                             </button>
                         </div>
                         </div>
@@ -302,9 +334,10 @@ export default function MeClient() {
                             setBusy(false);
                             }
                         }}
-                        style={{ padding: 8 }}
+                        style={{ padding: 8, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
                         >
-                        Tilbakestill til standard
+                        {busy ? <span style={miniSpinner} /> : null}
+                        {busy ? "Tilbakestiller…" : "Tilbakestill til standard"}
                         </button>
                     </div>
                     ))
@@ -313,39 +346,38 @@ export default function MeClient() {
                 <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>
 
                 <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                FULLKALENDER header-bakgrunn:
-                <input
-                    type="color"
-                    value={fullHeaderBg}
-                    disabled={busy}
-                    onChange={async (e) => {
-                    const v = e.target.value;
-                    try {
-                        setErr(null);
-                        setBusy(true);
-                        setFullHeaderBg(v);
+                    FULLKALENDER header-bakgrunn:
+                    <input
+                        type="color"
+                        value={fullHeaderBg}
+                        disabled={busy}
+                        onChange={async (e) => {
+                        const v = e.target.value;
+                        try {
+                            setErr(null);
+                            setBusy(true);
+                            setFullHeaderBg(v);
 
-                        const r = await fetch("/api/me/ui-prefs", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        credentials: "include",
-                        body: JSON.stringify({ fullcalendarHeaderBg: v }),
-                        });
-                        const j = await r.json().catch(() => ({}));
-                        if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
-                    } catch (er: any) {
-                        setErr(er.message);
-                    } finally {
-                        setBusy(false);
-                    }
-                    }}
-                />
-                <span style={{ opacity: 0.8 }}>{fullHeaderBg}</span>
-                </label>
-
+                            const r = await fetch("/api/me/ui-prefs", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            credentials: "include",
+                            body: JSON.stringify({ fullcalendarHeaderBg: v }),
+                            });
+                            const j = await r.json().catch(() => ({}));
+                            if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+                        } catch (er: any) {
+                            setErr(er.message);
+                        } finally {
+                            setBusy(false);
+                        }
+                        }}
+                    />
+                    <span style={{ opacity: 0.8 }}>{fullHeaderBg}</span>
+                    {busy ? <span style={{ opacity: 0.8 }}>Lagrer…</span> : null}
+                    </label>
             </div>
             </div>
         </div>
         );
-
 }
