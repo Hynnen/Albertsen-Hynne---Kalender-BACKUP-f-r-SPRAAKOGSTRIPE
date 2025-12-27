@@ -105,7 +105,7 @@ export default function MeClient() {
         const next: Record<string, string> = { ...prev };
         for (const c of (Array.isArray(j) ? j : (j.calendars ?? []))) {
             const v = (c.backgroundColor ?? "#9ea89f").toLowerCase();
-            if (!next[c.id]) next[c.id] = v;
+            next[c.id] = v;
         }
         return next;
     });
@@ -233,7 +233,7 @@ export default function MeClient() {
                                 width: 10,
                                 height: 10,
                                 borderRadius: 999,
-                                background: c.backgroundColor ?? "#9ea89f",
+                                background: (calColorDraft[c.id] ?? c.backgroundColor ?? "#9ea89f"),
                                 display: "inline-block",
                             }}
                             />
@@ -322,8 +322,6 @@ export default function MeClient() {
                                 // preview i UI
                                 setCalColorDraft((m) => ({ ...m, [c.id]: v }));
 
-                                // (valgfritt) oppdater også cals-state så fargeprikken oppdaterer seg med en gang
-                                setCals((prev) => prev.map((x) => (x.id === c.id ? { ...x, backgroundColor: v } : x)));
                             }}
                             onMouseUp={async () => {
                                 const v = (calColorDraft[c.id] ?? (c.backgroundColor ?? "#9ea89f")).toLowerCase();
