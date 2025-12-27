@@ -446,6 +446,8 @@ export default function Page() {
     // Filter / valgt person
   const [personFilter, setPersonFilter] = useState<string | null>(null)
   const [personMenuOpen, setPersonMenuOpen] = useState(false)
+  const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
+
   const selectedCal = selected
   ? cals.find((c) => c.id === selected.calendarId) ?? null
   : null
@@ -522,34 +524,41 @@ export default function Page() {
   }, [familyName, weekNumber]);
   // ---- LAST KALENDERE ----
   useEffect(() => {
-    const load = async () => {
-      setAuthed(null) // <- viktig: viser spinner og disabled knapp
-      try {
-        const r = await fetch('/api/calendars')
-        if (r.ok) {
-          let data = (await r.json()) as Cal[]
+  const load = async () => {
+    setAuthed(null); // <- viktig: viser spinner og disabled knapp
+    try {
+      const r = await fetch("/api/calendars");
+      if (r.ok) {
+        let data = (await r.json()) as Cal[];
 
-          data.sort((a, b) => {
-            const ao = Number.isFinite(a.sort_order as any) ? (a.sort_order as number) : 100;
-            const bo = Number.isFinite(b.sort_order as any) ? (b.sort_order as number) : 100;
-            if (ao !== bo) return ao - bo;
-            return (a.summary ?? "").localeCompare((b.summary ?? ""), "nb");
-          });
-          
-          setCals(data)
-          setAuthed(true)
-        } else {
-          setCals([])
-          setAuthed(false)
-        }
-      } catch (err) {
-        console.error('Feil ved /api/calendars', err)
-        setCals([])
-        setAuthed(false)
+        data.sort((a, b) => {
+          const ao = Number.isFinite(a.sort_order as any) ? (a.sort_order as number) : 100;
+          const bo = Number.isFinite(b.sort_order as any) ? (b.sort_order as number) : 100;
+          if (ao !== bo) return ao - bo;
+          return (a.summary ?? "").localeCompare((b.summary ?? ""), "nb");
+        });
+
+        setCals(data);
+
+        // ✅ NYTT: last UI-pref for FULLKALENDER header
+        const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
+        const pj = await pr.json().catch(() => ({}));
+        setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
+
+        setAuthed(true);
+      } else {
+        setCals([]);
+        setAuthed(false);
       }
+    } catch (err) {
+      console.error("Feil ved /api/calendars", err);
+      setCals([]);
+      setAuthed(false);
     }
-    load()
-  }, [])
+  };
+  load();
+}, []);
+
   
   useEffect(() => {
     const justOpened = modalOpen && !wasModalOpenRef.current
@@ -2124,7 +2133,7 @@ function getCalColor(calOrName: Cal | string) {
                   border: '1px solid #4b5563',
                   padding: '6px 8px',
                   textAlign: 'left',
-                  background: '#17211d',
+                  background: fullHeaderBg,
                 }}
               >
                 Uke: {weekNumber}
@@ -2136,7 +2145,7 @@ function getCalColor(calOrName: Cal | string) {
                     border: '1px solid #4b5563',
                     padding: '6px 8px',
                     textAlign: 'center',
-                    background: '#17211d',
+                    background: fullHeaderBg,
                   }}
                 >
                   {cal.summary}

@@ -20,6 +20,7 @@ export default function MeClient() {
     const [msg, setMsg] = useState<string | null>(null);
     const [err, setErr] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
 
   useEffect(() => {
   (async () => {
@@ -28,7 +29,9 @@ export default function MeClient() {
 
     const u = data.user;
     setEmail(u?.email ?? "");
-
+    const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
+    const pj = await pr.json().catch(() => ({}));
+    setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
     if (u?.id) {
       await loadCalendars();
 
@@ -307,6 +310,39 @@ export default function MeClient() {
                     ))
                 )}
                 </div>
+                <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>
+
+                <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                FULLKALENDER header-bakgrunn:
+                <input
+                    type="color"
+                    value={fullHeaderBg}
+                    disabled={busy}
+                    onChange={async (e) => {
+                    const v = e.target.value;
+                    try {
+                        setErr(null);
+                        setBusy(true);
+                        setFullHeaderBg(v);
+
+                        const r = await fetch("/api/me/ui-prefs", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        credentials: "include",
+                        body: JSON.stringify({ fullcalendarHeaderBg: v }),
+                        });
+                        const j = await r.json().catch(() => ({}));
+                        if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+                    } catch (er: any) {
+                        setErr(er.message);
+                    } finally {
+                        setBusy(false);
+                    }
+                    }}
+                />
+                <span style={{ opacity: 0.8 }}>{fullHeaderBg}</span>
+                </label>
+
             </div>
             </div>
         </div>
