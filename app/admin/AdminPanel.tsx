@@ -1,3 +1,4 @@
+// app/admin/AdminPanel.tsx
 "use client";
 
 import { useEffect, useState } from "react";
@@ -32,7 +33,6 @@ export default function AdminPanel() {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [calendars, setCalendars] = useState<CalendarRow[]>([]);
-  const [calTitle, setCalTitle] = useState("");
   const [calBusy, setCalBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -51,6 +51,45 @@ export default function AdminPanel() {
     if (!r.ok) throw new Error(j?.error ?? "Failed to load family");
     setFamilyName(j?.family?.name ?? "");
   }
+
+  async function updateCalendarOrder(calendarId: string, sortOrder: number) {
+    const r = await fetch("/api/admin/calendars/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId, sortOrder }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j?.error ?? "Failed to update order");
+  }
+
+    async function normalizeCalendarOrders() {
+    setCalBusy(true);
+    setError(null);
+
+      try {
+        // sorter stabilt: null sist
+        const sorted = [...calendars].sort((a, b) => {
+          const ao = a.sort_order ?? 999999;
+          const bo = b.sort_order ?? 999999;
+          if (ao !== bo) return ao - bo;
+          return (a.summary ?? "").localeCompare(b.summary ?? "");
+        });
+
+        // skriv tilbake 10,20,30...
+        for (let i = 0; i < sorted.length; i++) {
+          const c = sorted[i];
+          const newOrder = (i + 1) * 10;
+          await updateCalendarOrder(c.id, newOrder);
+        }
+
+        await loadCalendars();
+      } catch (e: any) {
+        setError(e?.message ?? "Kunne ikke normalisere rekkefølge.");
+      } finally {
+        setCalBusy(false);
+      }
+  }
+
 
   async function saveFamilyName() {
     const name = familyName.trim();
@@ -440,7 +479,15 @@ async function saveCalendarName(calendarId: string) {
     {/* CALENDARS */}
       <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
         <h2 style={{ marginTop: 0 }}>Kalendere</h2>
-
+        <button
+          type="button"
+          onClick={normalizeCalendarOrders}
+          disabled={calBusy}
+          style={{ padding: 10, marginBottom: 10 }}
+          title="Setter sort_order til 10,20,30... etter gjeldende rekkefølge"
+        >
+          Normaliser rekkefølge (10,20,30…)
+        </button>
         <form
           onSubmit={createCalendar}
           style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}
@@ -448,9 +495,8 @@ async function saveCalendarName(calendarId: string) {
           <label style={{ display: "grid", gap: 6 }}>
             Ny kalender (navn)
             <input
-              value={calTitle}
-              onChange={(e) => setCalTitle(e.target.value)}
-              required
+              value={calSummary}
+              onChange={(e) => setCalSummary(e.target.value)}
               placeholder="F.eks. Martine / Diverse"
               style={{ padding: 10, minWidth: 260 }}
             />
@@ -511,34 +557,71 @@ async function saveCalendarName(calendarId: string) {
                       />
 
                       <button
+                        type="button"
+                        disabled={calBusy}
+                        style={{ padding: 8, marginLeft: 8 }}
+                        title="Flytt opp"
                         onClick={async () => {
                           setCalBusy(true);
                           setError(null);
                           try {
-                            const r = await fetch("/api/admin/calendars/order", {
-                              method: "POST",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                calendarId: c.id,
-                                sortOrder: (c as any).sort_order ?? 100,
-                              }),
-                            });
-                            const j = await r.json().catch(() => ({}));
-                            if (!r.ok) throw new Error(j?.error ?? "Failed to update order");
+                            // Sørg for unike/ryddige tall først (hindrer 2/3/2/3-krøll)
+                            await normalizeCalendarOrders();
+
+                            // reload skjer inni normalize, så bruk fersk liste:
+                            const idx = calendars.findIndex(x => x.id === c.id);
+                            if (idx <= 0) return;
+
+                            const prev = calendars[idx - 1];
+                            const currOrder = calendars[idx].sort_order ?? (idx + 1) * 10;
+                            const prevOrder = prev.sort_order ?? idx * 10;
+
+                            await updateCalendarOrder(c.id, prevOrder);
+                            await updateCalendarOrder(prev.id, currOrder);
+
                             await loadCalendars();
                           } catch (e: any) {
-                            setError(e?.message ?? "Kunne ikke oppdatere prioritet.");
+                            setError(e?.message ?? "Kunne ikke flytte.");
                           } finally {
                             setCalBusy(false);
                           }
                         }}
-                        disabled={calBusy || isEditing}
-                        style={{ padding: 8, marginLeft: 8 }}
-                        title="Lagre prioritet"
-                        type="button"
                       >
-                        Lagre
+                        ↑
                       </button>
+
+                      <button
+                        type="button"
+                        disabled={calBusy}
+                        style={{ padding: 8, marginLeft: 8 }}
+                        title="Flytt ned"
+                        onClick={async () => {
+                          setCalBusy(true);
+                          setError(null);
+                          try {
+                            await normalizeCalendarOrders();
+
+                            const idx = calendars.findIndex(x => x.id === c.id);
+                            if (idx < 0 || idx >= calendars.length - 1) return;
+
+                            const next = calendars[idx + 1];
+                            const currOrder = calendars[idx].sort_order ?? (idx + 1) * 10;
+                            const nextOrder = next.sort_order ?? (idx + 2) * 10;
+
+                            await updateCalendarOrder(c.id, nextOrder);
+                            await updateCalendarOrder(next.id, currOrder);
+
+                            await loadCalendars();
+                          } catch (e: any) {
+                            setError(e?.message ?? "Kunne ikke flytte.");
+                          } finally {
+                            setCalBusy(false);
+                          }
+                        }}
+                      >
+                        ↓
+                      </button>
+
                     </td>
 
                     {/* ID */}
