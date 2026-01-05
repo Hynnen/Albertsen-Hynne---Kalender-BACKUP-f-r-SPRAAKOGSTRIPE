@@ -772,7 +772,7 @@ export default function Page() {
   }
 
   // fallback for alle "ukjente"
-  return "#9ea89f";
+  return "#6E7A68"; // grågrønn nøytral
 }
 
 function getCalColor(calOrName: Cal | string) {
