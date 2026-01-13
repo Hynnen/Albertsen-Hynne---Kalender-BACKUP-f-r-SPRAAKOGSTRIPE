@@ -1,6 +1,6 @@
 // app/page.tsx
 'use client'
-import { supabaseBrowser } from "@/lib/supabase/client"; // juster path til din
+import { supabaseBrowser } from "@/lib/supabase/client"; 
 import React, {
   useEffect,
   useMemo,
@@ -1027,7 +1027,11 @@ function getCalColor(calOrName: Cal | string) {
     if (!selected) return
     if (modalBusy) return
 
-    const isRecurring = !!selected.event.recurringEventId
+    const isRecurring = !!(
+      selected.event.recurringEventId ||
+      selected.event.recurrence ||
+      (selected.event as any).repeat_rule
+    );
 
     // scope i UI gjelder bare når det faktisk er serie
     const scope: 'single' | 'series' | 'future' =
@@ -1064,10 +1068,10 @@ function getCalColor(calOrName: Cal | string) {
       allDay: form.allDay,
       startISO: isoLocal(startDay),
       endISO: isoLocal(endDay),
-      scope,
-    }
+    };
 
     if (isRecurring) {
+      payload.scope = editScope;
       const rawId = String(selected.event.id || "");
       const fallbackMasterId = rawId.includes("_") ? rawId.split("_")[0] : undefined;
 
