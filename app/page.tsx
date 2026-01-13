@@ -1070,6 +1070,7 @@ function getCalColor(calOrName: Cal | string) {
       endISO: isoLocal(endDay),
     };
 
+
     if (isRecurring) {
       payload.scope = editScope;
       const rawId = String(selected.event.id || "");

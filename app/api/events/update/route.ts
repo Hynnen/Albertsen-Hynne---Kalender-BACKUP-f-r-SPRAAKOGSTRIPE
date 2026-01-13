@@ -186,7 +186,7 @@ export async function POST(req: Request) {
       eventId,
       masterId,
       instanceDate,
-      scope = "single",
+      scope,
       id,
       calendarId,
       summary,
