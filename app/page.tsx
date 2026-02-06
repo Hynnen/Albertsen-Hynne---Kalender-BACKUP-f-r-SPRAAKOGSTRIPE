@@ -2167,9 +2167,9 @@ function getCalColor(calOrName: Cal | string) {
                 <tr key={d.toDateString()}>
                   <td
                     style={{
-                      border: "1px solid #4b5563",
+                      border: isToday ? "1px solid #ffffff" : "1px solid #4b5563",
                       padding: "6px 8px",
-                      background: isToday ? "rgba(255,255,255,0.06)" : fullHeaderBg,
+                      background: isToday ? "rgba(190, 190, 190, 0.3)" : fullHeaderBg,
                       whiteSpace: "nowrap",
                       fontWeight: isToday ? 700 : 400,
                     }}
@@ -2200,7 +2200,7 @@ function getCalColor(calOrName: Cal | string) {
                         key={cal.id + d.toDateString()}
                         onClick={() => openNewModalForDate(cal.id, d)}
                         style={{
-                          border: "1px solid #4b5563",
+                          border: isToday ? "1px solid #ffffff" : "1px solid #4b5563",
                           padding: "10px 6px 30px 6px",
                           minHeight: 120,
                           minWidth: 80,
@@ -2208,7 +2208,7 @@ function getCalColor(calOrName: Cal | string) {
                           verticalAlign: "top",
 
                           // ✅ Highlight dagens rad (subtil lysning)
-                          background: isToday ? "rgba(255,255,255,0.03)" : "#0d1117",
+                          background: isToday ? "rgba(190, 190, 190, 0.3)" : "#0d1117",
                         }}
                       >
                         {dayEvents.map((e: any) => (
