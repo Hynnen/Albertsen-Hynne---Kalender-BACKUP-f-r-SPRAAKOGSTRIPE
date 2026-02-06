@@ -2130,7 +2130,7 @@ function getCalColor(calOrName: Cal | string) {
     {/* FULLKALENDER */}
     {authed && fullView && (
       <div style={{ marginTop: 8, overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 600, fontSize: 14 }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: '0px', width: '100%', minWidth: 600, fontSize: 14 }}>
           <thead>
             <tr>
               <th
