@@ -2208,7 +2208,7 @@ function getCalColor(calOrName: Cal | string) {
                           verticalAlign: "top",
 
                           // ✅ Highlight dagens rad (subtil lysning)
-                          background: isToday ? "rgba(13, 18, 23, 0.3)" : "#0d1117",
+                          background: isToday ? "rgba(13, 18, 23, 0.4)" : "#0d1117",
                         }}
                       >
                         {dayEvents.map((e: any) => (
