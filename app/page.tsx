@@ -478,7 +478,7 @@ export default function Page() {
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
-
+  const todayKey = new Date().toISOString().slice(0, 10);
   const touchStartX = useRef(0)
   const touchEndX = useRef(0)
   const [familyName, setFamilyName] = useState<string>("");
@@ -2160,77 +2160,92 @@ function getCalColor(calOrName: Cal | string) {
           </thead>
 
           <tbody>
-            {weekDays.map((d) => (
-              <tr key={d.toDateString()}>
-                <td
-                  style={{
-                    border: '1px solid #4b5563',
-                    padding: '6px 8px',
-                    background: fullHeaderBg,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {d.toLocaleDateString('no-NO', { weekday: 'long', day: '2-digit', month: 'short' })}
-                </td>
+            {weekDays.map((d) => {
+              const isToday = new Date().toDateString() === d.toDateString();
 
-                {visibleCals.map((cal) => {
-                  const evs = eventsByCal[cal.id] || []
+              return (
+                <tr key={d.toDateString()}>
+                  <td
+                    style={{
+                      border: "1px solid #4b5563",
+                      padding: "6px 8px",
+                      background: isToday ? "rgba(255,255,255,0.06)" : fullHeaderBg,
+                      whiteSpace: "nowrap",
+                      fontWeight: isToday ? 700 : 400,
+                    }}
+                  >
+                    {d.toLocaleDateString("no-NO", {
+                      weekday: "long",
+                      day: "2-digit",
+                      month: "short",
+                    })}
+                  </td>
 
-                  const dayEvents = evs.filter((e: any) => {
-                    const range = getEventRange(e)
-                    if (!range) return false
-                    const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-                    const dayEnd = new Date(dayStart)
-                    dayEnd.setDate(dayEnd.getDate() + 1)
-                    return range.start < dayEnd && range.end > dayStart
-                  })
-                  const color = getCalColor(cal)
-                  return (
-                    <td
-                      key={cal.id + d.toDateString()}
-                      onClick={() => openNewModalForDate(cal.id, d)}
-                      style={{
-                        border: '1px solid #4b5563',
-                        padding: '10px 6px 30px 6px',
-                        minHeight: 120,
-                        minWidth: 80,
-                        cursor: 'pointer',
-                        verticalAlign: 'top',
-                      }}
-                    >
-                      {dayEvents.map((e: any) => (
-                        <div
-                          key={e.id}
-                          onClick={(ev) => {
-                            ev.stopPropagation()
-                            onSelectEvent(cal.id, e)
-                          }}
-                          style={{
-                            marginBottom: 6,
-                            padding: '4px 6px',
-                            borderRadius: 6,
-                            cursor: 'pointer',
-                            fontSize: 12,
-                            ...(bubbleMode
-                              ? { background: color, color: 'var(--person-text)' }
-                              : {
-                                  background: '#0d1117',
-                                  color: 'var(--person-text)',
-                                  border: '1px solid #30363d',
-                                  borderLeft: `3px solid ${color}`,
-                                }),
-                          }}
-                        >
-                          <div style={{ fontWeight: 600 }}>{e.summary}</div>
-                          <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>
-                        </div>
-                      ))}
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
+                  {visibleCals.map((cal) => {
+                    const evs = eventsByCal[cal.id] || [];
+
+                    const dayEvents = evs.filter((e: any) => {
+                      const range = getEventRange(e);
+                      if (!range) return false;
+                      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+                      const dayEnd = new Date(dayStart);
+                      dayEnd.setDate(dayEnd.getDate() + 1);
+                      return range.start < dayEnd && range.end > dayStart;
+                    });
+
+                    const color = getCalColor(cal);
+
+                    return (
+                      <td
+                        key={cal.id + d.toDateString()}
+                        onClick={() => openNewModalForDate(cal.id, d)}
+                        style={{
+                          border: "1px solid #4b5563",
+                          padding: "10px 6px 30px 6px",
+                          minHeight: 120,
+                          minWidth: 80,
+                          cursor: "pointer",
+                          verticalAlign: "top",
+
+                          // ✅ Highlight dagens rad (subtil lysning)
+                          background: isToday ? "rgba(255,255,255,0.03)" : "#0d1117",
+                        }}
+                      >
+                        {dayEvents.map((e: any) => (
+                          <div
+                            key={e.id}
+                            onClick={(ev) => {
+                              ev.stopPropagation();
+                              onSelectEvent(cal.id, e);
+                            }}
+                            style={{
+                              marginBottom: 6,
+                              padding: "4px 6px",
+                              borderRadius: 6,
+                              cursor: "pointer",
+                              fontSize: 12,
+                              ...(bubbleMode
+                                ? { background: color, color: "var(--person-text)" }
+                                : {
+                                    background: "#0d1117",
+                                    color: "var(--person-text)",
+                                    border: "1px solid #30363d",
+                                    borderLeft: `3px solid ${color}`,
+                                  }),
+                            }}
+                          >
+                            <div style={{ fontWeight: 600 }}>{e.summary}</div>
+                            <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>
+                          </div>
+                        ))}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
           </tbody>
+
         </table>
       </div>
     )}
