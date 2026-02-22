@@ -510,6 +510,10 @@ export default function Page() {
         let data = (await r.json()) as Cal[];
 
         data.sort((a, b) => {
+          const aMiddag = (a.summary ?? "").toLowerCase() === "middag";
+          const bMiddag = (b.summary ?? "").toLowerCase() === "middag";
+          if (aMiddag && !bMiddag) return 1;
+          if (!aMiddag && bMiddag) return -1;
           const ao = Number.isFinite(a.sort_order as any) ? (a.sort_order as number) : 100;
           const bo = Number.isFinite(b.sort_order as any) ? (b.sort_order as number) : 100;
           if (ao !== bo) return ao - bo;
