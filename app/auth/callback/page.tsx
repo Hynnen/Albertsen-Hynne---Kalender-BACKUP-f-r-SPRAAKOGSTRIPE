@@ -3,11 +3,39 @@
 // Håndterer både PKCE-flyt (token_hash i query params) og
 // hash-basert flyt (#access_token i URL-hash).
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-export default function AuthCallbackPage() {
+const spinnerDiv = (
+  <div
+    style={{
+      minHeight: "100vh",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "system-ui",
+      background: "#010409",
+      color: "#e6edf3",
+      gap: 12,
+    }}
+  >
+    <div
+      style={{
+        width: 22,
+        height: 22,
+        borderRadius: 999,
+        border: "3px solid #30363d",
+        borderTopColor: "#e6edf3",
+        animation: "spin 0.8s linear infinite",
+      }}
+    />
+    <span>Sjekker innlogging…</span>
+    <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+  </div>
+);
+
+function AuthCallbackInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [status, setStatus] = useState("Sjekker innlogging…");
@@ -27,7 +55,6 @@ export default function AuthCallbackPage() {
       // --- PKCE / token_hash-flyt ---
       if (token_hash && type) {
         if (type === "recovery") {
-          // Bytt token til session, send videre til passordbytte
           await supabaseBrowser.auth.verifyOtp({ token_hash, type });
           router.replace("/reset-password");
           return;
@@ -47,7 +74,6 @@ export default function AuthCallbackPage() {
       // --- Hash-basert flyt (#access_token=...) ---
       const hash = typeof window !== "undefined" ? window.location.hash : "";
       if (hash.includes("access_token")) {
-        // getSession() plukker automatisk opp tokens fra URL-hash
         const { data, error } = await supabaseBrowser.auth.getSession();
         if (error || !data.session) {
           setStatus("Innlogging feilet. Prøv igjen.");
@@ -58,7 +84,7 @@ export default function AuthCallbackPage() {
         return;
       }
 
-      // --- PKCE code-flyt (brukes av noen Supabase-konfigurasjoner) ---
+      // --- PKCE code-flyt ---
       const code = searchParams.get("code");
       if (code) {
         const { error } = await supabaseBrowser.auth.exchangeCodeForSession(code);
@@ -104,5 +130,14 @@ export default function AuthCallbackPage() {
       <span>{status}</span>
       <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
     </div>
+  );
+}
+
+// Suspense er påkrevd av Next.js 14 fordi useSearchParams() brukes
+export default function AuthCallbackPage() {
+  return (
+    <Suspense fallback={spinnerDiv}>
+      <AuthCallbackInner />
+    </Suspense>
   );
 }
