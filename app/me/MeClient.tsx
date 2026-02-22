@@ -23,6 +23,7 @@ export default function MeClient() {
     const [fullHeaderBgDraft, setFullHeaderBgDraft] = useState("#17211d");
     const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
     const [calColorDraft, setCalColorDraft] = useState<Record<string, string>>({});
+    const [isAdmin, setIsAdmin] = useState(false);
     const miniSpinner: React.CSSProperties = {
         width: 12,
         height: 12,
@@ -40,6 +41,8 @@ export default function MeClient() {
 
     const u = data.user;
     setEmail(u?.email ?? "");
+    const adminRes = await fetch("/api/admin/family");
+    setIsAdmin(adminRes.ok);
     const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
     const pj = await pr.json().catch(() => ({}));
     setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
@@ -172,6 +175,16 @@ export default function MeClient() {
   return (
         <div style={{ minHeight: "100vh", padding: 16, display: "grid", placeItems: "start center" }}>
             <div style={{ width: "100%", maxWidth: 560, border: "1px solid #30363d", borderRadius: 12, padding: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
+              <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+                ← Tilbake til kalender
+              </a>
+              {isAdmin && (
+                <a href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+                  Admin
+                </a>
+              )}
+            </div>
             <h1 style={{ marginTop: 0 }}>Min side</h1>
             <SavingBar busy={busy} />
             <p style={{ opacity: 0.8, marginTop: 6 }}>

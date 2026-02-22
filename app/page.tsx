@@ -123,28 +123,6 @@ const IconShopping = (
   </svg>
 )
 
-const IconPerson = (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    strokeWidth="2"
-    stroke="currentColor"
-    style={{ width: 22, height: 22 }}
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M15.75 7.5a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"
-    />
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M4.5 20.25a8.25 8.25 0 0115 0"
-    />
-  </svg>
-)
-
 const IconBubble = (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -185,6 +163,7 @@ function parseDateOnly(dateStr: string) {
 
 function UserMiniBar() {
   const [label, setLabel] = useState<string>("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -199,14 +178,15 @@ function UserMiniBar() {
         return;
       }
 
-      const { data: prof } = await supabaseBrowser
-        .from("profiles")
-        .select("display_name")
-        .eq("id", u.id)
-        .maybeSingle();
+      const [profRes, adminRes] = await Promise.all([
+        supabaseBrowser.from("profiles").select("display_name").eq("id", u.id).maybeSingle(),
+        fetch("/api/admin/family"),
+      ]);
 
-      const name = (prof?.display_name ?? "").toString().trim();
+      if (!mounted) return;
+      const name = ((profRes.data as any)?.display_name ?? "").toString().trim();
       setLabel(name ? `${name} — ${u.email}` : (u.email ?? ""));
+      setIsAdmin(adminRes.ok);
     }
 
     load();
@@ -224,11 +204,10 @@ function UserMiniBar() {
   if (!label) return null;
 
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 10, fontSize: 14, opacity: 0.9 }}>
+    <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 10, fontSize: 14, opacity: 0.9, flexWrap: "wrap", justifyContent: "center" }}>
       <span>{label}</span>
-      <a href="/me" style={{ textDecoration: "underline" }}>
-        Min side
-      </a>
+      <a href="/me" style={{ textDecoration: "underline" }}>Min side</a>
+      {isAdmin && <a href="/admin" style={{ textDecoration: "underline" }}>Admin</a>}
     </div>
   );
 }
@@ -435,7 +414,6 @@ export default function Page() {
   const [editScope, setEditScope] = useState<'single' | 'series' | 'future'>('single')
     // Filter / valgt person
   const [personFilter, setPersonFilter] = useState<string | null>(null)
-  const [personMenuOpen, setPersonMenuOpen] = useState(false)
   const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
 
   const selectedCal = selected
@@ -754,9 +732,6 @@ function getCalColor(calOrName: Cal | string) {
 
 
 
-  function getCalTextColor() {
-    return `var(--person-text)`;
-  }
   // ---- ÅPNE MODAL FOR NY AKTIVITET FRA KNAPP ----
   function openNewEmptyModal() {
     setSelected(null)
@@ -1239,81 +1214,6 @@ function getCalColor(calOrName: Cal | string) {
         </div>
       )}
 
-      {/* PERSON-FILTER */}
-      <div style={{ position: 'relative' }}>
-        <button
-          type="button"
-          onClick={() => setPersonMenuOpen((v) => !v)}
-          style={{
-            ...btnIcon,
-            border: personFilter !== null ? '2px solid #86efac' : '1px solid #4b5563',
-          }}
-        >
-          {IconPerson}
-        </button>
-
-        {personMenuOpen && (
-          <div
-            style={{
-              position: 'absolute',
-              top: '110%',
-              right: 0,
-              background: '#020617',
-              border: '1px solid #30363d',
-              borderRadius: 10,
-              padding: 6,
-              minWidth: 160,
-              boxShadow: '0 12px 30px rgba(0,0,0,0.55)',
-              zIndex: 1000,
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setPersonFilter(null)
-                setPersonMenuOpen(false)
-              }}
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                padding: '6px 8px',
-                borderRadius: 6,
-                border: 'none',
-                background: personFilter === null ? '#1f2937' : 'transparent',
-                color: '#e5e7eb',
-                cursor: 'pointer',
-                fontSize: 14,
-              }}
-            >
-              👨‍👩‍👧‍👦 Alle
-            </button>
-
-            {cals.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => {
-                  setPersonFilter(c.id)
-                  setPersonMenuOpen(false)
-                }}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  padding: '6px 8px',
-                  borderRadius: 6,
-                  border: 'none',
-                  background: personFilter === c.id ? '#1f2937' : 'transparent',
-                  color: '#e5e7eb',
-                  cursor: 'pointer',
-                  fontSize: 14,
-                }}
-              >
-                {c.summary}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
     </div>
 
     {/* UKEVELGER-MODAL */}
@@ -1969,7 +1869,6 @@ function getCalColor(calOrName: Cal | string) {
         {visibleCals.map((cal) => {
           const evs = eventsByCal[cal.id] || []
           const color = getCalColor(cal)
-          const textColor = getCalTextColor()
           return (
             <div
               key={cal.id}
@@ -1980,9 +1879,16 @@ function getCalColor(calOrName: Cal | string) {
                 background: '#0d1117',
               }}
             >
-              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16 }}>
-                <div style={{ width: 10, height: 10, borderRadius: 999, background: color, color: textColor }} />
+              <h2
+                onClick={() => setPersonFilter((prev) => prev === cal.id ? null : cal.id)}
+                style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 16, cursor: 'pointer', userSelect: 'none', margin: '0 0 8px 0' }}
+                title={personFilter === cal.id ? 'Klikk for å vise alle' : 'Klikk for å isolere denne kalenderen'}
+              >
+                <div style={{ width: 10, height: 10, borderRadius: 999, background: color, flexShrink: 0 }} />
                 {cal.summary}
+                {personFilter === cal.id && (
+                  <span style={{ fontSize: 11, opacity: 0.6, marginLeft: 4 }}>× vis alle</span>
+                )}
               </h2>
 
               <div
@@ -2089,14 +1995,19 @@ function getCalColor(calOrName: Cal | string) {
               {visibleCals.map((cal) => (
                 <th
                   key={cal.id}
+                  onClick={() => setPersonFilter((prev) => prev === cal.id ? null : cal.id)}
+                  title={personFilter === cal.id ? 'Klikk for å vise alle' : 'Klikk for å isolere denne kalenderen'}
                   style={{
                     border: '1px solid #4b5563',
                     padding: '6px 8px',
                     textAlign: 'center',
                     background: fullHeaderBg,
+                    cursor: 'pointer',
+                    userSelect: 'none',
                   }}
                 >
                   {cal.summary}
+                  {personFilter === cal.id && <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 4 }}>× alle</span>}
                 </th>
               ))}
             </tr>
