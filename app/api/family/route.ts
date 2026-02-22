@@ -1,6 +1,7 @@
 // app/api/family/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -18,7 +19,9 @@ export async function GET() {
   if (meErr) return NextResponse.json({ error: meErr.message }, { status: 400 });
   if (!me) return NextResponse.json({ error: "No family membership" }, { status: 403 });
 
-  const { data: fam, error: fErr } = await supabase
+  // Bruk admin-klient for families-oppslag: vanlige medlemmer kan ha begrenset RLS-tilgang til families-tabellen
+  const admin = createSupabaseAdminClient();
+  const { data: fam, error: fErr } = await admin
     .from("families")
     .select("id, name")
     .eq("id", me.family_id)
