@@ -68,8 +68,14 @@ export async function GET() {
     };
   });
 
-  // 4) Sorter på effective sort_order
-  merged.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  // 4) Sorter på effective sort_order — "Middag" alltid sist
+  merged.sort((a, b) => {
+    const aMiddag = a.summary?.toLowerCase() === "middag";
+    const bMiddag = b.summary?.toLowerCase() === "middag";
+    if (aMiddag && !bMiddag) return 1;
+    if (!aMiddag && bMiddag) return -1;
+    return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+  });
 
   return NextResponse.json(merged);
 }
