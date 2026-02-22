@@ -331,6 +331,25 @@ async function saveCalendarName(calendarId: string) {
 
   return (
   <div style={{ padding: 16, maxWidth: 980, margin: "0 auto" }}>
+    <div style={{ marginBottom: 16 }}>
+      <a
+        href="/"
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 6,
+          padding: "8px 14px",
+          borderRadius: 999,
+          border: "1px solid #4b5563",
+          background: "#1a1f2b",
+          color: "#e6edf3",
+          textDecoration: "none",
+          fontSize: 14,
+        }}
+      >
+        ← Tilbake til kalender
+      </a>
+    </div>
     <h1>Admin</h1>
     <div style={{ marginTop: 10, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
       <h2 style={{ marginTop: 0 }}>Familie</h2>

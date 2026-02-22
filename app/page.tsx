@@ -9,13 +9,6 @@ import React, {
   CSSProperties,
 } from 'react'
 
-const iconStyle: CSSProperties = {
-  width: 20,
-  height: 20,
-  color: "var(--icon-default)",
-  transition: "0.2s",
-};
-
 const modalBackdrop: CSSProperties = {
   position: 'fixed',
   inset: 0,
@@ -113,6 +106,23 @@ const IconCalendarFull = (
   </svg>
 )
 
+const IconShopping = (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    strokeWidth="2"
+    stroke="currentColor"
+    style={{ width: 22, height: 22 }}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"
+    />
+  </svg>
+)
+
 const IconPerson = (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -171,26 +181,6 @@ const MINUTES = ['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50
 function parseDateOnly(dateStr: string) {
   const [y, m, d] = dateStr.split('-').map(Number)
   return new Date(y, m - 1, d)
-}
-
-function roundTimeTo5(value: string) {
-  if (!value) return value
-  const [hStr, mStr] = value.split(':')
-  let h = parseInt(hStr, 10)
-  let m = parseInt(mStr, 10)
-
-  if (Number.isNaN(h) || Number.isNaN(m)) return value
-
-  const rounded = Math.round(m / 5) * 5
-
-  if (rounded === 60) {
-    h = (h + 1) % 24
-    m = 0
-  } else {
-    m = rounded
-  }
-
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
 
 function UserMiniBar() {
@@ -473,14 +463,11 @@ export default function Page() {
   const [showWeekPicker, setShowWeekPicker] = useState(false)
   const [weekInput, setWeekInput] = useState('')
   const [weekDateInput, setWeekDateInput] = useState('')
-  const multiDay = form.date && form.endDate && form.date !== form.endDate
   const [fullView, setFullView] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const todayKey = new Date().toISOString().slice(0, 10);
-  const touchStartX = useRef(0)
-  const touchEndX = useRef(0)
   const [familyName, setFamilyName] = useState<string>("");
   useEffect(() => {
     if (!modalOpen) return;
@@ -495,15 +482,6 @@ export default function Page() {
     if (hasAdvanced) setShowAdvanced(true);
   }, [modalOpen]); 
 
-  useEffect(() => {
-    const load = async () => { /* eksisterende load */ };
-    load();
-
-    const onFocus = () => load();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
-  }, []);
-  
   useEffect(() => {
     (async () => {
       const r = await fetch("/api/family");
@@ -592,16 +570,6 @@ export default function Page() {
     } catch (err) {
       console.error('prefetchWeek feilet', err)
     }
-  }
-
-  function showCachedWeekIfAny(targetNow: Date, calendars: Cal[]) {
-    const s = startOfWeek(targetNow)
-    const e = new Date(s)
-    e.setDate(s.getDate() + 7)
-    const ids = calendars.map((c) => c.id)
-    const key = weekKey(s, e, ids)
-    const cached = weekCacheRef.current.get(key)
-    if (cached) setEventsByCal(cached.data)
   }
 
   function prefetchNeighbors(current: Date, calendars: Cal[]) {
@@ -754,12 +722,6 @@ export default function Page() {
       .toLowerCase()
       .replace(/\s+/g, "-")
       .replace(/[^a-z0-9-]/g, "");
-  }
-
-  function hashHue(str: string) {
-    let h = 0;
-    for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-    return h % 360;
   }
 
   function getCalColorByName(name: string) {
@@ -1174,32 +1136,7 @@ function getCalColor(calOrName: Cal | string) {
     }
   }
 
-  // ---- MODAL STYLES ----
-  const modalStyle: CSSProperties = {
-    position: 'fixed',
-    inset: 0,
-    background: 'rgba(0,0,0,0.7)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000,
-    padding: 20,
-  }
-
-  const modalBox: CSSProperties = {
-    background: '#0d1117',
-    border: '1px solid #30363d',
-    padding: 20,
-    borderRadius: 12,
-    width: '100%',
-    maxWidth: 380,
-    color: '#fff',
-  }
-
   // -------- RENDER --------
-  const isRecurringSelected = !!selected && (!!selected.event.recurringEventId || !!selected.event.recurrence)
-  const isSeriesEdit = isRecurringSelected && editScope === "series"
-
  return (
   <div
     style={{
@@ -1211,8 +1148,6 @@ function getCalColor(calOrName: Cal | string) {
       maxWidth: 1400,
       margin: '0 auto',
     }}
-    onTouchStart={() => {}}
-    onTouchEnd={() => {}}
   >
     {/* TOP BAR */}
     <div
@@ -1287,6 +1222,10 @@ function getCalColor(calOrName: Cal | string) {
       <button type="button" onClick={() => setBubbleMode((v) => !v)} style={btnIcon}>
         {bubbleMode ? IconBubble : IconStripe}
       </button>
+
+      <a href="/shopping" style={{ ...btnIcon, textDecoration: 'none' }}>
+        {IconShopping}
+      </a>
 
       {/* “Henter…” indikator i top-bar */}
       {authed === true && eventsLoading && (

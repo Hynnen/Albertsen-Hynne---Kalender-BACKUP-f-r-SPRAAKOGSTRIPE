@@ -1,0 +1,772 @@
+"use client";
+// app/shopping/ShoppingClient.tsx
+
+import React, { CSSProperties, useEffect, useRef, useState } from "react";
+
+// -------- TYPER --------
+type Category = { id: string; name: string; sort_order: number };
+type ShoppingItem = { id: string; name: string; quantity: string | null; done: boolean; category_id: string | null; created_at: string };
+type DinnerPlan = { id: string; date: string; title: string; notes: string | null; recipe_id: string | null; added_to_calendar: boolean; calendar_event_id: string | null };
+type Recipe = { id: string; title: string; notes: string | null; created_at: string };
+type Tab = "shopping" | "dinner" | "recipes";
+
+// -------- UKEBEREGNING --------
+function startOfWeek(d: Date) {
+  const n = new Date(d);
+  const dow = (n.getDay() + 6) % 7;
+  n.setHours(0, 0, 0, 0);
+  n.setDate(n.getDate() - dow);
+  return n;
+}
+
+function addDays(d: Date, days: number) {
+  const x = new Date(d);
+  x.setDate(x.getDate() + days);
+  return x;
+}
+
+function toDateStr(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getWeekNumber(date: Date) {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d as any) - (yearStart as any)) / 86400000 + 1) / 7);
+}
+
+const WEEKDAYS_NO = ["Man", "Tir", "Ons", "Tor", "Fre", "Lør", "Søn"];
+const WEEKDAYS_LONG_NO = ["Mandag", "Tirsdag", "Onsdag", "Torsdag", "Fredag", "Lørdag", "Søndag"];
+
+// -------- STYLING --------
+const BG = "#010409";
+const BG2 = "#0d1117";
+const BG3 = "#161b22";
+const BORDER = "#30363d";
+const TEXT = "#e6edf3";
+const ACCENT = "#52b375";
+
+const btn: CSSProperties = {
+  padding: "7px 14px",
+  borderRadius: 999,
+  border: `1px solid #4b5563`,
+  background: "#1a1f2b",
+  color: TEXT,
+  cursor: "pointer",
+  fontSize: 14,
+};
+
+const btnAccent: CSSProperties = {
+  ...btn,
+  background: ACCENT,
+  border: `1px solid ${ACCENT}`,
+  color: "#fff",
+  fontWeight: 600,
+};
+
+const btnDanger: CSSProperties = {
+  ...btn,
+  border: "1px solid #b91c1c",
+  color: "#fee2e2",
+};
+
+const input: CSSProperties = {
+  width: "100%",
+  background: BG2,
+  color: TEXT,
+  border: `1px solid ${BORDER}`,
+  padding: "8px 10px",
+  borderRadius: 8,
+  fontSize: 15,
+  boxSizing: "border-box",
+};
+
+const card: CSSProperties = {
+  background: BG2,
+  border: `1px solid ${BORDER}`,
+  borderRadius: 12,
+  padding: 14,
+};
+
+const spinner: CSSProperties = {
+  width: 20,
+  height: 20,
+  borderRadius: 999,
+  border: "3px solid #30363d",
+  borderTopColor: TEXT,
+  animation: "spin 0.8s linear infinite",
+  display: "inline-block",
+};
+
+if (typeof document !== "undefined") {
+  const s = document.createElement("style");
+  s.innerHTML = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
+  document.head.appendChild(s);
+}
+
+// -------- HOVED-KOMPONENT --------
+export default function ShoppingClient() {
+  const [tab, setTab] = useState<Tab>("shopping");
+  const [authed, setAuthed] = useState<boolean | null>(null);
+
+  // --- Shopping state ---
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<ShoppingItem[]>([]);
+  const [shoppingLoading, setShoppingLoading] = useState(false);
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemQty, setNewItemQty] = useState("");
+  const [newItemCatId, setNewItemCatId] = useState<string>("");
+  const [newCatName, setNewCatName] = useState("");
+  const [showCatForm, setShowCatForm] = useState(false);
+  const itemInputRef = useRef<HTMLInputElement>(null);
+
+  // --- Dinner state ---
+  const [weekNow, setWeekNow] = useState(new Date());
+  const [dinnerPlans, setDinnerPlans] = useState<DinnerPlan[]>([]);
+  const [dinnerLoading, setDinnerLoading] = useState(false);
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editNotes, setEditNotes] = useState("");
+  const [calBusy, setCalBusy] = useState<string | null>(null); // planId som lastes
+
+  // --- Recipe state ---
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipesLoading, setRecipesLoading] = useState(false);
+  const [newRecipeTitle, setNewRecipeTitle] = useState("");
+  const [newRecipeNotes, setNewRecipeNotes] = useState("");
+  const [showRecipeForm, setShowRecipeForm] = useState(false);
+  const [useRecipeFor, setUseRecipeFor] = useState<string | null>(null); // date-string
+
+  // --- Auth-sjekk ---
+  useEffect(() => {
+    fetch("/api/family")
+      .then((r) => setAuthed(r.ok))
+      .catch(() => setAuthed(false));
+  }, []);
+
+  // --- Last shopping-data ---
+  async function loadShopping() {
+    setShoppingLoading(true);
+    const [catRes, itemRes] = await Promise.all([
+      fetch("/api/shopping/categories"),
+      fetch("/api/shopping/items"),
+    ]);
+    if (catRes.ok) setCategories(await catRes.json());
+    if (itemRes.ok) setItems(await itemRes.json());
+    setShoppingLoading(false);
+  }
+
+  // --- Last middagsplan ---
+  async function loadDinner(baseDate: Date) {
+    setDinnerLoading(true);
+    const s = startOfWeek(baseDate);
+    const e = addDays(s, 6);
+    const res = await fetch(`/api/dinner/plans?from=${toDateStr(s)}&to=${toDateStr(e)}`);
+    if (res.ok) setDinnerPlans(await res.json());
+    setDinnerLoading(false);
+  }
+
+  // --- Last oppskrifter ---
+  async function loadRecipes() {
+    setRecipesLoading(true);
+    const res = await fetch("/api/dinner/recipes");
+    if (res.ok) setRecipes(await res.json());
+    setRecipesLoading(false);
+  }
+
+  useEffect(() => {
+    if (authed) {
+      loadShopping();
+      loadDinner(weekNow);
+      loadRecipes();
+    }
+  }, [authed]);
+
+  useEffect(() => {
+    if (authed) loadDinner(weekNow);
+  }, [weekNow]);
+
+  // ======== SHOPPING ACTIONS ========
+  async function addItem(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newItemName.trim();
+    if (!name) return;
+    const res = await fetch("/api/shopping/items", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, quantity: newItemQty.trim() || null, category_id: newItemCatId || null }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setItems((prev) => [...prev, j.item]);
+      setNewItemName("");
+      setNewItemQty("");
+      itemInputRef.current?.focus();
+    }
+  }
+
+  async function toggleItem(id: string, done: boolean) {
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, done } : i)));
+    await fetch("/api/shopping/items/toggle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, done }),
+    });
+  }
+
+  async function deleteItem(id: string) {
+    setItems((prev) => prev.filter((i) => i.id !== id));
+    await fetch("/api/shopping/items/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  async function clearDone() {
+    if (!window.confirm("Fjerne alle ferdig-kryssede varer?")) return;
+    setItems((prev) => prev.filter((i) => !i.done));
+    await fetch("/api/shopping/clear-done", { method: "POST" });
+  }
+
+  async function addCategory(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newCatName.trim();
+    if (!name) return;
+    const res = await fetch("/api/shopping/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setCategories((prev) => [...prev, j.category]);
+      setNewCatName("");
+    }
+  }
+
+  async function deleteCategory(id: string) {
+    if (!window.confirm("Slette kategorien? Varer uten kategori beholdes.")) return;
+    setCategories((prev) => prev.filter((c) => c.id !== id));
+    setItems((prev) => prev.map((i) => (i.category_id === id ? { ...i, category_id: null } : i)));
+    await fetch("/api/shopping/categories/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  // ======== DINNER ACTIONS ========
+  function openDinnerEdit(date: string, existing?: DinnerPlan) {
+    setEditingDate(date);
+    setEditTitle(existing?.title ?? "");
+    setEditNotes(existing?.notes ?? "");
+  }
+
+  async function saveDinner(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDate || !editTitle.trim()) return;
+    const res = await fetch("/api/dinner/plans", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: editingDate, title: editTitle.trim(), notes: editNotes.trim() || null }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setDinnerPlans((prev) => {
+        const filtered = prev.filter((p) => p.date !== editingDate);
+        return [...filtered, j.plan].sort((a, b) => a.date.localeCompare(b.date));
+      });
+      setEditingDate(null);
+    }
+  }
+
+  async function deleteDinner(id: string, date: string) {
+    if (!window.confirm("Slette middagsplan for denne dagen?")) return;
+    setDinnerPlans((prev) => prev.filter((p) => p.id !== id));
+    if (editingDate === date) setEditingDate(null);
+    await fetch("/api/dinner/plans/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  async function addToCalendar(plan: DinnerPlan) {
+    setCalBusy(plan.id);
+    const res = await fetch("/api/dinner/to-calendar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ planId: plan.id }),
+    });
+    if (res.ok) {
+      setDinnerPlans((prev) =>
+        prev.map((p) => (p.id === plan.id ? { ...p, added_to_calendar: true } : p))
+      );
+    } else {
+      const j = await res.json().catch(() => ({}));
+      alert("Kunne ikke legge til i kalender: " + (j?.error ?? "ukjent feil"));
+    }
+    setCalBusy(null);
+  }
+
+  // ======== RECIPE ACTIONS ========
+  async function addRecipe(e: React.FormEvent) {
+    e.preventDefault();
+    const title = newRecipeTitle.trim();
+    if (!title) return;
+    const res = await fetch("/api/dinner/recipes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, notes: newRecipeNotes.trim() || null }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setRecipes((prev) => [...prev, j.recipe].sort((a, b) => a.title.localeCompare(b.title, "nb")));
+      setNewRecipeTitle("");
+      setNewRecipeNotes("");
+      setShowRecipeForm(false);
+    }
+  }
+
+  async function deleteRecipe(id: string) {
+    if (!window.confirm("Slette dette middagstipset?")) return;
+    setRecipes((prev) => prev.filter((r) => r.id !== id));
+    await fetch("/api/dinner/recipes/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  function useRecipe(recipe: Recipe) {
+    // Velg hvilken dato brukeren vil bruke oppskriften på
+    setTab("dinner");
+    setUseRecipeFor(recipe.title);
+  }
+
+  // Når bruker er sendt tilbake til dinner-fanen med en oppskrift-tittel
+  useEffect(() => {
+    if (tab === "dinner" && useRecipeFor) {
+      // Åpne modal for første dag uten plan
+      const weekDays = getWeekDays();
+      const firstEmpty = weekDays.find((d) => !dinnerPlans.find((p) => p.date === d));
+      if (firstEmpty) {
+        openDinnerEdit(firstEmpty);
+        setEditTitle(useRecipeFor);
+      }
+      setUseRecipeFor(null);
+    }
+  }, [tab, useRecipeFor]);
+
+  function getWeekDays() {
+    const s = startOfWeek(weekNow);
+    return Array.from({ length: 7 }, (_, i) => toDateStr(addDays(s, i)));
+  }
+
+  // ======== RENDER ========
+  if (authed === null) {
+    return (
+      <div style={{ minHeight: "100vh", background: BG, color: TEXT, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, fontFamily: "system-ui" }}>
+        <div style={spinner} />
+        <span>Laster…</span>
+      </div>
+    );
+  }
+
+  if (!authed) {
+    return (
+      <div style={{ minHeight: "100vh", background: BG, color: TEXT, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "system-ui" }}>
+        <div style={{ textAlign: "center" }}>
+          <p>Du må være innlogget for å bruke denne siden.</p>
+          <a href="/login" style={{ color: ACCENT }}>Logg inn</a>
+        </div>
+      </div>
+    );
+  }
+
+  const weekDays = getWeekDays();
+  const hasDone = items.some((i) => i.done);
+  const weekNum = getWeekNumber(startOfWeek(weekNow));
+
+  // Grupper varer etter kategori
+  const catMap = new Map(categories.map((c) => [c.id, c]));
+  const grouped: { cat: Category | null; items: ShoppingItem[] }[] = [];
+  const catIds = new Set<string | null>();
+
+  for (const item of items) {
+    const cid = item.category_id ?? null;
+    if (!catIds.has(cid)) {
+      catIds.add(cid);
+      grouped.push({ cat: cid ? (catMap.get(cid) ?? null) : null, items: [] });
+    }
+    grouped.find((g) => g.cat?.id === cid || (g.cat === null && cid === null))!.items.push(item);
+  }
+  // Sorter: kategorier i sort_order, "Uten kategori" sist
+  grouped.sort((a, b) => {
+    if (!a.cat && !b.cat) return 0;
+    if (!a.cat) return 1;
+    if (!b.cat) return -1;
+    return (a.cat.sort_order ?? 0) - (b.cat.sort_order ?? 0);
+  });
+
+  return (
+    <div style={{ fontFamily: "system-ui", background: BG, color: TEXT, minHeight: "100vh", padding: 12, maxWidth: 700, margin: "0 auto", boxSizing: "border-box" }}>
+      {/* TOPP */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, borderBottom: `1px solid ${BORDER}`, paddingBottom: 12, flexWrap: "wrap" }}>
+        <a href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</a>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, flexGrow: 1 }}>Handleliste & Middag</h1>
+      </div>
+
+      {/* FANER */}
+      <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+        {(["shopping", "dinner", "recipes"] as Tab[]).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            style={{
+              ...btn,
+              background: tab === t ? ACCENT : "#1a1f2b",
+              border: `1px solid ${tab === t ? ACCENT : "#4b5563"}`,
+              fontWeight: tab === t ? 700 : 400,
+              fontSize: 13,
+              padding: "7px 12px",
+            }}
+          >
+            {t === "shopping" ? "🛒 Handleliste" : t === "dinner" ? "🍽️ Middagsplan" : "💡 Middagstips"}
+          </button>
+        ))}
+      </div>
+
+      {/* ======== HANDLELISTE ======== */}
+      {tab === "shopping" && (
+        <div>
+          {/* Legg til vare */}
+          <form onSubmit={addItem} style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+            <input
+              ref={itemInputRef}
+              value={newItemName}
+              onChange={(e) => setNewItemName(e.target.value)}
+              placeholder="Legg til vare…"
+              style={{ ...input, flex: "1 1 160px" }}
+              required
+            />
+            <input
+              value={newItemQty}
+              onChange={(e) => setNewItemQty(e.target.value)}
+              placeholder="Mengde"
+              style={{ ...input, width: 90, flex: "0 0 90px" }}
+            />
+            <select
+              value={newItemCatId}
+              onChange={(e) => setNewItemCatId(e.target.value)}
+              style={{ ...input, flex: "1 1 120px" }}
+            >
+              <option value="">Ingen kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <button type="submit" style={btnAccent}>Legg til</button>
+          </form>
+
+          {/* Handleliste (gruppert) */}
+          {shoppingLoading ? (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
+          ) : items.length === 0 ? (
+            <p style={{ opacity: 0.6 }}>Handlelisten er tom. Legg til det første!</p>
+          ) : (
+            <div style={{ display: "grid", gap: 16 }}>
+              {grouped.map((group, gi) => (
+                <div key={gi}>
+                  <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: ACCENT, marginBottom: 6 }}>
+                    {group.cat?.name ?? "Uten kategori"}
+                  </div>
+                  <div style={{ ...card, padding: 0, overflow: "hidden" }}>
+                    {group.items.map((item, idx) => (
+                      <div
+                        key={item.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                          padding: "10px 14px",
+                          borderBottom: idx < group.items.length - 1 ? `1px solid ${BORDER}` : "none",
+                          opacity: item.done ? 0.5 : 1,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={item.done}
+                          onChange={(e) => toggleItem(item.id, e.target.checked)}
+                          style={{ width: 18, height: 18, accentColor: ACCENT, flexShrink: 0, cursor: "pointer" }}
+                        />
+                        <span style={{ flex: 1, textDecoration: item.done ? "line-through" : "none", fontSize: 15 }}>
+                          {item.name}
+                          {item.quantity && <span style={{ opacity: 0.6, fontSize: 13, marginLeft: 6 }}>{item.quantity}</span>}
+                        </span>
+                        <button
+                          onClick={() => deleteItem(item.id)}
+                          style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
+                          title="Slett"
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Handlinger */}
+          {hasDone && (
+            <div style={{ marginTop: 16 }}>
+              <button onClick={clearDone} style={btnDanger}>Fjern alle ferdig-kryssede</button>
+            </div>
+          )}
+
+          {/* Kategorier */}
+          <div style={{ marginTop: 28 }}>
+            <button
+              onClick={() => setShowCatForm((v) => !v)}
+              style={{ ...btn, fontSize: 13, marginBottom: 10 }}
+            >
+              {showCatForm ? "▾" : "▸"} Administrer kategorier
+            </button>
+
+            {showCatForm && (
+              <div style={{ ...card }}>
+                <form onSubmit={addCategory} style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+                  <input
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder="Ny kategori…"
+                    style={{ ...input }}
+                    required
+                  />
+                  <button type="submit" style={btnAccent}>Legg til</button>
+                </form>
+
+                {categories.length === 0 ? (
+                  <p style={{ opacity: 0.6, fontSize: 13 }}>Ingen kategorier ennå.</p>
+                ) : (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {categories.map((c) => (
+                      <div
+                        key={c.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          padding: "5px 10px",
+                          borderRadius: 999,
+                          border: `1px solid ${BORDER}`,
+                          background: BG3,
+                          fontSize: 13,
+                        }}
+                      >
+                        {c.name}
+                        <button
+                          onClick={() => deleteCategory(c.id)}
+                          style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 15, padding: 0, lineHeight: 1 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ======== MIDDAGSPLAN ======== */}
+      {tab === "dinner" && (
+        <div>
+          {/* Uke-navigasjon */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+            <button onClick={() => setWeekNow((d) => addDays(d, -7))} style={btn}>←</button>
+            <span style={{ fontWeight: 700 }}>Uke {weekNum}</span>
+            <button onClick={() => setWeekNow((d) => addDays(d, 7))} style={btn}>→</button>
+            <button onClick={() => setWeekNow(new Date())} style={{ ...btn, marginLeft: "auto" }}>I dag</button>
+          </div>
+
+          {dinnerLoading ? (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
+          ) : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {weekDays.map((dateStr, i) => {
+                const plan = dinnerPlans.find((p) => p.date === dateStr);
+                const isToday = dateStr === toDateStr(new Date());
+                const isEditing = editingDate === dateStr;
+
+                return (
+                  <div
+                    key={dateStr}
+                    style={{
+                      ...card,
+                      border: isToday ? `2px solid ${ACCENT}` : `1px solid ${BORDER}`,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: isEditing ? 10 : 0 }}>
+                      <span style={{ fontWeight: 700, minWidth: 70, fontSize: 14 }}>
+                        {WEEKDAYS_LONG_NO[i]}
+                        <span style={{ fontWeight: 400, opacity: 0.6, marginLeft: 6, fontSize: 12 }}>
+                          {dateStr.slice(8)}.{dateStr.slice(5, 7)}
+                        </span>
+                      </span>
+
+                      {!isEditing && (
+                        <>
+                          <span style={{ flex: 1, fontSize: 14, opacity: plan ? 1 : 0.4 }}>
+                            {plan ? plan.title : "Ikke planlagt"}
+                          </span>
+
+                          <button
+                            onClick={() => openDinnerEdit(dateStr, plan)}
+                            style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                          >
+                            {plan ? "Endre" : "Legg til"}
+                          </button>
+
+                          {plan && (
+                            <>
+                              <button
+                                onClick={() => deleteDinner(plan.id, dateStr)}
+                                style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                              >
+                                Slett
+                              </button>
+                              <button
+                                onClick={() => addToCalendar(plan)}
+                                disabled={plan.added_to_calendar || calBusy === plan.id}
+                                title={plan.added_to_calendar ? "Allerede i kalender" : "Legg til i Middag-kalender"}
+                                style={{
+                                  ...btn,
+                                  fontSize: 12,
+                                  padding: "5px 10px",
+                                  opacity: plan.added_to_calendar ? 0.5 : 1,
+                                  background: plan.added_to_calendar ? BG3 : "#1a1f2b",
+                                }}
+                              >
+                                {calBusy === plan.id ? "…" : plan.added_to_calendar ? "✓ Kalender" : "📅 Kalender"}
+                              </button>
+                            </>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {isEditing && (
+                      <form onSubmit={saveDinner} style={{ display: "grid", gap: 8 }}>
+                        <input
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          placeholder="Hva er til middag?"
+                          style={input}
+                          autoFocus
+                          required
+                        />
+                        <textarea
+                          value={editNotes}
+                          onChange={(e) => setEditNotes(e.target.value)}
+                          placeholder="Notater (valgfritt)…"
+                          style={{ ...input, minHeight: 60, resize: "vertical" }}
+                        />
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          <button type="submit" style={btnAccent}>Lagre</button>
+                          <button type="button" onClick={() => setEditingDate(null)} style={btn}>Avbryt</button>
+                          {plan && (
+                            <button type="button" onClick={() => deleteDinner(plan.id, dateStr)} style={btnDanger}>
+                              Slett
+                            </button>
+                          )}
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ======== MIDDAGSTIPS ======== */}
+      {tab === "recipes" && (
+        <div>
+          <div style={{ marginBottom: 16 }}>
+            <button onClick={() => setShowRecipeForm((v) => !v)} style={btnAccent}>
+              {showRecipeForm ? "Skjul skjema" : "+ Nytt middagstips"}
+            </button>
+          </div>
+
+          {showRecipeForm && (
+            <form onSubmit={addRecipe} style={{ ...card, marginBottom: 20, display: "grid", gap: 10 }}>
+              <input
+                value={newRecipeTitle}
+                onChange={(e) => setNewRecipeTitle(e.target.value)}
+                placeholder="Navn på middag…"
+                style={input}
+                required
+                autoFocus
+              />
+              <textarea
+                value={newRecipeNotes}
+                onChange={(e) => setNewRecipeNotes(e.target.value)}
+                placeholder="Notater, oppskrift, tips… (valgfritt)"
+                style={{ ...input, minHeight: 80, resize: "vertical" }}
+              />
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="submit" style={btnAccent}>Lagre tips</button>
+                <button type="button" onClick={() => setShowRecipeForm(false)} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          )}
+
+          {recipesLoading ? (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
+          ) : recipes.length === 0 ? (
+            <p style={{ opacity: 0.6 }}>Ingen middagstips ennå. Legg til familiens favoritter!</p>
+          ) : (
+            <div style={{ display: "grid", gap: 10 }}>
+              {recipes.map((r) => (
+                <div key={r.id} style={card}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 600, fontSize: 15 }}>{r.title}</div>
+                      {r.notes && (
+                        <div style={{ opacity: 0.7, fontSize: 13, marginTop: 4, whiteSpace: "pre-wrap" }}>{r.notes}</div>
+                      )}
+                    </div>
+                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                      <button
+                        onClick={() => useRecipe(r)}
+                        title="Bruk i middagsplanen"
+                        style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
+                      >
+                        Bruk
+                      </button>
+                      <button
+                        onClick={() => deleteRecipe(r.id)}
+                        style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                      >
+                        Slett
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
