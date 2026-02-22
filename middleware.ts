@@ -4,8 +4,6 @@ import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 export async function middleware(req: NextRequest) {
-  const res = NextResponse.next();
-
   const { pathname, search } = req.nextUrl;
 
   // ✅ Public routes som aldri skal auth-redirigeres (hindrer redirect-loop)
@@ -15,8 +13,7 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/auth/callback") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/set-password") ||
-    pathname.startsWith("/onboarding"); // ✅
-
+    pathname.startsWith("/onboarding");
 
   const isInviteRoute = pathname.startsWith("/accept-invite");
 
@@ -27,21 +24,27 @@ export async function middleware(req: NextRequest) {
   const isNextInternal =
     pathname.startsWith("/_next") || pathname === "/favicon.ico";
 
-  if (isNextInternal) return res;
+  if (isNextInternal) return NextResponse.next();
+
+  // Viktig: response må kunne oppdateres i setAll() for å refreshe tokens korrekt
+  let response = NextResponse.next({ request: req });
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return req.cookies.get(name)?.value;
+        getAll() {
+          return req.cookies.getAll();
         },
-        set(name, value, options) {
-          res.cookies.set({ name, value, ...options });
-        },
-        remove(name, options) {
-          res.cookies.set({ name, value: "", ...options });
+        setAll(cookiesToSet) {
+          // Oppdater request-cookies så downstream handlers ser de nye tokenene
+          cookiesToSet.forEach(({ name, value }) => req.cookies.set(name, value));
+          // Lag ny response med oppdatert request, og sett cookies på den
+          response = NextResponse.next({ request: req });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            response.cookies.set(name, value, options)
+          );
         },
       },
     }
@@ -58,7 +61,7 @@ export async function middleware(req: NextRequest) {
 
     // Tillat /login, /signup, /accept-invite uten redirect
     if (isAuthRoute || isInviteRoute) {
-      return res;
+      return response;
     }
 
     // Redirect til login, med redirect tilbake til opprinnelig side
@@ -86,7 +89,7 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  return res;
+  return response;
 }
 
 export const config = {
