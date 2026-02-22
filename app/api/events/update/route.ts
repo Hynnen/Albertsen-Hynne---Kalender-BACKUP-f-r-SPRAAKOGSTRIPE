@@ -461,13 +461,22 @@ export async function POST(req: Request) {
     const targetId = eventId || id;
     if (!targetId) return apiError(400, "Missing eventId/id", requestId);
 
+    // For heldagseventer: sørg for at ends_at > starts_at (standard konvensjon: neste dag midnight)
+    let safeEndISO = endISO;
+    if (allDay && startISO && endISO && endISO <= startISO) {
+      const [ey, em, ed] = startISO.slice(0, 10).split("-").map(Number);
+      const nextDay = new Date(Date.UTC(ey, em - 1, ed + 1));
+      const nextDateStr = nextDay.toISOString().slice(0, 10);
+      safeEndISO = `${nextDateStr}T00:00:00+01:00`;
+    }
+
     const updates: Record<string, any> = {
       ...(summary !== undefined ? { title: summary } : {}),
       ...(description !== undefined ? { description } : {}),
       ...(allDay !== undefined ? { all_day: !!allDay } : {}),
       ...(color !== undefined ? { color: color ?? null } : {}),
       ...(calendarId ? { calendar_id: calendarId } : {}),
-      ...(startISO && endISO ? { starts_at: startISO, ends_at: endISO } : {}),
+      ...(startISO && safeEndISO ? { starts_at: startISO, ends_at: safeEndISO } : {}),
     };
 
     const { error } = await supabase.from("events").update(updates).eq("id", targetId);

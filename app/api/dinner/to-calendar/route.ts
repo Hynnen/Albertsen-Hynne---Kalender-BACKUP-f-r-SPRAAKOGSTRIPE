@@ -81,10 +81,13 @@ export async function POST(req: Request) {
     calendarId = newCal.id;
   }
 
-  // Bygg start/slutt for heldagsevent
+  // Bygg start/slutt for heldagsevent (standard konvensjon: end = start av neste dag, eksklusiv)
   const dateStr = plan.date as string; // YYYY-MM-DD
+  const [dy, dm, dd] = dateStr.split("-").map(Number);
+  const nextDay = new Date(Date.UTC(dy, dm - 1, dd + 1));
+  const nextDateStr = nextDay.toISOString().slice(0, 10);
   const startISO = `${dateStr}T00:00:00+01:00`;
-  const endISO = `${dateStr}T23:59:00+01:00`;
+  const endISO = `${nextDateStr}T00:00:00+01:00`;
 
   // Opprett kalender-event via events-tabellen
   const { data: event, error: evErr } = await admin
