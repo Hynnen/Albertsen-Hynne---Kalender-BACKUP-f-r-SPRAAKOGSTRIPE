@@ -1,6 +1,7 @@
 // app/api/dinner/plans/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
 
 export const runtime = "nodejs";
@@ -76,5 +77,15 @@ export async function POST(req: Request) {
   if (error) {
     return NextResponse.json({ error: normalizeSupabaseMessage(error) }, { status: statusFromSupabaseError(error) });
   }
+
+  // Sync title/notes to the linked calendar event (if any)
+  if (data?.calendar_event_id) {
+    const admin = createSupabaseAdminClient();
+    await admin
+      .from("events")
+      .update({ title: data.title, description: data.notes ?? null })
+      .eq("id", data.calendar_event_id);
+  }
+
   return NextResponse.json({ ok: true, plan: data });
 }

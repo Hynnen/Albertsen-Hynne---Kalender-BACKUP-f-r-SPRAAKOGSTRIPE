@@ -137,7 +137,11 @@ export default function ShoppingClient() {
   const [newRecipeTitle, setNewRecipeTitle] = useState("");
   const [newRecipeNotes, setNewRecipeNotes] = useState("");
   const [showRecipeForm, setShowRecipeForm] = useState(false);
-  const [useRecipeFor, setUseRecipeFor] = useState<string | null>(null); // date-string
+  const [editingRecipeId, setEditingRecipeId] = useState<string | null>(null);
+  const [editRecipeTitle, setEditRecipeTitle] = useState("");
+  const [editRecipeNotes, setEditRecipeNotes] = useState("");
+  const [pendingRecipe, setPendingRecipe] = useState<Recipe | null>(null);
+  const [pickWeek, setPickWeek] = useState(new Date());
 
   // --- Auth-sjekk ---
   useEffect(() => {
@@ -334,6 +338,7 @@ export default function ShoppingClient() {
   async function deleteRecipe(id: string) {
     if (!window.confirm("Slette dette middagstipset?")) return;
     setRecipes((prev) => prev.filter((r) => r.id !== id));
+    if (editingRecipeId === id) setEditingRecipeId(null);
     await fetch("/api/dinner/recipes/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -341,25 +346,44 @@ export default function ShoppingClient() {
     });
   }
 
-  function useRecipe(recipe: Recipe) {
-    // Velg hvilken dato brukeren vil bruke oppskriften på
-    setTab("dinner");
-    setUseRecipeFor(recipe.title);
+  async function updateRecipe(e: React.FormEvent) {
+    e.preventDefault();
+    const title = editRecipeTitle.trim();
+    if (!title || !editingRecipeId) return;
+    const res = await fetch("/api/dinner/recipes/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: editingRecipeId, title, notes: editRecipeNotes.trim() || null }),
+    });
+    if (res.ok) {
+      setRecipes((prev) =>
+        prev
+          .map((r) => (r.id === editingRecipeId ? { ...r, title, notes: editRecipeNotes.trim() || null } : r))
+          .sort((a, b) => a.title.localeCompare(b.title, "nb"))
+      );
+      setEditingRecipeId(null);
+    }
   }
 
-  // Når bruker er sendt tilbake til dinner-fanen med en oppskrift-tittel
-  useEffect(() => {
-    if (tab === "dinner" && useRecipeFor) {
-      // Åpne modal for første dag uten plan
-      const weekDays = getWeekDays();
-      const firstEmpty = weekDays.find((d) => !dinnerPlans.find((p) => p.date === d));
-      if (firstEmpty) {
-        openDinnerEdit(firstEmpty);
-        setEditTitle(useRecipeFor);
-      }
-      setUseRecipeFor(null);
-    }
-  }, [tab, useRecipeFor]);
+  function useRecipe(recipe: Recipe) {
+    setPickWeek(weekNow);
+    setPendingRecipe(recipe);
+  }
+
+  function applyRecipeToDate(dateStr: string) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    setWeekNow(new Date(y, m - 1, d, 12, 0, 0));
+    setTab("dinner");
+    setEditingDate(dateStr);
+    setEditTitle(pendingRecipe!.title);
+    setEditNotes(pendingRecipe?.notes ?? "");
+    setPendingRecipe(null);
+  }
+
+  function getPickWeekDays() {
+    const s = startOfWeek(pickWeek);
+    return Array.from({ length: 7 }, (_, i) => toDateStr(addDays(s, i)));
+  }
 
   function getWeekDays() {
     const s = startOfWeek(weekNow);
@@ -738,33 +762,132 @@ export default function ShoppingClient() {
             <div style={{ display: "grid", gap: 10 }}>
               {recipes.map((r) => (
                 <div key={r.id} style={card}>
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 15 }}>{r.title}</div>
-                      {r.notes && (
-                        <div style={{ opacity: 0.7, fontSize: 13, marginTop: 4, whiteSpace: "pre-wrap" }}>{r.notes}</div>
-                      )}
+                  {editingRecipeId === r.id ? (
+                    <form onSubmit={updateRecipe} style={{ display: "grid", gap: 8 }}>
+                      <input
+                        value={editRecipeTitle}
+                        onChange={(e) => setEditRecipeTitle(e.target.value)}
+                        placeholder="Navn på middag…"
+                        style={input}
+                        required
+                        autoFocus
+                      />
+                      <textarea
+                        value={editRecipeNotes}
+                        onChange={(e) => setEditRecipeNotes(e.target.value)}
+                        placeholder="Notater, oppskrift, tips…"
+                        style={{ ...input, minHeight: 80, resize: "vertical" }}
+                      />
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button type="submit" style={btnAccent}>Lagre</button>
+                        <button type="button" onClick={() => setEditingRecipeId(null)} style={btn}>Avbryt</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 600, fontSize: 15 }}>{r.title}</div>
+                        {r.notes && (
+                          <div style={{ opacity: 0.7, fontSize: 13, marginTop: 4, whiteSpace: "pre-wrap" }}>{r.notes}</div>
+                        )}
+                      </div>
+                      <div style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <button
+                          onClick={() => useRecipe(r)}
+                          title="Bruk i middagsplanen"
+                          style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
+                        >
+                          Bruk
+                        </button>
+                        <button
+                          onClick={() => { setEditingRecipeId(r.id); setEditRecipeTitle(r.title); setEditRecipeNotes(r.notes ?? ""); }}
+                          style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                        >
+                          Rediger
+                        </button>
+                        <button
+                          onClick={() => deleteRecipe(r.id)}
+                          style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                        >
+                          Slett
+                        </button>
+                      </div>
                     </div>
-                    <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                      <button
-                        onClick={() => useRecipe(r)}
-                        title="Bruk i middagsplanen"
-                        style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
-                      >
-                        Bruk
-                      </button>
-                      <button
-                        onClick={() => deleteRecipe(r.id)}
-                        style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
-                      >
-                        Slett
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ======== DATOVELGER MODAL (Bruk-knapp) ======== */}
+      {pendingRecipe && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.75)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 200,
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setPendingRecipe(null); }}
+        >
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 14,
+              padding: 20,
+              maxWidth: 360,
+              width: "90%",
+              maxHeight: "80vh",
+              overflowY: "auto",
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Velg dag</div>
+            <div style={{ opacity: 0.7, fontSize: 13, marginBottom: 14 }}>
+              Sett &ldquo;{pendingRecipe.title}&rdquo; inn i middagsplanen
+            </div>
+
+            {/* Uke-navigasjon */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+              <button onClick={() => setPickWeek((d) => addDays(d, -7))} style={{ ...btn, padding: "5px 12px" }}>←</button>
+              <span style={{ fontWeight: 700, flex: 1, textAlign: "center" }}>
+                Uke {getWeekNumber(startOfWeek(pickWeek))}
+              </span>
+              <button onClick={() => setPickWeek((d) => addDays(d, 7))} style={{ ...btn, padding: "5px 12px" }}>→</button>
+            </div>
+
+            {/* Dager */}
+            <div style={{ display: "grid", gap: 6 }}>
+              {getPickWeekDays().map((dateStr, i) => (
+                <button
+                  key={dateStr}
+                  onClick={() => applyRecipeToDate(dateStr)}
+                  style={{
+                    ...btn,
+                    textAlign: "left",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "9px 14px",
+                  }}
+                >
+                  <span style={{ fontWeight: 600, minWidth: 70 }}>{WEEKDAYS_LONG_NO[i]}</span>
+                  <span style={{ opacity: 0.6, fontSize: 13 }}>
+                    {dateStr.slice(8)}.{dateStr.slice(5, 7)}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <button onClick={() => setPendingRecipe(null)} style={{ ...btn, marginTop: 14, width: "100%" }}>
+              Avbryt
+            </button>
+          </div>
         </div>
       )}
     </div>

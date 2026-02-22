@@ -261,6 +261,14 @@ export async function POST(req: Request) {
         );      
       }
 
+      // Sync dinner plan if one is linked to this event
+      if (targetId && (summary !== undefined || description !== undefined)) {
+        const syncPlan: Record<string, any> = {};
+        if (summary !== undefined) syncPlan.title = summary;
+        if (description !== undefined) syncPlan.notes = description ?? null;
+        await supabase.from("dinner_plans").update(syncPlan).eq("calendar_event_id", targetId);
+      }
+
       bumpUserVersion(user.id);
       return NextResponse.json({ ok: true, requestId });
     }
@@ -469,7 +477,15 @@ export async function POST(req: Request) {
         normalizeSupabaseMessage(error) === "Forbidden" ? "Forbidden" : "Failed to ...",
         requestId,
         { supabase: error.message }
-      );   
+      );
+    }
+
+    // Sync dinner plan if one is linked to this event
+    if (summary !== undefined || description !== undefined) {
+      const syncPlan: Record<string, any> = {};
+      if (summary !== undefined) syncPlan.title = summary;
+      if (description !== undefined) syncPlan.notes = description ?? null;
+      await supabase.from("dinner_plans").update(syncPlan).eq("calendar_event_id", targetId);
     }
 
     bumpUserVersion(user.id);
