@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
-type Mode = "password" | "magic";
+type Mode = "password" | "magic" | "username";
 
 export default function LoginForm({ redirectTo }: { redirectTo: string }) {
   const router = useRouter();
@@ -14,6 +14,8 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [usernamePassword, setUsernamePassword] = useState("");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +45,36 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
     router.replace(redirectTo);
   }
 
+  async function onLoginUsername(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setInfo(null);
+
+    // Slå opp intern e-post fra brukernavn
+    const res = await fetch(
+      `/api/auth/lookup-username?username=${encodeURIComponent(username.trim().toLowerCase())}`
+    );
+
+    if (!res.ok) {
+      setBusy(false);
+      setError("Ukjent brukernavn");
+      return;
+    }
+
+    const { email: internalEmail } = await res.json();
+
+    const { error } = await supabaseBrowser.auth.signInWithPassword({
+      email: internalEmail,
+      password: usernamePassword,
+    });
+
+    setBusy(false);
+    if (error) return setError("Feil brukernavn eller passord");
+
+    router.replace(redirectTo);
+  }
+
   async function onSendMagicLink(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -62,7 +94,7 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
     setBusy(false);
     if (error) return setError(error.message);
 
-    setInfo("Sjekk e-posten din – vi har sendt en innloggingslenke.");
+    setInfo("Sjekk e-posten din \u2013 vi har sendt en innloggingslenke.");
   }
 
   async function onForgotPassword() {
@@ -73,7 +105,7 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
     const normEmail = email.replace(/\s+/g, "").trim().toLowerCase();
     if (!normEmail) {
       setBusy(false);
-      setError("Skriv inn e-post først.");
+      setError("Skriv inn e-post f\u00f8rst.");
       return;
     }
 
@@ -88,10 +120,17 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
     setBusy(false);
     if (error) return setError(error.message);
 
-    setInfo("Vi har sendt en e-post for å tilbakestille passordet ditt.");
+    setInfo("Vi har sendt en e-post for \u00e5 tilbakestille passordet ditt.");
   }
 
-  const formOnSubmit = mode === "password" ? onLoginPassword : onSendMagicLink;
+  function switchMode(m: Mode) {
+    setMode(m);
+    setError(null);
+    setInfo(null);
+  }
+
+  const formOnSubmit =
+    mode === "password" ? onLoginPassword : mode === "username" ? onLoginUsername : onSendMagicLink;
 
   return (
     <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
@@ -111,11 +150,7 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
         <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
           <button
             type="button"
-            onClick={() => {
-              setMode("password");
-              setError(null);
-              setInfo(null);
-            }}
+            onClick={() => switchMode("password")}
             disabled={busy}
             style={{
               padding: "8px 10px",
@@ -129,12 +164,21 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
 
           <button
             type="button"
-            onClick={() => {
-              setMode("magic");
-              setPassword("");
-              setError(null);
-              setInfo(null);
+            onClick={() => switchMode("username")}
+            disabled={busy}
+            style={{
+              padding: "8px 10px",
+              borderRadius: 10,
+              border: "1px solid #333",
+              opacity: mode === "username" ? 1 : 0.7,
             }}
+          >
+            Brukernavn
+          </button>
+
+          <button
+            type="button"
+            onClick={() => switchMode("magic")}
             disabled={busy}
             style={{
               padding: "8px 10px",
@@ -147,17 +191,20 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
           </button>
         </div>
 
-        <label style={{ display: "block", marginBottom: 10 }}>
-          E-post
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{ width: "100%", paddingTop: 10, paddingBottom: 10,marginTop: 6 }}
-            autoComplete="email"
-          />
-        </label>
+        {/* E-post + passord */}
+        {(mode === "password" || mode === "magic") && (
+          <label style={{ display: "block", marginBottom: 10 }}>
+            E-post
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              style={{ width: "100%", paddingTop: 10, paddingBottom: 10, marginTop: 6 }}
+              autoComplete="email"
+            />
+          </label>
+        )}
 
         {mode === "password" && (
           <label style={{ display: "block", marginBottom: 10 }}>
@@ -173,35 +220,67 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
           </label>
         )}
 
+        {/* Brukernavn + passord */}
+        {mode === "username" && (
+          <>
+            <label style={{ display: "block", marginBottom: 10 }}>
+              Brukernavn
+              <input
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase())}
+                required
+                placeholder="ditt brukernavn"
+                style={{ width: "100%", paddingTop: 10, paddingBottom: 10, marginTop: 6 }}
+                autoComplete="username"
+                autoCapitalize="none"
+              />
+            </label>
+            <label style={{ display: "block", marginBottom: 10 }}>
+              Passord
+              <input
+                type="password"
+                value={usernamePassword}
+                onChange={(e) => setUsernamePassword(e.target.value)}
+                required
+                style={{ width: "100%", paddingTop: 10, paddingBottom: 10, marginTop: 6 }}
+                autoComplete="current-password"
+              />
+            </label>
+          </>
+        )}
+
         {error && <div style={{ marginBottom: 10, color: "#fecaca" }}>{error}</div>}
         {info && <div style={{ marginBottom: 10, color: "#bbf7d0" }}>{info}</div>}
 
         <button type="submit" disabled={busy} style={{ width: "100%", padding: 10 }}>
           {busy
-            ? mode === "password"
-              ? "Logger inn..."
-              : "Sender…"
-            : mode === "password"
-            ? "Logg inn"
-            : "Send magic link"}
+            ? mode === "magic"
+              ? "Sender\u2026"
+              : "Logger inn..."
+            : mode === "magic"
+            ? "Send magic link"
+            : "Logg inn"}
         </button>
 
         {/* Extra actions */}
-        <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            onClick={onForgotPassword}
-            disabled={busy}
-            style={{ padding: 8, border: "1px solid #333", borderRadius: 10 }}
-            title="Sender e-post for å sette nytt passord"
-          >
-            Glemt passord
-          </button>
+        {(mode === "password" || mode === "magic") && (
+          <div style={{ marginTop: 10, display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              onClick={onForgotPassword}
+              disabled={busy}
+              style={{ padding: 8, border: "1px solid #333", borderRadius: 10 }}
+              title="Sender e-post for \u00e5 sette nytt passord"
+            >
+              Glemt passord
+            </button>
 
-          <a href="/signup" style={{ textDecoration: "underline", opacity: 0.9 }}>
-            Opprett konto
-          </a>
-        </div>
+            <a href="/signup" style={{ textDecoration: "underline", opacity: 0.9 }}>
+              Opprett konto
+            </a>
+          </div>
+        )}
       </form>
     </div>
   );

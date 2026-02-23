@@ -38,7 +38,7 @@ export async function GET() {
   if (userIds.length) {
     const { data: profiles, error: pErr } = await supabase
       .from("profiles")
-      .select("id, email")
+      .select("id, email, display_name, username")
       .in("id", userIds);
 
     // Hvis profiles er strammet inn hos deg, kan dette feile – da viser vi bare user_id
@@ -54,6 +54,8 @@ export async function GET() {
       role: m.role,
       created_at: m.created_at,
       email: p?.email ?? null,
+      display_name: p?.display_name ?? null,
+      username: p?.username ?? null,
       name: p?.full_name ?? p?.name ?? null,
     };
   });

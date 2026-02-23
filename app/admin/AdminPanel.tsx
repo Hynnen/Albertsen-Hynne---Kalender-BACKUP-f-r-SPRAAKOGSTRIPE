@@ -17,6 +17,8 @@ type Member = {
   role: FamilyRole;
   created_at: string;
   email: string | null;
+  display_name?: string | null;
+  username?: string | null;
 };
 
 type Invite = {
@@ -46,6 +48,19 @@ export default function AdminPanel() {
   const [origin, setOrigin] = useState("");
   const [familyName, setFamilyName] = useState<string>("");
   const [familyBusy, setFamilyBusy] = useState(false);
+
+  // Barnekonto
+  const [childName, setChildName] = useState("");
+  const [childUsername, setChildUsername] = useState("");
+  const [childPassword, setChildPassword] = useState("");
+  const [createChildBusy, setCreateChildBusy] = useState(false);
+  const [createChildError, setCreateChildError] = useState<string | null>(null);
+  const [createChildSuccess, setCreateChildSuccess] = useState<string | null>(null);
+
+  // Nullstill passord
+  const [resetPasswordId, setResetPasswordId] = useState<string | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState("");
+  const [resetPasswordBusy, setResetPasswordBusy] = useState(false);
 
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
@@ -254,6 +269,52 @@ async function saveCalendarName(calendarId: string) {
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j?.error ?? "Failed to load invites");
     setInvites(j.invites ?? []);
+  }
+
+  async function createChild(e: React.FormEvent) {
+    e.preventDefault();
+    setCreateChildError(null);
+    setCreateChildSuccess(null);
+    setCreateChildBusy(true);
+
+    const r = await fetch("/api/admin/create-child", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ display_name: childName, username: childUsername, password: childPassword }),
+    });
+
+    const j = await r.json().catch(() => ({}));
+    setCreateChildBusy(false);
+
+    if (!r.ok) {
+      setCreateChildError(j?.error ?? "Kunne ikke opprette konto");
+      return;
+    }
+
+    setMembers((prev) => [...prev, j.member]);
+    setCreateChildSuccess(`Konto opprettet! Brukernavn: ${j.member.username}`);
+    setChildName("");
+    setChildUsername("");
+    setChildPassword("");
+  }
+
+  async function resetChildPassword(userId: string) {
+    setResetPasswordBusy(true);
+    const r = await fetch("/api/admin/reset-child-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, newPassword: resetPasswordValue }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setResetPasswordBusy(false);
+
+    if (!r.ok) {
+      setError(j?.error ?? "Kunne ikke nullstille passord");
+      return;
+    }
+
+    setResetPasswordId(null);
+    setResetPasswordValue("");
   }
 
   async function loadAll() {
@@ -499,6 +560,61 @@ async function saveCalendarName(calendarId: string) {
       </div>
     </div>
 
+    {/* BARNEKONTO */}
+    <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
+      <h2 style={{ marginTop: 0 }}>Barnekonto (uten e-post)</h2>
+      <p style={{ marginTop: 0, opacity: 0.8, fontSize: 14 }}>
+        Opprett en konto for barn som ikke har e-post. Barnet logger inn med brukernavn + passord.
+      </p>
+
+      <form onSubmit={createChild} style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}>
+        <label style={{ display: "grid", gap: 6 }}>
+          Visningsnavn
+          <input
+            value={childName}
+            onChange={(e) => setChildName(e.target.value)}
+            required
+            placeholder="F.eks. Ola"
+            style={{ padding: 10, minWidth: 160 }}
+          />
+        </label>
+
+        <label style={{ display: "grid", gap: 6 }}>
+          Brukernavn (for innlogging)
+          <input
+            value={childUsername}
+            onChange={(e) => setChildUsername(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase())}
+            required
+            placeholder="F.eks. ola"
+            style={{ padding: 10, minWidth: 140 }}
+          />
+        </label>
+
+        <label style={{ display: "grid", gap: 6 }}>
+          Passord
+          <input
+            type="password"
+            value={childPassword}
+            onChange={(e) => setChildPassword(e.target.value)}
+            required
+            placeholder="Minst 6 tegn"
+            style={{ padding: 10, minWidth: 140 }}
+          />
+        </label>
+
+        <button type="submit" disabled={createChildBusy} style={{ padding: 10 }}>
+          {createChildBusy ? "Oppretter…" : "Opprett barnekonto"}
+        </button>
+      </form>
+
+      {createChildError && (
+        <div style={{ marginTop: 8, color: "#fca5a5", fontSize: 14 }}>{createChildError}</div>
+      )}
+      {createChildSuccess && (
+        <div style={{ marginTop: 8, color: "#86efac", fontSize: 14 }}>{createChildSuccess}</div>
+      )}
+    </div>
+
     {/* CALENDARS */}
       <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
         <h2 style={{ marginTop: 0 }}>Kalendere</h2>
@@ -728,18 +844,23 @@ async function saveCalendarName(calendarId: string) {
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>User ID</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Navn</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post / Brukernavn</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
             </tr>
           </thead>
           <tbody>
             {members.map((m) => (
               <tr key={m.user_id}>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {m.email ?? <span style={{ opacity: 0.7 }}>—</span>}
+                  {m.display_name ?? <span style={{ opacity: 0.7 }}>—</span>}
                 </td>
-                <td style={{ padding: 8, borderBottom: "1px solid #222", fontFamily: "monospace" }}>{m.user_id}</td>
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  {m.username
+                    ? <span style={{ fontFamily: "monospace" }}>@{m.username}</span>
+                    : (m.email ?? <span style={{ opacity: 0.7 }}>—</span>)}
+                </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
                   <select
                     value={m.role}
@@ -754,12 +875,48 @@ async function saveCalendarName(calendarId: string) {
                   </select>
                   {busyId === m.user_id && <span style={{ marginLeft: 8 }}>…</span>}
                 </td>
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  {m.username && (
+                    resetPasswordId === m.user_id ? (
+                      <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                        <input
+                          type="password"
+                          value={resetPasswordValue}
+                          onChange={(e) => setResetPasswordValue(e.target.value)}
+                          placeholder="Nytt passord"
+                          style={{ padding: 6, minWidth: 130 }}
+                          autoFocus
+                        />
+                        <button
+                          onClick={() => resetChildPassword(m.user_id)}
+                          disabled={resetPasswordBusy || resetPasswordValue.length < 6}
+                          style={{ padding: 6 }}
+                        >
+                          {resetPasswordBusy ? "…" : "Lagre"}
+                        </button>
+                        <button
+                          onClick={() => { setResetPasswordId(null); setResetPasswordValue(""); }}
+                          style={{ padding: 6 }}
+                        >
+                          Avbryt
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => { setResetPasswordId(m.user_id); setResetPasswordValue(""); }}
+                        style={{ padding: 6 }}
+                      >
+                        Sett passord
+                      </button>
+                    )
+                  )}
+                </td>
               </tr>
             ))}
 
             {!members.length && (
               <tr>
-                <td colSpan={3} style={{ padding: 8, opacity: 0.8 }}>
+                <td colSpan={4} style={{ padding: 8, opacity: 0.8 }}>
                   Ingen medlemmer funnet.
                 </td>
               </tr>

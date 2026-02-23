@@ -1,0 +1,107 @@
+// app/api/admin/create-child/route.ts
+import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+
+const USERNAME_RE = /^[a-zA-Z0-9_-]{3,30}$/;
+
+export async function POST(req: Request) {
+  const supabase = createSupabaseServerClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Finn familiemedlemskap + rolle
+  const { data: membership } = await supabase
+    .from("family_members")
+    .select("family_id, role")
+    .eq("user_id", user.id)
+    .limit(1)
+    .maybeSingle();
+
+  if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
+  if (membership.role !== "admin")
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const body = await req.json().catch(() => null);
+  const display_name = (body?.display_name ?? "").toString().trim();
+  const username = (body?.username ?? "").toString().trim().toLowerCase();
+  const password = (body?.password ?? "").toString();
+
+  // Validering
+  if (!display_name || display_name.length > 80)
+    return NextResponse.json({ error: "Ugyldig visningsnavn (maks 80 tegn)" }, { status: 400 });
+  if (!USERNAME_RE.test(username))
+    return NextResponse.json(
+      { error: "Ugyldig brukernavn (3–30 tegn, kun bokstaver, tall, bindestrek og understrek)" },
+      { status: 400 }
+    );
+  if (password.length < 6)
+    return NextResponse.json({ error: "Passord m\u00e5 v\u00e6re minst 6 tegn" }, { status: 400 });
+
+  const admin = createSupabaseAdminClient();
+
+  // Sjekk at brukernavnet ikke er tatt
+  const { data: existing } = await admin
+    .from("profiles")
+    .select("id")
+    .eq("username", username)
+    .maybeSingle();
+
+  if (existing) return NextResponse.json({ error: "Brukernavnet er allerede i bruk" }, { status: 409 });
+
+  // Bygg syntetisk intern e-post
+  const syntheticEmail = `${username}@familie-${membership.family_id}.intern`;
+
+  // Opprett Supabase Auth-bruker
+  const { data: authData, error: authErr } = await admin.auth.admin.createUser({
+    email: syntheticEmail,
+    password,
+    email_confirm: true,
+    user_metadata: { display_name },
+  });
+
+  if (authErr || !authData?.user)
+    return NextResponse.json({ error: authErr?.message ?? "Kunne ikke opprette bruker" }, { status: 400 });
+
+  const newUserId = authData.user.id;
+  const now = new Date().toISOString();
+
+  // Sett profil
+  await admin.from("profiles").upsert({
+    id: newUserId,
+    display_name,
+    username,
+    email: syntheticEmail,
+    updated_at: now,
+  });
+
+  // Legg til i familie
+  const { error: memberErr } = await admin.from("family_members").insert({
+    user_id: newUserId,
+    family_id: membership.family_id,
+    role: "child",
+    created_at: now,
+  });
+
+  if (memberErr) {
+    // Rollback: slett brukeren
+    await admin.auth.admin.deleteUser(newUserId);
+    return NextResponse.json({ error: memberErr.message }, { status: 400 });
+  }
+
+  return NextResponse.json({
+    ok: true,
+    member: {
+      user_id: newUserId,
+      role: "child" as const,
+      created_at: now,
+      email: syntheticEmail,
+      display_name,
+      username,
+    },
+  });
+}
