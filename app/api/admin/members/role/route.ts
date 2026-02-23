@@ -10,7 +10,8 @@ export async function POST(req: Request) {
 
   const { userId, role } = await req.json().catch(() => ({}));
   if (!userId) return NextResponse.json({ error: "Missing userId" }, { status: 400 });
-  if (role !== "admin" && role !== "member") {
+  const validRoles = ["admin", "member", "parent", "child"];
+  if (!validRoles.includes(role)) {
     return NextResponse.json({ error: "Invalid role" }, { status: 400 });
   }
 
