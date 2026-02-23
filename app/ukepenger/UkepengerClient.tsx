@@ -157,6 +157,8 @@ export default function UkepengerClient() {
   const [assignFromTemplate, setAssignFromTemplate] = useState<string>("");
 
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [requireVerification, setRequireVerification] = useState(true);
+  const [settingsBusy, setSettingsBusy] = useState(false);
 
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
@@ -181,6 +183,15 @@ export default function UkepengerClient() {
     }
     init().catch(() => setAuthed(false));
   }, []);
+
+  // --- Last innstillinger ---
+  useEffect(() => {
+    if (!authed) return;
+    fetch("/api/chores/settings")
+      .then((r) => r.ok ? r.json() : null)
+      .then((j) => { if (j) setRequireVerification(j.require_verification ?? true); })
+      .catch(() => {});
+  }, [authed]);
 
   // --- Last barn (for foreldre/admin) ---
   useEffect(() => {
@@ -289,13 +300,31 @@ export default function UkepengerClient() {
   async function toggleDone(a: ChoreAssignment) {
     const done = !a.done_at;
     setBusyId(a.id);
-    setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, done_at: done ? new Date().toISOString() : null } : x));
-    await fetch("/api/chores/assignments/done", {
+    const res = await fetch("/api/chores/assignments/done", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: a.id, done }),
     });
+    if (res.ok) {
+      const j = await res.json();
+      const updated = j.assignment;
+      setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, ...updated } : x));
+      setAllAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, ...updated } : x));
+    }
     setBusyId(null);
+  }
+
+  // -------- FORELDRE/ADMIN: toggle innstilling --------
+  async function toggleRequireVerification() {
+    setSettingsBusy(true);
+    const newVal = !requireVerification;
+    const res = await fetch("/api/chores/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ require_verification: newVal }),
+    });
+    if (res.ok) setRequireVerification(newVal);
+    setSettingsBusy(false);
   }
 
   // -------- FORELDRE: verifiser --------
@@ -407,6 +436,45 @@ export default function UkepengerClient() {
           <button onClick={() => openAssignModal()} style={btnAccent}>+ Ny oppgave</button>
         )}
       </div>
+
+      {/* INNSTILLING: Krev godkjenning (kun foreldre/admin) */}
+      {isParentOrAdmin && (
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, padding: "8px 12px", borderRadius: 8, background: BG3, border: `1px solid ${BORDER}`, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, flex: 1 }}>Krev foreldregodkjenning</span>
+          <button
+            onClick={toggleRequireVerification}
+            disabled={settingsBusy}
+            style={{
+              width: 44,
+              height: 24,
+              borderRadius: 999,
+              border: "none",
+              background: requireVerification ? ACCENT : "#4b5563",
+              cursor: "pointer",
+              position: "relative",
+              transition: "background 0.2s",
+              flexShrink: 0,
+            }}
+            title={requireVerification ? "Slå av godkjenning" : "Slå på godkjenning"}
+          >
+            <span style={{
+              position: "absolute",
+              top: 3,
+              left: requireVerification ? 22 : 3,
+              width: 18,
+              height: 18,
+              borderRadius: 999,
+              background: "#fff",
+              transition: "left 0.2s",
+            }} />
+          </button>
+          <span style={{ fontSize: 12, opacity: 0.6, width: "100%" }}>
+            {requireVerification
+              ? "Barn merker oppgaven ferdig → foreldre godkjenner → pengene utbetales"
+              : "Barn merker oppgaven ferdig → pengene utbetales automatisk"}
+          </span>
+        </div>
+      )}
 
       {loading && (
         <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7, marginBottom: 16 }}>

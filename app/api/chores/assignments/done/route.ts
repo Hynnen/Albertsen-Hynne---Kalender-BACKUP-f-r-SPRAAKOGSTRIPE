@@ -46,11 +46,35 @@ export async function POST(req: Request) {
   const isParentOrAdmin = ["admin", "parent"].includes(membership.role);
   if (!isOwner && !isParentOrAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+  // Sjekk om familien krever godkjenning
+  const { data: settings } = await admin
+    .from("chore_settings")
+    .select("require_verification")
+    .eq("family_id", membership.family_id)
+    .maybeSingle();
+  const requireVerification = settings?.require_verification ?? true;
+
+  // Bygg oppdatering
+  const now = new Date().toISOString();
+  const updatePayload: Record<string, string | null> = {
+    done_at: done ? now : null,
+  };
+  // Auto-verifiser hvis godkjenning ikke kreves og oppgaven markeres ferdig
+  if (done && !requireVerification) {
+    updatePayload.verified_at = now;
+    updatePayload.verified_by = user.id;
+  }
+  // Un-markering nullstiller også verifisering
+  if (!done) {
+    updatePayload.verified_at = null;
+    updatePayload.verified_by = null;
+  }
+
   const { data, error } = await admin
     .from("chore_assignments")
-    .update({ done_at: done ? new Date().toISOString() : null })
+    .update(updatePayload)
     .eq("id", id)
-    .select("id, done_at")
+    .select("id, done_at, verified_at, verified_by")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
