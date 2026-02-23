@@ -145,6 +145,20 @@ const IconStripe = (
   </svg>
 )
 
+// Sliders-ikon for "Mer"-dropdown
+const IconSliders = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+  </svg>
+)
+
+// Mynt-ikon for Ukepenger
+const IconMoney = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
+  </svg>
+)
+
 type Cal = { id: string; summary: string; sort_order?: number | null; primary?: boolean; backgroundColor?: string }
 type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
@@ -442,6 +456,7 @@ export default function Page() {
   const [weekInput, setWeekInput] = useState('')
   const [weekDateInput, setWeekDateInput] = useState('')
   const [fullView, setFullView] = useState(false)
+  const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -1186,28 +1201,69 @@ function getCalColor(calOrName: Cal | string) {
         {IconRight}
       </button>
 
-      <button
-        onClick={openNewEmptyModal}
-        style={{ ...btnIcon, opacity: authed === true ? 1 : 0.5 }}
-        disabled={authed !== true}
-      >
-        {IconPlus}
-      </button>
+      {/* Mer-knapp med dropdown (samler +, kalendervisning, hendelsesvisning) */}
+      <div style={{ position: 'relative' }}>
+        <button
+          onClick={() => setViewMenuOpen((v) => !v)}
+          style={{ ...btnIcon, background: viewMenuOpen ? '#2d3748' : '#1a1f2b' }}
+          title="Mer"
+        >
+          {IconSliders}
+        </button>
 
-      <button onClick={() => setFullView((v) => !v)} style={btnIcon}>
-        {fullView ? IconCalendarFull : IconCalendarWeek}
-      </button>
-
-      <button type="button" onClick={() => setBubbleMode((v) => !v)} style={btnIcon}>
-        {bubbleMode ? IconBubble : IconStripe}
-      </button>
+        {viewMenuOpen && (
+          <>
+            {/* Klikk utenfor for å lukke */}
+            <div
+              style={{ position: 'fixed', inset: 0, zIndex: 99 }}
+              onClick={() => setViewMenuOpen(false)}
+            />
+            <div style={{
+              position: 'absolute',
+              top: 'calc(100% + 6px)',
+              right: 0,
+              background: '#0d1117',
+              border: '1px solid #30363d',
+              borderRadius: 10,
+              padding: 6,
+              zIndex: 100,
+              minWidth: 190,
+              display: 'grid',
+              gap: 2,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+            }}>
+              <button
+                onClick={() => { openNewEmptyModal(); setViewMenuOpen(false); }}
+                disabled={authed !== true}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: authed === true ? 'pointer' : 'default', fontSize: 14, width: '100%', opacity: authed === true ? 1 : 0.4 }}
+              >
+                {IconPlus} Ny aktivitet
+              </button>
+              <button
+                onClick={() => { setFullView((v) => !v); setViewMenuOpen(false); }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+              >
+                {fullView ? IconCalendarFull : IconCalendarWeek}
+                {fullView ? 'Ukesvisning' : 'Fullvisning'}
+              </button>
+              <button
+                onClick={() => { setBubbleMode((v) => !v); setViewMenuOpen(false); }}
+                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+              >
+                {bubbleMode ? IconStripe : IconBubble}
+                {bubbleMode ? 'Stripevisning' : 'Bobblevisning'}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
 
       <a href="/shopping" style={{ ...btnIcon, textDecoration: 'none' }}>
         {IconShopping}
       </a>
 
-      <a href="/ukepenger" title="Ukepenger" style={{ ...btnIcon, textDecoration: 'none', fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {'\u{1F4B0}'}
+      <a href="/ukepenger" title="Ukepenger" style={{ ...btnIcon, textDecoration: 'none' }}>
+        {IconMoney}
       </a>
 
       {/* "Henter…" indikator i top-bar */}
