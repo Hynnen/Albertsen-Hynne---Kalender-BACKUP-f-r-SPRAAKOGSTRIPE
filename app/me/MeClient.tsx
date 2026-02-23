@@ -179,6 +179,9 @@ export default function MeClient() {
               <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
                 ← Tilbake til kalender
               </a>
+              <a href="/ukepenger" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+                💰 Ukepenger
+              </a>
               {isAdmin && (
                 <a href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
                   Admin

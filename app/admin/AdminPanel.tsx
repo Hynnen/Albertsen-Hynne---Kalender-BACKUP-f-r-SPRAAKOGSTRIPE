@@ -10,9 +10,11 @@ type CalendarRow = {
   sort_order?: number | null;
 };
 
+type FamilyRole = "admin" | "member" | "parent" | "child";
+
 type Member = {
   user_id: string;
-  role: "admin" | "member";
+  role: FamilyRole;
   created_at: string;
   email: string | null;
 };
@@ -20,7 +22,7 @@ type Member = {
 type Invite = {
   id: string;
   email: string;
-  role: "admin" | "member";
+  role: FamilyRole;
   status: "pending" | "accepted" | "revoked" | "expired";
   token: string;
   created_at: string;
@@ -39,7 +41,7 @@ export default function AdminPanel() {
   const [calSummary, setCalSummary] = useState("");
 
   const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteRole, setInviteRole] = useState<"admin" | "member">("member");
+  const [inviteRole, setInviteRole] = useState<FamilyRole>("member");
   const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
   const [origin, setOrigin] = useState("");
   const [familyName, setFamilyName] = useState<string>("");
@@ -267,7 +269,7 @@ async function saveCalendarName(calendarId: string) {
     loadAll();
   }, []);
 
-  async function setRole(userId: string, role: "admin" | "member") {
+  async function setRole(userId: string, role: FamilyRole) {
     setBusyId(userId);
     setError(null);
 
@@ -399,9 +401,11 @@ async function saveCalendarName(calendarId: string) {
 
         <label style={{ display: "grid", gap: 6 }}>
           Rolle
-          <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as any)} style={{ padding: 10 }}>
-            <option value="member">member</option>
-            <option value="admin">admin</option>
+          <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as FamilyRole)} style={{ padding: 10 }}>
+            <option value="member">Medlem</option>
+            <option value="parent">Foreldre</option>
+            <option value="child">Barn</option>
+            <option value="admin">Admin</option>
           </select>
         </label>
 
@@ -740,11 +744,13 @@ async function saveCalendarName(calendarId: string) {
                   <select
                     value={m.role}
                     disabled={busyId === m.user_id}
-                    onChange={(e) => setRole(m.user_id, e.target.value as any)}
+                    onChange={(e) => setRole(m.user_id, e.target.value as FamilyRole)}
                     style={{ padding: 6 }}
                   >
-                    <option value="admin">admin</option>
-                    <option value="member">member</option>
+                    <option value="admin">Admin</option>
+                    <option value="parent">Foreldre</option>
+                    <option value="child">Barn</option>
+                    <option value="member">Medlem</option>
                   </select>
                   {busyId === m.user_id && <span style={{ marginLeft: 8 }}>…</span>}
                 </td>

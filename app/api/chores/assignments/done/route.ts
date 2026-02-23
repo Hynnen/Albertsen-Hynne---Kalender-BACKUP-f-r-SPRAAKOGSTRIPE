@@ -1,0 +1,58 @@
+// app/api/chores/assignments/done/route.ts
+import { NextResponse } from "next/server";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+
+export const runtime = "nodejs";
+
+async function getMembership(supabase: ReturnType<typeof createSupabaseServerClient>, userId: string) {
+  const { data } = await supabase
+    .from("family_members")
+    .select("family_id, role")
+    .eq("user_id", userId)
+    .limit(1)
+    .maybeSingle();
+  return data as { family_id: string; role: string } | null;
+}
+
+export async function POST(req: Request) {
+  const supabase = createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const membership = await getMembership(supabase, user.id);
+  if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
+
+  const body = await req.json().catch(() => null);
+  const id = (body?.id ?? "").toString().trim();
+  const done: boolean = body?.done !== false;
+
+  if (!id) return NextResponse.json({ error: "Mangler id" }, { status: 400 });
+
+  const admin = createSupabaseAdminClient();
+
+  // Verify the assignment belongs to this family
+  const { data: existing } = await admin
+    .from("chore_assignments")
+    .select("id, assigned_to, family_id")
+    .eq("id", id)
+    .eq("family_id", membership.family_id)
+    .single();
+
+  if (!existing) return NextResponse.json({ error: "Ikke funnet" }, { status: 404 });
+
+  // Only the assigned child or a parent/admin can mark done
+  const isOwner = existing.assigned_to === user.id;
+  const isParentOrAdmin = ["admin", "parent"].includes(membership.role);
+  if (!isOwner && !isParentOrAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const { data, error } = await admin
+    .from("chore_assignments")
+    .update({ done_at: done ? new Date().toISOString() : null })
+    .eq("id", id)
+    .select("id, done_at")
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true, assignment: data });
+}

@@ -1,0 +1,739 @@
+"use client";
+// app/ukepenger/UkepengerClient.tsx
+
+import React, { CSSProperties, useEffect, useState } from "react";
+
+// -------- TYPER --------
+type FamilyRole = "admin" | "parent" | "child" | "member";
+
+type ChoreTemplate = {
+  id: string;
+  title: string;
+  default_value: number;
+  created_at: string;
+};
+
+type ChoreAssignment = {
+  id: string;
+  title: string;
+  value: number;
+  assigned_to: string;
+  assigned_by: string;
+  week_start: string;
+  done_at: string | null;
+  verified_at: string | null;
+  verified_by: string | null;
+  template_id: string | null;
+  created_at: string;
+};
+
+type Child = {
+  user_id: string;
+  display_name: string;
+};
+
+type Tab = "tasks" | "templates";
+
+// -------- UKE-HJELPER --------
+function startOfWeek(d: Date): Date {
+  const n = new Date(d);
+  const dow = (n.getDay() + 6) % 7;
+  n.setHours(0, 0, 0, 0);
+  n.setDate(n.getDate() - dow);
+  return n;
+}
+
+function toDateStr(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getWeekNumber(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d as unknown as number) - (yearStart as unknown as number)) / 86400000 + 1) / 7);
+}
+
+function addDays(d: Date, days: number): Date {
+  const x = new Date(d);
+  x.setDate(x.getDate() + days);
+  return x;
+}
+
+// -------- STYLING --------
+const BG = "#010409";
+const BG2 = "#0d1117";
+const BG3 = "#161b22";
+const BORDER = "#30363d";
+const TEXT = "#e6edf3";
+const ACCENT = "#52b375";
+const WARN = "#d97706";
+const DANGER = "#b91c1c";
+
+const btn: CSSProperties = {
+  padding: "7px 14px",
+  borderRadius: 999,
+  border: `1px solid #4b5563`,
+  background: "#1a1f2b",
+  color: TEXT,
+  cursor: "pointer",
+  fontSize: 14,
+};
+
+const btnAccent: CSSProperties = {
+  ...btn,
+  background: ACCENT,
+  border: `1px solid ${ACCENT}`,
+  color: "#fff",
+  fontWeight: 600,
+};
+
+const btnDanger: CSSProperties = {
+  ...btn,
+  border: `1px solid ${DANGER}`,
+  color: "#fee2e2",
+};
+
+const inputStyle: CSSProperties = {
+  width: "100%",
+  background: BG2,
+  color: TEXT,
+  border: `1px solid ${BORDER}`,
+  padding: "8px 10px",
+  borderRadius: 8,
+  fontSize: 15,
+  boxSizing: "border-box",
+};
+
+const card: CSSProperties = {
+  background: BG2,
+  border: `1px solid ${BORDER}`,
+  borderRadius: 12,
+  padding: 14,
+};
+
+const spinner: CSSProperties = {
+  width: 20,
+  height: 20,
+  borderRadius: 999,
+  border: "3px solid #30363d",
+  borderTopColor: TEXT,
+  animation: "spin 0.8s linear infinite",
+  display: "inline-block",
+};
+
+if (typeof document !== "undefined") {
+  const s = document.createElement("style");
+  s.innerHTML = `@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
+  document.head.appendChild(s);
+}
+
+// -------- HOVED-KOMPONENT --------
+export default function UkepengerClient() {
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  const [role, setRole] = useState<FamilyRole | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek(new Date()));
+  const [children, setChildren] = useState<Child[]>([]);
+  const [templates, setTemplates] = useState<ChoreTemplate[]>([]);
+  const [assignments, setAssignments] = useState<ChoreAssignment[]>([]);
+  const [allAssignments, setAllAssignments] = useState<ChoreAssignment[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const [tab, setTab] = useState<Tab>("tasks");
+
+  // --- Ny mal ---
+  const [showTemplateForm, setShowTemplateForm] = useState(false);
+  const [newTemplateTitle, setNewTemplateTitle] = useState("");
+  const [newTemplateValue, setNewTemplateValue] = useState("");
+
+  // --- Ny oppgave modal ---
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [assignTitle, setAssignTitle] = useState("");
+  const [assignValue, setAssignValue] = useState("");
+  const [assignTo, setAssignTo] = useState("");
+  const [assignFromTemplate, setAssignFromTemplate] = useState<string>("");
+
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const weekStartStr = toDateStr(weekStart);
+  const weekNum = getWeekNumber(weekStart);
+
+  const isParentOrAdmin = role === "admin" || role === "parent";
+  const isChild = role === "child";
+
+  // --- Auth-sjekk og rolle ---
+  useEffect(() => {
+    async function init() {
+      const [familyRes, memberRes] = await Promise.all([
+        fetch("/api/family"),
+        fetch("/api/me/role"),
+      ]);
+      if (!familyRes.ok) { setAuthed(false); return; }
+      setAuthed(true);
+      if (memberRes.ok) {
+        const j = await memberRes.json();
+        setRole(j.role as FamilyRole);
+        setUserId(j.user_id);
+      }
+    }
+    init().catch(() => setAuthed(false));
+  }, []);
+
+  // --- Last barn (for foreldre/admin) ---
+  useEffect(() => {
+    if (!authed || !isParentOrAdmin) return;
+    fetch("/api/chores/children")
+      .then((r) => r.ok ? r.json() : [])
+      .then(setChildren)
+      .catch(() => {});
+  }, [authed, isParentOrAdmin]);
+
+  // --- Last maler ---
+  useEffect(() => {
+    if (!authed) return;
+    fetch("/api/chores/templates")
+      .then((r) => r.ok ? r.json() : [])
+      .then(setTemplates)
+      .catch(() => {});
+  }, [authed]);
+
+  // --- Last assignments for uken ---
+  useEffect(() => {
+    if (!authed) return;
+    loadAssignments(weekStartStr);
+  }, [authed, weekStartStr]);
+
+  // --- Last alle assignments (for totalsaldo) ---
+  useEffect(() => {
+    if (!authed) return;
+    fetch("/api/chores/assignments")
+      .then((r) => r.ok ? r.json() : [])
+      .then(setAllAssignments)
+      .catch(() => {});
+  }, [authed]);
+
+  async function loadAssignments(ws: string) {
+    setLoading(true);
+    const res = await fetch(`/api/chores/assignments?week_start=${ws}`);
+    if (res.ok) setAssignments(await res.json());
+    setLoading(false);
+  }
+
+  // -------- FORELDRE: legg til mal --------
+  async function addTemplate(e: React.FormEvent) {
+    e.preventDefault();
+    const title = newTemplateTitle.trim();
+    if (!title) return;
+    const res = await fetch("/api/chores/templates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, default_value: parseFloat(newTemplateValue) || 0 }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setTemplates((prev) => [...prev, j.template].sort((a, b) => a.title.localeCompare(b.title, "nb")));
+      setNewTemplateTitle("");
+      setNewTemplateValue("");
+      setShowTemplateForm(false);
+    }
+  }
+
+  async function deleteTemplate(id: string) {
+    if (!window.confirm("Slette denne malen?")) return;
+    setTemplates((prev) => prev.filter((t) => t.id !== id));
+    await fetch("/api/chores/templates/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  // -------- FORELDRE: tildel oppgave --------
+  function openAssignModal(templateId?: string) {
+    const tpl = templates.find((t) => t.id === templateId);
+    setAssignTitle(tpl?.title ?? "");
+    setAssignValue(tpl ? String(tpl.default_value) : "");
+    setAssignTo(children[0]?.user_id ?? "");
+    setAssignFromTemplate(templateId ?? "");
+    setShowAssignModal(true);
+  }
+
+  async function submitAssignment(e: React.FormEvent) {
+    e.preventDefault();
+    const title = assignTitle.trim();
+    if (!title || !assignTo) return;
+    const res = await fetch("/api/chores/assignments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        value: parseFloat(assignValue) || 0,
+        assigned_to: assignTo,
+        week_start: weekStartStr,
+        template_id: assignFromTemplate || null,
+      }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setAssignments((prev) => [...prev, j.assignment]);
+      // Oppdater allAssignments også
+      setAllAssignments((prev) => [...prev, j.assignment]);
+      setShowAssignModal(false);
+    }
+  }
+
+  // -------- BARN: huk av --------
+  async function toggleDone(a: ChoreAssignment) {
+    const done = !a.done_at;
+    setBusyId(a.id);
+    setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, done_at: done ? new Date().toISOString() : null } : x));
+    await fetch("/api/chores/assignments/done", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: a.id, done }),
+    });
+    setBusyId(null);
+  }
+
+  // -------- FORELDRE: verifiser --------
+  async function verifyAssignment(a: ChoreAssignment) {
+    setBusyId(a.id);
+    const res = await fetch("/api/chores/assignments/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: a.id }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      const updated = j.assignment;
+      setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, verified_at: updated.verified_at, verified_by: updated.verified_by } : x));
+      setAllAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, verified_at: updated.verified_at } : x));
+    }
+    setBusyId(null);
+  }
+
+  // -------- FORELDRE: slett assignment --------
+  async function deleteAssignment(id: string) {
+    if (!window.confirm("Slette denne oppgaven?")) return;
+    setAssignments((prev) => prev.filter((a) => a.id !== id));
+    setAllAssignments((prev) => prev.filter((a) => a.id !== id));
+    await fetch("/api/chores/assignments/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  // -------- SALDO-HJELPER --------
+  function earnedThisWeek(childId: string): number {
+    return assignments
+      .filter((a) => a.assigned_to === childId && a.verified_at)
+      .reduce((s, a) => s + a.value, 0);
+  }
+
+  function totalEarned(childId: string): number {
+    return allAssignments
+      .filter((a) => a.assigned_to === childId && a.verified_at)
+      .reduce((s, a) => s + a.value, 0);
+  }
+
+  function pendingThisWeek(childId: string): number {
+    return assignments
+      .filter((a) => a.assigned_to === childId && a.done_at && !a.verified_at)
+      .reduce((s, a) => s + a.value, 0);
+  }
+
+  // -------- RENDER --------
+  if (authed === null) {
+    return (
+      <div style={{ minHeight: "100vh", background: BG, color: TEXT, display: "flex", alignItems: "center", justifyContent: "center", gap: 12, fontFamily: "system-ui" }}>
+        <div style={spinner} />
+        <span>Laster…</span>
+      </div>
+    );
+  }
+
+  if (!authed) {
+    return (
+      <div style={{ minHeight: "100vh", background: BG, color: TEXT, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "system-ui" }}>
+        <div style={{ textAlign: "center" }}>
+          <p>Du må være innlogget for å bruke denne siden.</p>
+          <a href="/login" style={{ color: ACCENT }}>Logg inn</a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ fontFamily: "system-ui", background: BG, color: TEXT, minHeight: "100vh", padding: 12, maxWidth: 700, margin: "0 auto", boxSizing: "border-box" }}>
+      {/* TOPP */}
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, borderBottom: `1px solid ${BORDER}`, paddingBottom: 12, flexWrap: "wrap" }}>
+        <a href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</a>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, flexGrow: 1 }}>Ukepenger</h1>
+      </div>
+
+      {/* FANER (kun foreldre/admin) */}
+      {isParentOrAdmin && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+          {(["tasks", "templates"] as Tab[]).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              style={{
+                ...btn,
+                background: tab === t ? ACCENT : "#1a1f2b",
+                border: `1px solid ${tab === t ? ACCENT : "#4b5563"}`,
+                fontWeight: tab === t ? 700 : 400,
+                fontSize: 13,
+                padding: "7px 12px",
+              }}
+            >
+              {t === "tasks" ? "📋 Oppgaver" : "📝 Oppgavemaler"}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* UKE-NAVIGASJON */}
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
+        <button onClick={() => setWeekStart((d) => addDays(d, -7))} style={btn}>←</button>
+        <span style={{ fontWeight: 700 }}>Uke {weekNum}</span>
+        <button onClick={() => addDays(weekStart, 7) && setWeekStart((d) => addDays(d, 7))} style={btn}>→</button>
+        <button onClick={() => setWeekStart(startOfWeek(new Date()))} style={{ ...btn, marginLeft: "auto" }}>I dag</button>
+        {isParentOrAdmin && tab === "tasks" && (
+          <button onClick={() => openAssignModal()} style={btnAccent}>+ Ny oppgave</button>
+        )}
+      </div>
+
+      {loading && (
+        <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7, marginBottom: 16 }}>
+          <div style={spinner} /> Henter…
+        </div>
+      )}
+
+      {/* ======== FORELDRE: OPPGAVEOVERSIKT ======== */}
+      {isParentOrAdmin && tab === "tasks" && (
+        <div style={{ display: "grid", gap: 20 }}>
+          {children.length === 0 ? (
+            <p style={{ opacity: 0.6 }}>Ingen barn registrert i familien ennå. Inviter noen med rolle «Barn» i admin-panelet.</p>
+          ) : (
+            children.map((child) => {
+              const childAssignments = assignments.filter((a) => a.assigned_to === child.user_id);
+              const thisWeek = earnedThisWeek(child.user_id);
+              const total = totalEarned(child.user_id);
+              const pending = pendingThisWeek(child.user_id);
+
+              return (
+                <div key={child.user_id} style={card}>
+                  {/* Barn-header med saldo */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontWeight: 700, fontSize: 16 }}>{child.display_name}</div>
+                      <div style={{ display: "flex", gap: 12, marginTop: 4, flexWrap: "wrap" }}>
+                        <span style={{ fontSize: 13, color: ACCENT }}>Tjent denne uken: {thisWeek.toFixed(0)} kr</span>
+                        {pending > 0 && <span style={{ fontSize: 13, color: WARN }}>Venter godkjenning: {pending.toFixed(0)} kr</span>}
+                        <span style={{ fontSize: 13, opacity: 0.6 }}>Totalt: {total.toFixed(0)} kr</span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => openAssignModal()}
+                      style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                    >
+                      + Gi oppgave
+                    </button>
+                  </div>
+
+                  {/* Oppgaveliste */}
+                  {childAssignments.length === 0 ? (
+                    <p style={{ opacity: 0.5, fontSize: 13, margin: 0 }}>Ingen oppgaver denne uken.</p>
+                  ) : (
+                    <div style={{ display: "grid", gap: 6 }}>
+                      {childAssignments.map((a) => (
+                        <div
+                          key={a.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 10,
+                            padding: "8px 10px",
+                            borderRadius: 8,
+                            background: a.verified_at ? "#0f2a1a" : a.done_at ? "#1a1f10" : BG3,
+                            border: `1px solid ${a.verified_at ? "#1a4731" : a.done_at ? "#2d3016" : BORDER}`,
+                            opacity: busyId === a.id ? 0.6 : 1,
+                          }}
+                        >
+                          {/* Status-badge */}
+                          <span style={{ fontSize: 16, flexShrink: 0 }}>
+                            {a.verified_at ? "✅" : a.done_at ? "⏳" : "⬜"}
+                          </span>
+                          <span style={{ flex: 1, fontSize: 14, textDecoration: a.verified_at ? "line-through" : "none", opacity: a.verified_at ? 0.6 : 1 }}>
+                            {a.title}
+                          </span>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: a.verified_at ? ACCENT : TEXT }}>
+                            {a.value.toFixed(0)} kr
+                          </span>
+                          {/* Verifiser-knapp (kun om barnet har huket av) */}
+                          {a.done_at && !a.verified_at && (
+                            <button
+                              onClick={() => verifyAssignment(a)}
+                              disabled={busyId === a.id}
+                              style={{ ...btnAccent, fontSize: 12, padding: "4px 10px" }}
+                            >
+                              Godkjenn
+                            </button>
+                          )}
+                          <button
+                            onClick={() => deleteAssignment(a.id)}
+                            style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
+                            title="Slett"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* ======== FORELDRE: OPPGAVEMALER ======== */}
+      {isParentOrAdmin && tab === "templates" && (
+        <div>
+          <div style={{ marginBottom: 16 }}>
+            <button onClick={() => setShowTemplateForm((v) => !v)} style={btnAccent}>
+              {showTemplateForm ? "Avbryt" : "+ Ny mal"}
+            </button>
+          </div>
+
+          {showTemplateForm && (
+            <form onSubmit={addTemplate} style={{ ...card, marginBottom: 20, display: "grid", gap: 10 }}>
+              <input
+                value={newTemplateTitle}
+                onChange={(e) => setNewTemplateTitle(e.target.value)}
+                placeholder="Navn på oppgave (f.eks. Rydde rommet)"
+                style={inputStyle}
+                required
+                autoFocus
+              />
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={newTemplateValue}
+                  onChange={(e) => setNewTemplateValue(e.target.value)}
+                  placeholder="Standardverdi (kr)"
+                  style={{ ...inputStyle, width: 160 }}
+                />
+                <span style={{ opacity: 0.6, fontSize: 13 }}>kr (kan overstyres ved tildeling)</span>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="submit" style={btnAccent}>Lagre mal</button>
+                <button type="button" onClick={() => setShowTemplateForm(false)} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          )}
+
+          {templates.length === 0 ? (
+            <p style={{ opacity: 0.6 }}>Ingen maler ennå. Opprett gjenbrukbare oppgaver her.</p>
+          ) : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {templates.map((t) => (
+                <div key={t.id} style={{ ...card, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ flex: 1, fontWeight: 600, fontSize: 15 }}>{t.title}</span>
+                  <span style={{ fontSize: 13, opacity: 0.7 }}>{t.default_value.toFixed(0)} kr</span>
+                  <button
+                    onClick={() => { openAssignModal(t.id); setTab("tasks"); }}
+                    style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
+                  >
+                    Tildel
+                  </button>
+                  <button
+                    onClick={() => deleteTemplate(t.id)}
+                    style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                  >
+                    Slett
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ======== BARN: MINE OPPGAVER ======== */}
+      {isChild && (
+        <div>
+          {/* Saldo-kort */}
+          <div style={{ ...card, marginBottom: 20, background: BG3 }}>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>Min saldo</div>
+            <div style={{ display: "flex", gap: 20, flexWrap: "wrap" }}>
+              <div>
+                <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>Tjent denne uken</div>
+                <div style={{ fontSize: 22, fontWeight: 700, color: ACCENT }}>
+                  {userId ? earnedThisWeek(userId).toFixed(0) : "0"} kr
+                </div>
+              </div>
+              {userId && pendingThisWeek(userId) > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>Venter godkjenning</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: WARN }}>
+                    {pendingThisWeek(userId).toFixed(0)} kr
+                  </div>
+                </div>
+              )}
+              <div>
+                <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>Totalt tjent</div>
+                <div style={{ fontSize: 22, fontWeight: 700 }}>
+                  {userId ? totalEarned(userId).toFixed(0) : "0"} kr
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Oppgaveliste */}
+          {loading ? (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}>
+              <div style={spinner} /> Henter…
+            </div>
+          ) : assignments.filter((a) => a.assigned_to === userId).length === 0 ? (
+            <p style={{ opacity: 0.6 }}>Ingen oppgaver denne uken. 🎉</p>
+          ) : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {assignments
+                .filter((a) => a.assigned_to === userId)
+                .map((a) => (
+                  <div
+                    key={a.id}
+                    style={{
+                      ...card,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 12,
+                      background: a.verified_at ? "#0f2a1a" : a.done_at ? "#1a1f10" : BG2,
+                      border: `1px solid ${a.verified_at ? "#1a4731" : a.done_at ? "#2d3016" : BORDER}`,
+                      opacity: busyId === a.id ? 0.6 : 1,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={!!a.done_at}
+                      disabled={!!a.verified_at || busyId === a.id}
+                      onChange={() => toggleDone(a)}
+                      style={{ width: 20, height: 20, accentColor: ACCENT, flexShrink: 0, cursor: a.verified_at ? "default" : "pointer" }}
+                    />
+                    <span style={{ flex: 1, fontSize: 15, textDecoration: a.verified_at ? "line-through" : "none", opacity: a.verified_at ? 0.6 : 1 }}>
+                      {a.title}
+                    </span>
+                    <div style={{ textAlign: "right", flexShrink: 0 }}>
+                      <div style={{ fontWeight: 700, color: a.verified_at ? ACCENT : TEXT }}>
+                        {a.value.toFixed(0)} kr
+                      </div>
+                      <div style={{ fontSize: 11, opacity: 0.6 }}>
+                        {a.verified_at ? "✅ Godkjent" : a.done_at ? "⏳ Venter" : "⬜ Ikke gjort"}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Fallback for member-rolle */}
+      {role === "member" && (
+        <p style={{ opacity: 0.6 }}>Du har ikke tilgang til ukepenger-funksjonen. Kontakt en admin for å få tildelt rollen «Foreldre» eller «Barn».</p>
+      )}
+
+      {/* ======== MODAL: Tildel oppgave ======== */}
+      {showAssignModal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowAssignModal(false); }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 400, width: "90%", maxHeight: "80vh", overflowY: "auto" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 14 }}>Tildel oppgave</div>
+            <form onSubmit={submitAssignment} style={{ display: "grid", gap: 12 }}>
+
+              {/* Velg fra mal ELLER egendefinert */}
+              {templates.length > 0 && (
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span style={{ fontSize: 13, opacity: 0.7 }}>Velg fra mal (valgfritt)</span>
+                  <select
+                    value={assignFromTemplate}
+                    onChange={(e) => {
+                      const tpl = templates.find((t) => t.id === e.target.value);
+                      setAssignFromTemplate(e.target.value);
+                      if (tpl) { setAssignTitle(tpl.title); setAssignValue(String(tpl.default_value)); }
+                      else { setAssignTitle(""); setAssignValue(""); }
+                    }}
+                    style={{ ...inputStyle }}
+                  >
+                    <option value="">— Egendefinert oppgave —</option>
+                    {templates.map((t) => (
+                      <option key={t.id} value={t.id}>{t.title} ({t.default_value.toFixed(0)} kr)</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Oppgave</span>
+                <input
+                  value={assignTitle}
+                  onChange={(e) => setAssignTitle(e.target.value)}
+                  placeholder="Hva skal gjøres?"
+                  style={inputStyle}
+                  required
+                  autoFocus={templates.length === 0}
+                />
+              </label>
+
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Verdi (kr)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={assignValue}
+                  onChange={(e) => setAssignValue(e.target.value)}
+                  placeholder="0"
+                  style={{ ...inputStyle }}
+                  required
+                />
+              </label>
+
+              {children.length > 0 && (
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span style={{ fontSize: 13, opacity: 0.7 }}>Tildel til</span>
+                  <select
+                    value={assignTo}
+                    onChange={(e) => setAssignTo(e.target.value)}
+                    style={inputStyle}
+                    required
+                  >
+                    {children.map((c) => (
+                      <option key={c.user_id} value={c.user_id}>{c.display_name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+
+              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                <button type="submit" style={btnAccent}>Tildel</button>
+                <button type="button" onClick={() => setShowAssignModal(false)} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

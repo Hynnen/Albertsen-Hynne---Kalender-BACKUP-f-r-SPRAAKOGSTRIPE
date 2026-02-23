@@ -450,7 +450,7 @@ export default function Page() {
   useEffect(() => {
     if (!modalOpen) return;
 
-    // Auto-åpne hvis det finnes “avanserte” verdier (typisk ved redigering)
+    // Auto-åpne hvis det finnes "avanserte" verdier (typisk ved redigering)
     const hasAdvanced =
       !!(form.description?.trim()) ||
       !!(form.location?.trim()) ||
@@ -1206,7 +1206,11 @@ function getCalColor(calOrName: Cal | string) {
         {IconShopping}
       </a>
 
-      {/* “Henter…” indikator i top-bar */}
+      <a href="/ukepenger" title="Ukepenger" style={{ ...btnIcon, textDecoration: 'none', fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {'\u{1F4B0}'}
+      </a>
+
+      {/* "Henter…" indikator i top-bar */}
       {authed === true && eventsLoading && (
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: 0.9 }}>
           <div style={spinner} />
@@ -1413,7 +1417,7 @@ function getCalColor(calOrName: Cal | string) {
 
         {isSeriesEdit && (
           <div style={{ marginBottom: 10, fontSize: 12, opacity: 0.75 }}>
-            Dato og klokkeslett er låst ved redigering av hele serien. Velg “Kun denne dagen” for å endre én forekomst.
+            Dato og klokkeslett er låst ved redigering av hele serien. Velg "Kun denne dagen" for å endre én forekomst.
           </div>
         )}
 
@@ -1731,7 +1735,7 @@ function getCalColor(calOrName: Cal | string) {
 
                   {disableRepeat && (
                     <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>
-                      Gjentakelse kan kun endres når du velger “Hele serien”.
+                      Gjentakelse kan kun endres når du velger "Hele serien".
                     </div>
                   )}
                 </label>
@@ -1848,7 +1852,7 @@ function getCalColor(calOrName: Cal | string) {
   );
 })()}
 
-    {/* LOADING-FALLBACKS (hindrer “tom side”) */}
+    {/* LOADING-FALLBACKS (hindrer "tom side") */}
     {authed === null && (
       <div style={{ padding: 40, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center' }}>
         <div style={spinner} />
