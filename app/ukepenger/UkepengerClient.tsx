@@ -327,6 +327,23 @@ export default function UkepengerClient() {
     setSettingsBusy(false);
   }
 
+  // -------- FORELDRE: avslå / angre ferdigmarkering --------
+  async function rejectAssignment(a: ChoreAssignment) {
+    setBusyId(a.id);
+    const res = await fetch("/api/chores/assignments/done", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: a.id, done: false }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      const updated = j.assignment;
+      setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, ...updated } : x));
+      setAllAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, ...updated } : x));
+    }
+    setBusyId(null);
+  }
+
   // -------- FORELDRE: verifiser --------
   async function verifyAssignment(a: ChoreAssignment) {
     setBusyId(a.id);
@@ -543,7 +560,7 @@ export default function UkepengerClient() {
                           <span style={{ fontSize: 13, fontWeight: 600, color: a.verified_at ? ACCENT : TEXT }}>
                             {a.value.toFixed(0)} kr
                           </span>
-                          {/* Verifiser-knapp (kun om barnet har huket av) */}
+                          {/* Verifiser-knapp (kun om barnet har huket av og ikke allerede godkjent) */}
                           {a.done_at && !a.verified_at && (
                             <button
                               onClick={() => verifyAssignment(a)}
@@ -551,6 +568,16 @@ export default function UkepengerClient() {
                               style={{ ...btnAccent, fontSize: 12, padding: "4px 10px" }}
                             >
                               Godkjenn
+                            </button>
+                          )}
+                          {/* Avslå-knapp (når barnet har huket av, med eller uten godkjenning) */}
+                          {a.done_at && (
+                            <button
+                              onClick={() => rejectAssignment(a)}
+                              disabled={busyId === a.id}
+                              style={{ ...btnDanger, fontSize: 12, padding: "4px 10px" }}
+                            >
+                              Avslå
                             </button>
                           )}
                           <button
@@ -707,6 +734,16 @@ export default function UkepengerClient() {
                       <div style={{ fontSize: 11, opacity: 0.6 }}>
                         {a.verified_at ? "✅ Godkjent" : a.done_at ? "⏳ Venter" : "⬜ Ikke gjort"}
                       </div>
+                      {/* Angre-knapp: barn kan angre ferdigmarkering hvis ikke godkjent ennå */}
+                      {a.done_at && !a.verified_at && (
+                        <button
+                          onClick={() => toggleDone(a)}
+                          disabled={busyId === a.id}
+                          style={{ fontSize: 11, background: "none", border: "none", color: "#9ca3af", cursor: "pointer", padding: "2px 0", textDecoration: "underline" }}
+                        >
+                          Angre
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
