@@ -1,7 +1,9 @@
 // app/api/admin/invites/create/route.ts
+// app/api/admin/invites/create/route.ts
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@supabase/supabase-js";
 
 function getOrigin(req: Request) {
@@ -33,7 +35,11 @@ export async function POST(req: Request) {
       .trim()
       .toLowerCase();
 
-    const normRole = body.role === "admin" ? "admin" : "member";
+    const validRoles = ["admin", "member", "parent", "child"];
+    const normRole = validRoles.includes(body.role) ? body.role : "member";
+    // calendarOption: "none" | "new" | "<existing-calendar-uuid>"
+    const calendarOption = (body?.calendarOption ?? "none").toString().trim();
+    const calendarName = (body?.calendarName ?? "").toString().trim();
     if (!normEmail) return NextResponse.json({ error: "Missing email" }, { status: 400 });
 
     // Finn familie + min rolle
@@ -54,6 +60,20 @@ export async function POST(req: Request) {
       .eq("family_id", me.family_id)
       .ilike("email", normEmail)      // mer robust enn eq() hvis casing varierer
       .eq("status", "pending");
+    // Håndter kalender-tilknytning (opprett eller finn eksisterende)
+    let inviteCalendarId: string | null = null;
+    const adminClient = createSupabaseAdminClient();
+    if (calendarOption === "new" && calendarName) {
+      const { data: newCal } = await adminClient
+        .from("calendars")
+        .insert({ family_id: me.family_id, summary: calendarName })
+        .select("id")
+        .single();
+      inviteCalendarId = newCal?.id ?? null;
+    } else if (calendarOption !== "none" && calendarOption.length > 10) {
+      inviteCalendarId = calendarOption;
+    }
+
     // 1) DB-invite
     const { data: invite, error: insErr } = await supabase
       .from("family_invites")
@@ -62,6 +82,7 @@ export async function POST(req: Request) {
         email: normEmail,
         role: normRole,
         created_by: user.id,
+        ...(inviteCalendarId ? { calendar_id: inviteCalendarId } : {}),
       })
       .select("id, token")
       .single();

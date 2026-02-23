@@ -30,6 +30,9 @@ export async function POST(req: Request) {
   const display_name = (body?.display_name ?? "").toString().trim();
   const username = (body?.username ?? "").toString().trim().toLowerCase();
   const password = (body?.password ?? "").toString();
+  // calendarOption: "none" | "new" | "<existing-calendar-uuid>"
+  const calendarOption = (body?.calendarOption ?? "none").toString().trim();
+  const calendarName = (body?.calendarName ?? display_name).toString().trim() || display_name;
 
   // Validering
   if (!display_name || display_name.length > 80)
@@ -93,6 +96,26 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: memberErr.message }, { status: 400 });
   }
 
+  // Håndter kalender-tilknytning
+  let calendarId: string | null = null;
+  if (calendarOption === "new") {
+    // Opprett ny kalender med barnets navn
+    const { data: newCal } = await admin
+      .from("calendars")
+      .insert({ family_id: membership.family_id, summary: calendarName, owner_user_id: newUserId })
+      .select("id")
+      .single();
+    calendarId = newCal?.id ?? null;
+  } else if (calendarOption !== "none" && calendarOption.length > 10) {
+    // Knytt til eksisterende kalender (UUID)
+    await admin
+      .from("calendars")
+      .update({ owner_user_id: newUserId })
+      .eq("id", calendarOption)
+      .eq("family_id", membership.family_id);
+    calendarId = calendarOption;
+  }
+
   return NextResponse.json({
     ok: true,
     member: {
@@ -102,6 +125,7 @@ export async function POST(req: Request) {
       email: syntheticEmail,
       display_name,
       username,
+      calendar: calendarId ? { id: calendarId, summary: calendarName } : null,
     },
   });
 }

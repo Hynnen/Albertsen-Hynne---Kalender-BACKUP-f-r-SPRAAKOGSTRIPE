@@ -8,6 +8,7 @@ type CalendarRow = {
   summary: string;
   created_at: string;
   sort_order?: number | null;
+  owner_user_id?: string | null;
 };
 
 type FamilyRole = "admin" | "member" | "parent" | "child";
@@ -19,6 +20,7 @@ type Member = {
   email: string | null;
   display_name?: string | null;
   username?: string | null;
+  calendar?: { id: string; summary: string } | null;
 };
 
 type Invite = {
@@ -61,6 +63,24 @@ export default function AdminPanel() {
   const [resetPasswordId, setResetPasswordId] = useState<string | null>(null);
   const [resetPasswordValue, setResetPasswordValue] = useState("");
   const [resetPasswordBusy, setResetPasswordBusy] = useState(false);
+
+  // Kalender-tilknytning i barnekonto-skjema
+  const [childCalendarOption, setChildCalendarOption] = useState("none");
+  const [childCalendarName, setChildCalendarName] = useState("");
+
+  // Kalender-tilknytning i invite-skjema
+  const [inviteCalendarOption, setInviteCalendarOption] = useState("none");
+  const [inviteCalendarName, setInviteCalendarName] = useState("");
+
+  // Endre eier på kalender (inline i kalenderlisten)
+  const [editOwnerCalId, setEditOwnerCalId] = useState<string | null>(null);
+  const [editOwnerUserId, setEditOwnerUserId] = useState("");
+  const [editOwnerBusy, setEditOwnerBusy] = useState(false);
+
+  // Endre kalender på bruker (inline i medlemslisten)
+  const [editMemberCalUserId, setEditMemberCalUserId] = useState<string | null>(null);
+  const [editMemberCalId, setEditMemberCalId] = useState("");
+  const [editMemberCalBusy, setEditMemberCalBusy] = useState(false);
 
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
@@ -280,7 +300,13 @@ async function saveCalendarName(calendarId: string) {
     const r = await fetch("/api/admin/create-child", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ display_name: childName, username: childUsername, password: childPassword }),
+      body: JSON.stringify({
+        display_name: childName,
+        username: childUsername,
+        password: childPassword,
+        calendarOption: childCalendarOption,
+        calendarName: childCalendarName || childName,
+      }),
     });
 
     const j = await r.json().catch(() => ({}));
@@ -292,10 +318,14 @@ async function saveCalendarName(calendarId: string) {
     }
 
     setMembers((prev) => [...prev, j.member]);
+    // Oppdater kalender-listen hvis ny kalender ble opprettet
+    if (j.member?.calendar) await loadCalendars();
     setCreateChildSuccess(`Konto opprettet! Brukernavn: ${j.member.username}`);
     setChildName("");
     setChildUsername("");
     setChildPassword("");
+    setChildCalendarOption("none");
+    setChildCalendarName("");
   }
 
   async function resetChildPassword(userId: string) {
@@ -357,7 +387,12 @@ async function saveCalendarName(calendarId: string) {
     const r = await fetch("/api/admin/invites/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: inviteEmail, role: inviteRole }),
+      body: JSON.stringify({
+        email: inviteEmail,
+        role: inviteRole,
+        calendarOption: inviteCalendarOption,
+        calendarName: inviteCalendarName,
+      }),
     });
 
     const j = await r.json().catch(() => ({}));
@@ -375,7 +410,52 @@ async function saveCalendarName(calendarId: string) {
     }
 
     setInviteEmail("");
+    setInviteCalendarOption("none");
+    setInviteCalendarName("");
+    if (inviteCalendarOption === "new") await loadCalendars();
     await loadInvites();
+  }
+
+  async function setCalendarOwner(calendarId: string, userId: string | null) {
+    setEditOwnerBusy(true);
+    const r = await fetch("/api/admin/calendars/set-owner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId, userId }),
+    });
+    setEditOwnerBusy(false);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      setError(j?.error ?? "Kunne ikke endre eier");
+      return;
+    }
+    setCalendars((prev) => prev.map((c) => c.id === calendarId ? { ...c, owner_user_id: userId } : c));
+    setMembers((prev) => prev.map((m) => {
+      if (userId && m.user_id === userId) return { ...m, calendar: { id: calendarId, summary: calendars.find(c => c.id === calendarId)?.summary ?? "" } };
+      if (m.calendar?.id === calendarId) return { ...m, calendar: null };
+      return m;
+    }));
+    setEditOwnerCalId(null);
+    setEditOwnerUserId("");
+  }
+
+  async function setMemberCalendar(userId: string, calendarId: string | null) {
+    setEditMemberCalBusy(true);
+    const r = await fetch("/api/admin/calendars/set-owner", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ calendarId: calendarId ?? editMemberCalId, userId: calendarId === null ? null : userId }),
+    });
+    setEditMemberCalBusy(false);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      setError(j?.error ?? "Kunne ikke endre kalender");
+      return;
+    }
+    // Reloader for å få konsistent state
+    await Promise.all([loadMembers(), loadCalendars()]);
+    setEditMemberCalUserId(null);
+    setEditMemberCalId("");
   }
 
   async function copy(text: string) {
@@ -469,6 +549,29 @@ async function saveCalendarName(calendarId: string) {
             <option value="admin">Admin</option>
           </select>
         </label>
+
+        <label style={{ display: "grid", gap: 6 }}>
+          Kalender
+          <select value={inviteCalendarOption} onChange={(e) => { setInviteCalendarOption(e.target.value); setInviteCalendarName(""); }} style={{ padding: 10, minWidth: 200 }}>
+            <option value="none">Ingen kalender</option>
+            <option value="new">Opprett ny kalender</option>
+            {calendars.map((c) => (
+              <option key={c.id} value={c.id}>{c.summary}</option>
+            ))}
+          </select>
+        </label>
+
+        {inviteCalendarOption === "new" && (
+          <label style={{ display: "grid", gap: 6 }}>
+            Kalendernavn
+            <input
+              value={inviteCalendarName}
+              onChange={(e) => setInviteCalendarName(e.target.value)}
+              placeholder="F.eks. Martine"
+              style={{ padding: 10, minWidth: 160 }}
+            />
+          </label>
+        )}
 
         <button type="submit" disabled={inviteBusy} style={{ padding: 10 }}>
           {inviteBusy ? "Oppretter…" : "Opprett invitasjon"}
@@ -602,6 +705,29 @@ async function saveCalendarName(calendarId: string) {
           />
         </label>
 
+        <label style={{ display: "grid", gap: 6 }}>
+          Kalender
+          <select value={childCalendarOption} onChange={(e) => { setChildCalendarOption(e.target.value); setChildCalendarName(""); }} style={{ padding: 10, minWidth: 200 }}>
+            <option value="none">Ingen kalender</option>
+            <option value="new">Opprett ny kalender</option>
+            {calendars.map((c) => (
+              <option key={c.id} value={c.id}>{c.summary}</option>
+            ))}
+          </select>
+        </label>
+
+        {childCalendarOption === "new" && (
+          <label style={{ display: "grid", gap: 6 }}>
+            Kalendernavn (tomt = barnets navn)
+            <input
+              value={childCalendarName}
+              onChange={(e) => setChildCalendarName(e.target.value)}
+              placeholder={childName || "F.eks. Ola"}
+              style={{ padding: 10, minWidth: 160 }}
+            />
+          </label>
+        )}
+
         <button type="submit" disabled={createChildBusy} style={{ padding: 10 }}>
           {createChildBusy ? "Oppretter…" : "Opprett barnekonto"}
         </button>
@@ -654,6 +780,7 @@ async function saveCalendarName(calendarId: string) {
               <tr>
                 <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Navn</th>
                 <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Prioritet</th>
+                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Eier</th>
                 <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>ID</th>
                 <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Opprettet</th>
                 <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
@@ -763,6 +890,39 @@ async function saveCalendarName(calendarId: string) {
 
                     </td>
 
+                    {/* Eier */}
+                    <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                      {editOwnerCalId === c.id ? (
+                        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                          <select
+                            value={editOwnerUserId}
+                            onChange={(e) => setEditOwnerUserId(e.target.value)}
+                            style={{ padding: 6 }}
+                          >
+                            <option value="">Ingen</option>
+                            {members.map((m) => (
+                              <option key={m.user_id} value={m.user_id}>
+                                {m.display_name ?? m.email ?? m.user_id}
+                              </option>
+                            ))}
+                          </select>
+                          <button onClick={() => setCalendarOwner(c.id, editOwnerUserId || null)} disabled={editOwnerBusy} style={{ padding: 6 }}>
+                            {editOwnerBusy ? "…" : "Lagre"}
+                          </button>
+                          <button onClick={() => { setEditOwnerCalId(null); setEditOwnerUserId(""); }} style={{ padding: 6 }}>Avbryt</button>
+                        </span>
+                      ) : (
+                        <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                          <span style={{ fontSize: 13 }}>
+                            {c.owner_user_id
+                              ? (members.find((m) => m.user_id === c.owner_user_id)?.display_name ?? "—")
+                              : <span style={{ opacity: 0.5 }}>Ingen</span>}
+                          </span>
+                          <button onClick={() => { setEditOwnerCalId(c.id); setEditOwnerUserId(c.owner_user_id ?? ""); }} style={{ padding: 4, fontSize: 12 }}>Endre</button>
+                        </span>
+                      )}
+                    </td>
+
                     {/* ID */}
                     <td style={{ padding: 8, borderBottom: "1px solid #222", fontFamily: "monospace" }}>
                       {c.id}
@@ -827,7 +987,7 @@ async function saveCalendarName(calendarId: string) {
 
               {!calendars.length && (
                 <tr>
-                  <td colSpan={5} style={{ padding: 8, opacity: 0.8 }}>
+                  <td colSpan={6} style={{ padding: 8, opacity: 0.8 }}>
                     Ingen kalendere ennå.
                   </td>
                 </tr>
@@ -847,6 +1007,7 @@ async function saveCalendarName(calendarId: string) {
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Navn</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post / Brukernavn</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Kalender</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
             </tr>
           </thead>
@@ -874,6 +1035,50 @@ async function saveCalendarName(calendarId: string) {
                     <option value="member">Medlem</option>
                   </select>
                   {busyId === m.user_id && <span style={{ marginLeft: 8 }}>…</span>}
+                </td>
+                {/* Kalender */}
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  {editMemberCalUserId === m.user_id ? (
+                    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      <select
+                        value={editMemberCalId}
+                        onChange={(e) => setEditMemberCalId(e.target.value)}
+                        style={{ padding: 6 }}
+                      >
+                        <option value="">Ingen</option>
+                        {calendars.map((c) => (
+                          <option key={c.id} value={c.id}>{c.summary}</option>
+                        ))}
+                      </select>
+                      <button
+                        onClick={() => setMemberCalendar(m.user_id, editMemberCalId || null)}
+                        disabled={editMemberCalBusy}
+                        style={{ padding: 6 }}
+                      >
+                        {editMemberCalBusy ? "…" : "Lagre"}
+                      </button>
+                      <button
+                        onClick={() => { setEditMemberCalUserId(null); setEditMemberCalId(""); }}
+                        style={{ padding: 6 }}
+                      >
+                        Avbryt
+                      </button>
+                    </span>
+                  ) : (
+                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                      <span style={{ fontSize: 13 }}>
+                        {m.calendar
+                          ? m.calendar.summary
+                          : <span style={{ opacity: 0.5 }}>Ingen</span>}
+                      </span>
+                      <button
+                        onClick={() => { setEditMemberCalUserId(m.user_id); setEditMemberCalId(m.calendar?.id ?? ""); }}
+                        style={{ padding: 4, fontSize: 12 }}
+                      >
+                        Endre
+                      </button>
+                    </span>
+                  )}
                 </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
                   {m.username && (
@@ -916,7 +1121,7 @@ async function saveCalendarName(calendarId: string) {
 
             {!members.length && (
               <tr>
-                <td colSpan={4} style={{ padding: 8, opacity: 0.8 }}>
+                <td colSpan={5} style={{ padding: 8, opacity: 0.8 }}>
                   Ingen medlemmer funnet.
                 </td>
               </tr>

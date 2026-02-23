@@ -18,7 +18,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("calendars")
-    .select("id, summary, created_at, sort_order")
+    .select("id, summary, created_at, sort_order, owner_user_id")
     .eq("family_id", me.family_id)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });

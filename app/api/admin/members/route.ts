@@ -1,6 +1,7 @@
 // app/api/admin/members/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
   const supabase = createSupabaseServerClient();
@@ -47,6 +48,23 @@ export async function GET() {
     }
   }
 
+  // Hent kalendere med owner_user_id for denne familien
+  const adminClient = createSupabaseAdminClient();
+  let calendarByUserId: Record<string, { id: string; summary: string }> = {};
+  if (userIds.length) {
+    const { data: cals } = await adminClient
+      .from("calendars")
+      .select("id, summary, owner_user_id")
+      .eq("family_id", familyId)
+      .not("owner_user_id", "is", null);
+
+    if (cals) {
+      for (const c of cals) {
+        if (c.owner_user_id) calendarByUserId[c.owner_user_id] = { id: c.id, summary: c.summary };
+      }
+    }
+  }
+
   const out = (members ?? []).map((m) => {
     const p = profilesById[m.user_id];
     return {
@@ -57,6 +75,7 @@ export async function GET() {
       display_name: p?.display_name ?? null,
       username: p?.username ?? null,
       name: p?.full_name ?? p?.name ?? null,
+      calendar: calendarByUserId[m.user_id] ?? null,
     };
   });
 
