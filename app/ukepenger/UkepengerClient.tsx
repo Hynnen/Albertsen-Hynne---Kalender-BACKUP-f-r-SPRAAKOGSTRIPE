@@ -252,11 +252,11 @@ export default function UkepengerClient() {
   }
 
   // -------- FORELDRE: tildel oppgave --------
-  function openAssignModal(templateId?: string) {
+  function openAssignModal(templateId?: string, childId?: string) {
     const tpl = templates.find((t) => t.id === templateId);
     setAssignTitle(tpl?.title ?? "");
     setAssignValue(tpl ? String(tpl.default_value) : "");
-    setAssignTo(children[0]?.user_id ?? "");
+    setAssignTo(childId ?? children[0]?.user_id ?? "");
     setAssignFromTemplate(templateId ?? "");
     setShowAssignModal(true);
   }
@@ -439,7 +439,7 @@ export default function UkepengerClient() {
                       </div>
                     </div>
                     <button
-                      onClick={() => openAssignModal()}
+                      onClick={() => openAssignModal(undefined, child.user_id)}
                       style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
                     >
                       + Gi oppgave
