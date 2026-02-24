@@ -1019,7 +1019,7 @@ async function saveCalendarName(calendarId: string) {
                 </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
                   {m.username
-                    ? <span style={{ fontFamily: "monospace" }}>@{m.username}</span>
+                    ? <span style={{ fontFamily: "monospace" }}>{m.username}</span>
                     : (m.email ?? <span style={{ opacity: 0.7 }}>—</span>)}
                 </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>

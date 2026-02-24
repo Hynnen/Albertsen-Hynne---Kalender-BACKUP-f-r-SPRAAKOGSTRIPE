@@ -51,9 +51,10 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
     setError(null);
     setInfo(null);
 
-    // Slå opp intern e-post fra brukernavn
+    // Slå opp intern e-post fra brukernavn (strip eventuell @ i starten)
+    const cleanUsername = username.trim().replace(/^@+/, "").toLowerCase();
     const res = await fetch(
-      `/api/auth/lookup-username?username=${encodeURIComponent(username.trim().toLowerCase())}`
+      `/api/auth/lookup-username?username=${encodeURIComponent(cleanUsername)}`
     );
 
     if (!res.ok) {
