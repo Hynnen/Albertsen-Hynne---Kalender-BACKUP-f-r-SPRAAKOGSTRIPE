@@ -20,6 +20,7 @@ type Member = {
   email: string | null;
   display_name?: string | null;
   username?: string | null;
+  vipps_number?: string | null;
   calendar?: { id: string; summary: string } | null;
 };
 
@@ -81,6 +82,11 @@ export default function AdminPanel() {
   const [editMemberCalUserId, setEditMemberCalUserId] = useState<string | null>(null);
   const [editMemberCalId, setEditMemberCalId] = useState("");
   const [editMemberCalBusy, setEditMemberCalBusy] = useState(false);
+
+  // Endre Vipps-nummer på bruker (inline i medlemslisten)
+  const [editVippsUserId, setEditVippsUserId] = useState<string | null>(null);
+  const [editVippsValue, setEditVippsValue] = useState("");
+  const [editVippsBusy, setEditVippsBusy] = useState(false);
 
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
@@ -437,6 +443,24 @@ async function saveCalendarName(calendarId: string) {
     }));
     setEditOwnerCalId(null);
     setEditOwnerUserId("");
+  }
+
+  async function saveVippsNumber(userId: string) {
+    setEditVippsBusy(true);
+    const r = await fetch("/api/admin/members/set-vipps", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, vippsNumber: editVippsValue }),
+    });
+    setEditVippsBusy(false);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      setError(j?.error ?? "Kunne ikke lagre Vipps-nummer");
+      return;
+    }
+    setMembers((prev) => prev.map((m) => m.user_id === userId ? { ...m, vipps_number: editVippsValue || null } : m));
+    setEditVippsUserId(null);
+    setEditVippsValue("");
   }
 
   async function setMemberCalendar(userId: string, calendarId: string | null) {
@@ -1008,6 +1032,7 @@ async function saveCalendarName(calendarId: string) {
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post / Brukernavn</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Kalender</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Vipps</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
             </tr>
           </thead>
@@ -1080,6 +1105,35 @@ async function saveCalendarName(calendarId: string) {
                     </span>
                   )}
                 </td>
+                {/* Vipps */}
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  {editVippsUserId === m.user_id ? (
+                    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                      <input
+                        type="tel"
+                        value={editVippsValue}
+                        onChange={(e) => setEditVippsValue(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                        placeholder="12345678"
+                        maxLength={8}
+                        style={{ padding: 6, width: 100 }}
+                        autoFocus
+                      />
+                      <button onClick={() => saveVippsNumber(m.user_id)} disabled={editVippsBusy} style={{ padding: 6 }}>
+                        {editVippsBusy ? "…" : "Lagre"}
+                      </button>
+                      <button onClick={() => { setEditVippsUserId(null); setEditVippsValue(""); }} style={{ padding: 6 }}>Avbryt</button>
+                    </span>
+                  ) : (
+                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                      <span style={{ fontSize: 13, fontFamily: "monospace" }}>
+                        {m.vipps_number ?? <span style={{ opacity: 0.4, fontFamily: "inherit" }}>—</span>}
+                      </span>
+                      <button onClick={() => { setEditVippsUserId(m.user_id); setEditVippsValue(m.vipps_number ?? ""); }} style={{ padding: 4, fontSize: 12 }}>
+                        Endre
+                      </button>
+                    </span>
+                  )}
+                </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
                   {m.username && (
                     resetPasswordId === m.user_id ? (
@@ -1121,7 +1175,7 @@ async function saveCalendarName(calendarId: string) {
 
             {!members.length && (
               <tr>
-                <td colSpan={5} style={{ padding: 8, opacity: 0.8 }}>
+                <td colSpan={6} style={{ padding: 8, opacity: 0.8 }}>
                   Ingen medlemmer funnet.
                 </td>
               </tr>

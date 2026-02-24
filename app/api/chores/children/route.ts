@@ -35,18 +35,22 @@ export async function GET() {
 
   const childIds = childMembers.map((m: { user_id: string }) => m.user_id);
 
-  // Hent display_name fra profiles
+  // Hent display_name + vipps_number fra profiles
   const { data: profiles } = await admin
     .from("profiles")
-    .select("id, display_name")
+    .select("id, display_name, vipps_number")
     .in("id", childIds);
 
-  const profileMap = new Map((profiles ?? []).map((p: { id: string; display_name: string | null }) => [p.id, p.display_name]));
+  const profileMap = new Map((profiles ?? []).map((p: { id: string; display_name: string | null; vipps_number: string | null }) => [p.id, p]));
 
-  const children = childIds.map((id: string) => ({
-    user_id: id,
-    display_name: (profileMap.get(id) as string | undefined) ?? "Ukjent",
-  }));
+  const children = childIds.map((id: string) => {
+    const p = profileMap.get(id);
+    return {
+      user_id: id,
+      display_name: p?.display_name ?? "Ukjent",
+      vipps_number: p?.vipps_number ?? null,
+    };
+  });
 
   return NextResponse.json(children);
 }

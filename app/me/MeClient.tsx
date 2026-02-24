@@ -35,6 +35,8 @@ export default function MeClient() {
   const [cals, setCals] = useState<Cal[]>([]);
   const [email, setEmail] = useState<string>("");
   const [displayName, setDisplayName] = useState("");
+  const [vippsNumber, setVippsNumber] = useState("");
+  const [savingVipps, setSavingVipps] = useState(false);
   const [pw1, setPw1] = useState("");
   const [pw2, setPw2] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -72,10 +74,11 @@ export default function MeClient() {
         await loadCalendars();
         const { data: prof } = await sb
           .from("profiles")
-          .select("display_name")
+          .select("display_name, vipps_number")
           .eq("id", u.id)
           .maybeSingle();
         setDisplayName((prof?.display_name ?? "").toString());
+        setVippsNumber((prof?.vipps_number ?? "").toString());
       } else {
         setCals([]);
         setDisplayName("");
@@ -136,6 +139,20 @@ export default function MeClient() {
     setSavingName(false);
     if (!r.ok) return setErr(j?.error ?? "Kunne ikke lagre navn.");
     setMsg("Navn lagret.");
+  }
+
+  async function saveVipps() {
+    setErr(null); setMsg(null);
+    setSavingVipps(true);
+    const r = await fetch("/api/me/update-vipps", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ vippsNumber }),
+    });
+    const j = await r.json().catch(() => ({}));
+    setSavingVipps(false);
+    if (!r.ok) return setErr(j?.error ?? "Kunne ikke lagre Vipps-nummer.");
+    setMsg("Vipps-nummer lagret.");
   }
 
   async function savePassword() {
@@ -264,6 +281,25 @@ export default function MeClient() {
             style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
           >
             {savingName ? <><Spinner /> Lagrer…</> : "Lagre navn"}
+          </button>
+
+          <label style={{ display: "grid", gap: 6, marginTop: 8 }}>
+            Vipps-nummer (8 sifre)
+            <input
+              type="tel"
+              value={vippsNumber}
+              onChange={(e) => setVippsNumber(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              placeholder="12345678"
+              maxLength={8}
+              style={{ padding: 10 }}
+            />
+          </label>
+          <button
+            onClick={saveVipps}
+            disabled={savingVipps}
+            style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
+          >
+            {savingVipps ? <><Spinner /> Lagrer…</> : "Lagre Vipps-nummer"}
           </button>
 
           {/* Passord */}

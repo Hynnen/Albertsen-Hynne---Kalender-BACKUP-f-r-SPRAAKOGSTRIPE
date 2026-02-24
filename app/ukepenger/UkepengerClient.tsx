@@ -30,6 +30,17 @@ type ChoreAssignment = {
 type Child = {
   user_id: string;
   display_name: string;
+  vipps_number?: string | null;
+};
+
+type Payment = {
+  id: string;
+  child_id: string;
+  paid_by: string;
+  amount: number;
+  method: "vipps" | "cash" | "other";
+  note: string | null;
+  paid_at: string;
 };
 
 type Tab = "tasks" | "templates";
@@ -160,6 +171,14 @@ export default function UkepengerClient() {
   const [requireVerification, setRequireVerification] = useState(true);
   const [settingsBusy, setSettingsBusy] = useState(false);
 
+  // --- Utbetaling ---
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [payoutChild, setPayoutChild] = useState<Child | null>(null);
+  const [payoutAmount, setPayoutAmount] = useState("");
+  const [payoutMethod, setPayoutMethod] = useState<"vipps" | "cash" | "other">("cash");
+  const [payoutNote, setPayoutNote] = useState("");
+  const [payoutBusy, setPayoutBusy] = useState(false);
+
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
 
@@ -223,6 +242,15 @@ export default function UkepengerClient() {
     fetch("/api/chores/assignments")
       .then((r) => r.ok ? r.json() : [])
       .then(setAllAssignments)
+      .catch(() => {});
+  }, [authed]);
+
+  // --- Last utbetalinger ---
+  useEffect(() => {
+    if (!authed) return;
+    fetch("/api/chores/payments")
+      .then((r) => r.ok ? r.json() : [])
+      .then(setPayments)
       .catch(() => {});
   }, [authed]);
 
@@ -392,6 +420,49 @@ export default function UkepengerClient() {
       .reduce((s, a) => s + a.value, 0);
   }
 
+  function totalPaid(childId: string): number {
+    return payments
+      .filter((p) => p.child_id === childId)
+      .reduce((s, p) => s + p.amount, 0);
+  }
+
+  function remainingBalance(childId: string): number {
+    return Math.max(0, totalEarned(childId) - totalPaid(childId));
+  }
+
+  // --- Registrer utbetaling ---
+  function openPayoutModal(child: Child) {
+    const balance = remainingBalance(child.user_id);
+    setPayoutChild(child);
+    setPayoutAmount(balance > 0 ? String(Math.round(balance)) : "");
+    setPayoutMethod("cash");
+    setPayoutNote("");
+  }
+
+  async function submitPayout(e: React.FormEvent) {
+    e.preventDefault();
+    if (!payoutChild) return;
+    const amount = parseFloat(payoutAmount);
+    if (isNaN(amount) || amount <= 0) return;
+    setPayoutBusy(true);
+    const res = await fetch("/api/chores/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        child_id: payoutChild.user_id,
+        amount,
+        method: payoutMethod,
+        note: payoutNote.trim() || null,
+      }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setPayments((prev) => [j.payment, ...prev]);
+      setPayoutChild(null);
+    }
+    setPayoutBusy(false);
+  }
+
   // -------- RENDER --------
   if (authed === null) {
     return (
@@ -511,24 +582,64 @@ export default function UkepengerClient() {
               const total = totalEarned(child.user_id);
               const pending = pendingThisWeek(child.user_id);
 
+              const paid = totalPaid(child.user_id);
+              const remaining = remainingBalance(child.user_id);
+
               return (
                 <div key={child.user_id} style={card}>
                   {/* Barn-header med saldo */}
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 16 }}>{child.display_name}</div>
                       <div style={{ display: "flex", gap: 12, marginTop: 4, flexWrap: "wrap" }}>
                         <span style={{ fontSize: 13, color: ACCENT }}>Tjent denne uken: {thisWeek.toFixed(0)} kr</span>
                         {pending > 0 && <span style={{ fontSize: 13, color: WARN }}>Venter godkjenning: {pending.toFixed(0)} kr</span>}
-                        <span style={{ fontSize: 13, opacity: 0.6 }}>Totalt: {total.toFixed(0)} kr</span>
+                        <span style={{ fontSize: 13, opacity: 0.6 }}>Totalt tjent: {total.toFixed(0)} kr</span>
+                        {paid > 0 && <span style={{ fontSize: 13, opacity: 0.6 }}>Utbetalt: {paid.toFixed(0)} kr</span>}
+                        {remaining > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: WARN }}>Tilgode: {remaining.toFixed(0)} kr</span>}
                       </div>
                     </div>
-                    <button
-                      onClick={() => openAssignModal(undefined, child.user_id)}
-                      style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
-                    >
-                      + Gi oppgave
-                    </button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
+                      <button
+                        onClick={() => openAssignModal(undefined, child.user_id)}
+                        style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                      >
+                        + Gi oppgave
+                      </button>
+                      {remaining > 0 && (
+                        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                          {child.vipps_number && (
+                            <a
+                              href="vipps://"
+                              title={`Åpne Vipps – Vipps-nr: ${child.vipps_number}`}
+                              onClick={() => {
+                                navigator.clipboard.writeText(child.vipps_number!).catch(() => {});
+                              }}
+                              style={{
+                                ...btnAccent,
+                                fontSize: 12,
+                                padding: "5px 10px",
+                                textDecoration: "none",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 5,
+                              }}
+                            >
+                              💸 Vipps {remaining.toFixed(0)} kr
+                            </a>
+                          )}
+                          <button
+                            onClick={() => openPayoutModal(child)}
+                            style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                          >
+                            💵 Registrer utbetaling
+                          </button>
+                        </div>
+                      )}
+                      {remaining === 0 && total > 0 && (
+                        <span style={{ fontSize: 12, opacity: 0.5 }}>Ingen tilgode</span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Oppgaveliste */}
@@ -690,6 +801,22 @@ export default function UkepengerClient() {
                   {userId ? totalEarned(userId).toFixed(0) : "0"} kr
                 </div>
               </div>
+              {userId && totalPaid(userId) > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>Utbetalt</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, opacity: 0.6 }}>
+                    {totalPaid(userId).toFixed(0)} kr
+                  </div>
+                </div>
+              )}
+              {userId && remainingBalance(userId) > 0 && (
+                <div>
+                  <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 2 }}>Tilgode</div>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: WARN }}>
+                    {remainingBalance(userId).toFixed(0)} kr
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -755,6 +882,68 @@ export default function UkepengerClient() {
       {/* Fallback for member-rolle */}
       {role === "member" && (
         <p style={{ opacity: 0.6 }}>Du har ikke tilgang til ukepenger-funksjonen. Kontakt en admin for å få tildelt rollen «Foreldre» eller «Barn».</p>
+      )}
+
+      {/* ======== MODAL: Registrer utbetaling ======== */}
+      {payoutChild && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setPayoutChild(null); }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "90%" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Registrer utbetaling</div>
+            <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16 }}>til {payoutChild.display_name}</div>
+            <form onSubmit={submitPayout} style={{ display: "grid", gap: 12 }}>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Beløp (kr)</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={payoutAmount}
+                  onChange={(e) => setPayoutAmount(e.target.value)}
+                  placeholder="0"
+                  style={inputStyle}
+                  required
+                  autoFocus
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Betalingsmåte</span>
+                <select
+                  value={payoutMethod}
+                  onChange={(e) => setPayoutMethod(e.target.value as "vipps" | "cash" | "other")}
+                  style={inputStyle}
+                >
+                  <option value="cash">💵 Kontant</option>
+                  <option value="vipps">📱 Vipps</option>
+                  <option value="other">📌 Annen måte</option>
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Merknad (valgfritt)</span>
+                <input
+                  value={payoutNote}
+                  onChange={(e) => setPayoutNote(e.target.value)}
+                  placeholder="f.eks. for uke 8"
+                  style={inputStyle}
+                />
+              </label>
+              {payoutMethod === "vipps" && payoutChild.vipps_number && (
+                <div style={{ fontSize: 12, padding: "8px 10px", borderRadius: 8, background: BG3, border: `1px solid ${BORDER}` }}>
+                  Vipps-nummer: <strong>{payoutChild.vipps_number}</strong>
+                  <a href="vipps://" style={{ marginLeft: 10, color: ACCENT, fontSize: 12 }}>Åpne Vipps →</a>
+                </div>
+              )}
+              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                <button type="submit" disabled={payoutBusy} style={btnAccent}>
+                  {payoutBusy ? "Lagrer…" : "Registrer"}
+                </button>
+                <button type="button" onClick={() => setPayoutChild(null)} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ======== MODAL: Tildel oppgave ======== */}
