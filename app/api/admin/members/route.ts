@@ -53,10 +53,19 @@ export async function GET() {
   // Hent display_name, username og vipps_number fra profiles (uten email-kolonne)
   let profilesById: Record<string, any> = {};
   if (userIds.length) {
-    const { data: profiles } = await adminClient
+    let { data: profiles, error: profileErr } = await adminClient
       .from("profiles")
       .select("id, display_name, username, vipps_number")
       .in("id", userIds);
+
+    if (profileErr) {
+      // vipps_number-kolonnen mangler kanskje – prøv uten den
+      const { data: fallback } = await adminClient
+        .from("profiles")
+        .select("id, display_name, username")
+        .in("id", userIds);
+      profiles = fallback as typeof profiles;
+    }
 
     if (profiles) {
       profilesById = Object.fromEntries(profiles.map((p: any) => [p.id, p]));

@@ -36,12 +36,21 @@ export async function GET() {
   const childIds = childMembers.map((m: { user_id: string }) => m.user_id);
 
   // Hent display_name + vipps_number fra profiles
-  const { data: profiles } = await admin
+  let { data: profiles, error: profileErr } = await admin
     .from("profiles")
     .select("id, display_name, vipps_number")
     .in("id", childIds);
 
-  const profileMap = new Map((profiles ?? []).map((p: { id: string; display_name: string | null; vipps_number: string | null }) => [p.id, p]));
+  if (profileErr) {
+    // vipps_number-kolonnen mangler kanskje – prøv uten den
+    const { data: fallback } = await admin
+      .from("profiles")
+      .select("id, display_name")
+      .in("id", childIds);
+    profiles = fallback as typeof profiles;
+  }
+
+  const profileMap = new Map((profiles ?? []).map((p: { id: string; display_name: string | null; vipps_number?: string | null }) => [p.id, p]));
 
   // Fallback via auth.users (én samlet listUsers-kall i stedet for N getUserById)
   const missingIds = childIds.filter((id) => !profileMap.get(id)?.display_name);
