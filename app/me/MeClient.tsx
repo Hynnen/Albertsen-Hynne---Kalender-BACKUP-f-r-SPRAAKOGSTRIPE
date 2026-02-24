@@ -54,37 +54,40 @@ export default function MeClient() {
   const [fullHeaderBgDraft, setFullHeaderBgDraft] = useState("#17211d");
   const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
   const [calColorDraft, setCalColorDraft] = useState<Record<string, string>>({});
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    (async () => {
-      const sb = supabaseBrowser;
-      const { data } = await sb.auth.getUser();
-      const u = data.user;
-      setEmail(u?.email ?? "");
+  async function loadAll() {
+    setRefreshing(true);
+    const sb = supabaseBrowser;
+    const { data } = await sb.auth.getUser();
+    const u = data.user;
+    setEmail(u?.email ?? "");
 
-      const adminRes = await fetch("/api/admin/family");
-      setIsAdmin(adminRes.ok);
+    const adminRes = await fetch("/api/admin/family");
+    setIsAdmin(adminRes.ok);
 
-      const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
-      const pj = await pr.json().catch(() => ({}));
-      setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
-      setFullHeaderBgDraft(pj.fullcalendarHeaderBg ?? "#17211d");
+    const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
+    const pj = await pr.json().catch(() => ({}));
+    setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
+    setFullHeaderBgDraft(pj.fullcalendarHeaderBg ?? "#17211d");
 
-      if (u?.id) {
-        await loadCalendars();
-        const { data: prof } = await sb
-          .from("profiles")
-          .select("display_name, vipps_number")
-          .eq("id", u.id)
-          .maybeSingle();
-        setDisplayName((prof?.display_name ?? "").toString());
-        setVippsNumber((prof?.vipps_number ?? "").toString());
-      } else {
-        setCals([]);
-        setDisplayName("");
-      }
-    })();
-  }, []);
+    if (u?.id) {
+      await loadCalendars();
+      const { data: prof } = await sb
+        .from("profiles")
+        .select("display_name, vipps_number")
+        .eq("id", u.id)
+        .maybeSingle();
+      setDisplayName((prof?.display_name ?? "").toString());
+      setVippsNumber((prof?.vipps_number ?? "").toString());
+    } else {
+      setCals([]);
+      setDisplayName("");
+    }
+    setRefreshing(false);
+  }
+
+  useEffect(() => { loadAll(); }, []);
 
   async function loadCalendars() {
     const r = await fetch("/api/calendars", { credentials: "include" });
@@ -249,6 +252,14 @@ export default function MeClient() {
               Admin
             </a>
           )}
+          <button
+            onClick={loadAll}
+            disabled={refreshing}
+            title="Oppdater"
+            style={{ display: "inline-flex", alignItems: "center", padding: "7px 12px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer", fontSize: 16, opacity: refreshing ? 0.5 : 1 }}
+          >
+            {refreshing ? "…" : "↻"}
+          </button>
         </div>
 
         <h1 style={{ marginTop: 0 }}>Min side</h1>

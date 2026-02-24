@@ -498,7 +498,7 @@ async function saveCalendarName(calendarId: string) {
 
   return (
   <div style={{ padding: 16, maxWidth: 980, margin: "0 auto" }}>
-    <div style={{ marginBottom: 16 }}>
+    <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
       <a
         href="/"
         style={{
@@ -516,6 +516,13 @@ async function saveCalendarName(calendarId: string) {
       >
         ← Tilbake til kalender
       </a>
+      <button
+        onClick={loadAll}
+        title="Oppdater alt"
+        style={{ padding: "8px 12px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer", fontSize: 16 }}
+      >
+        ↻
+      </button>
     </div>
     <h1>Admin</h1>
     <div style={{ marginTop: 10, padding: 12, border: "1px solid #333", borderRadius: 12 }}>

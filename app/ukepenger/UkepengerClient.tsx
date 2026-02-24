@@ -152,6 +152,7 @@ export default function UkepengerClient() {
   const [assignments, setAssignments] = useState<ChoreAssignment[]>([]);
   const [allAssignments, setAllAssignments] = useState<ChoreAssignment[]>([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const [tab, setTab] = useState<Tab>("tasks");
 
@@ -261,6 +262,18 @@ export default function UkepengerClient() {
     const res = await fetch(`/api/chores/assignments?week_start=${ws}`);
     if (res.ok) setAssignments(await res.json());
     setLoading(false);
+  }
+
+  async function refreshAll() {
+    setRefreshing(true);
+    await Promise.all([
+      fetch("/api/chores/children").then((r) => r.ok ? r.json() : []).then(setChildren).catch(() => {}),
+      fetch("/api/chores/templates").then((r) => r.ok ? r.json() : []).then(setTemplates).catch(() => {}),
+      fetch("/api/chores/assignments").then((r) => r.ok ? r.json() : []).then(setAllAssignments).catch(() => {}),
+      fetch("/api/chores/payments").then((r) => r.ok ? r.json() : []).then(setPayments).catch(() => {}),
+      loadAssignments(weekStartStr),
+    ]);
+    setRefreshing(false);
   }
 
   // -------- FORELDRE: legg til mal --------
@@ -516,6 +529,14 @@ export default function UkepengerClient() {
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, borderBottom: `1px solid ${BORDER}`, paddingBottom: 12, flexWrap: "wrap" }}>
         <a href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</a>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, flexGrow: 1 }}>Ukepenger</h1>
+        <button
+          onClick={refreshAll}
+          disabled={refreshing}
+          title="Oppdater"
+          style={{ ...btn, padding: "6px 10px", fontSize: 16, opacity: refreshing ? 0.5 : 1 }}
+        >
+          {refreshing ? "…" : "↻"}
+        </button>
       </div>
 
       {/* FANER (kun foreldre/admin) */}
