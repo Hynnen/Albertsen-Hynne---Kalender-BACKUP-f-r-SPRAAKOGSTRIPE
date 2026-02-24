@@ -34,22 +34,38 @@ export async function GET() {
 
   const userIds = (members ?? []).map((m) => m.user_id);
 
-  // Hent profiler (email/navn) hvis RLS tillater (via policy over)
+  // Bruk adminClient for å omgå RLS på profiles-tabellen
+  const adminClient = createSupabaseAdminClient();
+
   let profilesById: Record<string, any> = {};
   if (userIds.length) {
-    const { data: profiles, error: pErr } = await supabase
+    const { data: profiles } = await adminClient
       .from("profiles")
       .select("id, email, display_name, username, vipps_number")
       .in("id", userIds);
 
-    // Hvis profiles er strammet inn hos deg, kan dette feile – da viser vi bare user_id
-    if (!pErr && profiles) {
+    if (profiles) {
       profilesById = Object.fromEntries(profiles.map((p: any) => [p.id, p]));
+    }
+
+    // Fallback: hent display_name fra auth.users metadata for brukere uten profil
+    const missingIds = userIds.filter((id) => !profilesById[id]?.display_name);
+    if (missingIds.length) {
+      await Promise.all(missingIds.map(async (id) => {
+        const { data: authUser } = await adminClient.auth.admin.getUserById(id);
+        if (authUser?.user) {
+          profilesById[id] = {
+            ...profilesById[id],
+            id,
+            email: authUser.user.email ?? null,
+            display_name: authUser.user.user_metadata?.display_name ?? null,
+          };
+        }
+      }));
     }
   }
 
   // Hent kalendere med owner_user_id for denne familien
-  const adminClient = createSupabaseAdminClient();
   let calendarByUserId: Record<string, { id: string; summary: string }> = {};
   if (userIds.length) {
     const { data: cals } = await adminClient

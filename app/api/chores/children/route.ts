@@ -43,6 +43,21 @@ export async function GET() {
 
   const profileMap = new Map((profiles ?? []).map((p: { id: string; display_name: string | null; vipps_number: string | null }) => [p.id, p]));
 
+  // Fallback: hent display_name fra auth.users metadata for barn uten profil
+  const missingIds = childIds.filter((id) => !profileMap.get(id)?.display_name);
+  if (missingIds.length) {
+    await Promise.all(missingIds.map(async (id) => {
+      const { data: authUser } = await admin.auth.admin.getUserById(id);
+      if (authUser?.user) {
+        profileMap.set(id, {
+          id,
+          display_name: authUser.user.user_metadata?.display_name ?? null,
+          vipps_number: null,
+        });
+      }
+    }));
+  }
+
   const children = childIds.map((id: string) => {
     const p = profileMap.get(id);
     return {
