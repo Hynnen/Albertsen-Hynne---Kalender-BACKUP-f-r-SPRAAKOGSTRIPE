@@ -83,12 +83,18 @@ export async function GET() {
 
   const out = (members ?? []).map((m) => {
     const p = profilesById[m.user_id];
+    const email = p?.email ?? null;
+    // Avled visningsnavn fra e-post hvis display_name ikke er satt
+    // (ikke for syntetiske .intern-adresser til barnkontoer)
+    const derivedName = email && !email.endsWith(".intern")
+      ? email.split("@")[0]
+      : null;
     return {
       user_id: m.user_id,
       role: m.role,
       created_at: m.created_at,
-      email: p?.email ?? null,
-      display_name: p?.display_name ?? null,
+      email,
+      display_name: p?.display_name ?? derivedName ?? null,
       username: p?.username ?? null,
       name: p?.full_name ?? p?.name ?? null,
       vipps_number: p?.vipps_number ?? null,
