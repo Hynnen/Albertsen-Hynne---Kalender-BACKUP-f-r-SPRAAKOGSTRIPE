@@ -17,7 +17,12 @@ export async function middleware(req: NextRequest) {
 
   const isInviteRoute = pathname.startsWith("/accept-invite");
 
-  const isApiRoute = pathname.startsWith("/api");
+  // Public API-ruter som ikke krever innlogging
+  const isPublicApi =
+    pathname === "/api/auth/lookup-username" ||
+    pathname.startsWith("/api/auth/");
+
+  const isApiRoute = pathname.startsWith("/api") && !isPublicApi;
   const isAdminRoute = pathname.startsWith("/admin");
 
   // Next internals
