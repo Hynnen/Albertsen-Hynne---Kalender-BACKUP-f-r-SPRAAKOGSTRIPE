@@ -814,22 +814,12 @@ async function saveCalendarName(calendarId: string) {
             <tbody>
               {calendars.map((c) => {
                 const name = String((c as any).summary ?? (c as any).title ?? "");
-                const isEditing = editCalId === c.id;
 
                 return (
                   <tr key={c.id}>
                     {/* Navn */}
                     <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                      {isEditing ? (
-                        <input
-                          value={editCalSummary}
-                          onChange={(e) => setEditCalSummary(e.target.value)}
-                          style={{ padding: 8, minWidth: 220 }}
-                          autoFocus
-                        />
-                      ) : (
-                        name || <span style={{ opacity: 0.7 }}>—</span>
-                      )}
+                      {name || <span style={{ opacity: 0.7 }}>—</span>}
                     </td>
 
                     {/* Prioritet */}
@@ -916,35 +906,14 @@ async function saveCalendarName(calendarId: string) {
 
                     {/* Eier */}
                     <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                      {editOwnerCalId === c.id ? (
-                        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                          <select
-                            value={editOwnerUserId}
-                            onChange={(e) => setEditOwnerUserId(e.target.value)}
-                            style={{ padding: 6 }}
-                          >
-                            <option value="">Ingen</option>
-                            {members.map((m) => (
-                              <option key={m.user_id} value={m.user_id}>
-                                {m.display_name ?? m.email ?? m.user_id}
-                              </option>
-                            ))}
-                          </select>
-                          <button onClick={() => setCalendarOwner(c.id, editOwnerUserId || null)} disabled={editOwnerBusy} style={{ padding: 6 }}>
-                            {editOwnerBusy ? "…" : "Lagre"}
-                          </button>
-                          <button onClick={() => { setEditOwnerCalId(null); setEditOwnerUserId(""); }} style={{ padding: 6 }}>Avbryt</button>
+                      <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                        <span style={{ fontSize: 13 }}>
+                          {c.owner_user_id
+                            ? (members.find((m) => m.user_id === c.owner_user_id)?.display_name ?? "—")
+                            : <span style={{ opacity: 0.5 }}>Ingen</span>}
                         </span>
-                      ) : (
-                        <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                          <span style={{ fontSize: 13 }}>
-                            {c.owner_user_id
-                              ? (members.find((m) => m.user_id === c.owner_user_id)?.display_name ?? "—")
-                              : <span style={{ opacity: 0.5 }}>Ingen</span>}
-                          </span>
-                          <button onClick={() => { setEditOwnerCalId(c.id); setEditOwnerUserId(c.owner_user_id ?? ""); }} style={{ padding: 4, fontSize: 12 }}>Endre</button>
-                        </span>
-                      )}
+                        <button onClick={() => { setEditOwnerCalId(c.id); setEditOwnerUserId(c.owner_user_id ?? ""); }} style={{ padding: 4, fontSize: 12 }}>Endre</button>
+                      </span>
                     </td>
 
                     {/* ID */}
@@ -959,51 +928,23 @@ async function saveCalendarName(calendarId: string) {
 
                     {/* Handling */}
                     <td style={{ padding: 8, borderBottom: "1px solid #222", display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {isEditing ? (
-                        <>
-                          <button
-                            onClick={() => saveCalendarName(c.id)}
-                            disabled={calBusy}
-                            style={{ padding: 8 }}
-                            type="button"
-                          >
-                            {calBusy ? "Lagrer…" : "Lagre"}
-                          </button>
-
-                          <button
-                            onClick={() => {
-                              setEditCalId(null);
-                              setEditCalSummary("");
-                            }}
-                            disabled={calBusy}
-                            style={{ padding: 8 }}
-                            type="button"
-                          >
-                            Avbryt
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            onClick={() => startEditCalendar(c as any)}
-                            disabled={calBusy}
-                            style={{ padding: 8 }}
-                            type="button"
-                          >
-                            Endre navn
-                          </button>
-
-                          <button
-                            onClick={() => deleteCalendar(c.id, name)}
-                            disabled={calBusy}
-                            style={{ padding: 8 }}
-                            type="button"
-                            title="Slett kalender"
-                          >
-                            Slett
-                          </button>
-                        </>
-                      )}
+                      <button
+                        onClick={() => startEditCalendar(c as any)}
+                        disabled={calBusy}
+                        style={{ padding: 8 }}
+                        type="button"
+                      >
+                        Endre navn
+                      </button>
+                      <button
+                        onClick={() => deleteCalendar(c.id, name)}
+                        disabled={calBusy}
+                        style={{ padding: 8 }}
+                        type="button"
+                        title="Slett kalender"
+                      >
+                        Slett
+                      </button>
                     </td>
                   </tr>
                 );
@@ -1063,111 +1004,39 @@ async function saveCalendarName(calendarId: string) {
                 </td>
                 {/* Kalender */}
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {editMemberCalUserId === m.user_id ? (
-                    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                      <select
-                        value={editMemberCalId}
-                        onChange={(e) => setEditMemberCalId(e.target.value)}
-                        style={{ padding: 6 }}
-                      >
-                        <option value="">Ingen</option>
-                        {calendars.map((c) => (
-                          <option key={c.id} value={c.id}>{c.summary}</option>
-                        ))}
-                      </select>
-                      <button
-                        onClick={() => setMemberCalendar(m.user_id, editMemberCalId || null)}
-                        disabled={editMemberCalBusy}
-                        style={{ padding: 6 }}
-                      >
-                        {editMemberCalBusy ? "…" : "Lagre"}
-                      </button>
-                      <button
-                        onClick={() => { setEditMemberCalUserId(null); setEditMemberCalId(""); }}
-                        style={{ padding: 6 }}
-                      >
-                        Avbryt
-                      </button>
+                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontSize: 13 }}>
+                      {m.calendar
+                        ? m.calendar.summary
+                        : <span style={{ opacity: 0.5 }}>Ingen</span>}
                     </span>
-                  ) : (
-                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ fontSize: 13 }}>
-                        {m.calendar
-                          ? m.calendar.summary
-                          : <span style={{ opacity: 0.5 }}>Ingen</span>}
-                      </span>
-                      <button
-                        onClick={() => { setEditMemberCalUserId(m.user_id); setEditMemberCalId(m.calendar?.id ?? ""); }}
-                        style={{ padding: 4, fontSize: 12 }}
-                      >
-                        Endre
-                      </button>
-                    </span>
-                  )}
+                    <button
+                      onClick={() => { setEditMemberCalUserId(m.user_id); setEditMemberCalId(m.calendar?.id ?? ""); }}
+                      style={{ padding: 4, fontSize: 12 }}
+                    >
+                      Endre
+                    </button>
+                  </span>
                 </td>
                 {/* Vipps */}
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {editVippsUserId === m.user_id ? (
-                    <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                      <input
-                        type="tel"
-                        value={editVippsValue}
-                        onChange={(e) => setEditVippsValue(e.target.value.replace(/\D/g, "").slice(0, 8))}
-                        placeholder="12345678"
-                        maxLength={8}
-                        style={{ padding: 6, width: 100 }}
-                        autoFocus
-                      />
-                      <button onClick={() => saveVippsNumber(m.user_id)} disabled={editVippsBusy} style={{ padding: 6 }}>
-                        {editVippsBusy ? "…" : "Lagre"}
-                      </button>
-                      <button onClick={() => { setEditVippsUserId(null); setEditVippsValue(""); }} style={{ padding: 6 }}>Avbryt</button>
+                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontSize: 13, fontFamily: "monospace" }}>
+                      {m.vipps_number ?? <span style={{ opacity: 0.4, fontFamily: "inherit" }}>—</span>}
                     </span>
-                  ) : (
-                    <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                      <span style={{ fontSize: 13, fontFamily: "monospace" }}>
-                        {m.vipps_number ?? <span style={{ opacity: 0.4, fontFamily: "inherit" }}>—</span>}
-                      </span>
-                      <button onClick={() => { setEditVippsUserId(m.user_id); setEditVippsValue(m.vipps_number ?? ""); }} style={{ padding: 4, fontSize: 12 }}>
-                        Endre
-                      </button>
-                    </span>
-                  )}
+                    <button onClick={() => { setEditVippsUserId(m.user_id); setEditVippsValue(m.vipps_number ?? ""); }} style={{ padding: 4, fontSize: 12 }}>
+                      Endre
+                    </button>
+                  </span>
                 </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
                   {m.username && (
-                    resetPasswordId === m.user_id ? (
-                      <span style={{ display: "inline-flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
-                        <input
-                          type="password"
-                          value={resetPasswordValue}
-                          onChange={(e) => setResetPasswordValue(e.target.value)}
-                          placeholder="Nytt passord"
-                          style={{ padding: 6, minWidth: 130 }}
-                          autoFocus
-                        />
-                        <button
-                          onClick={() => resetChildPassword(m.user_id)}
-                          disabled={resetPasswordBusy || resetPasswordValue.length < 6}
-                          style={{ padding: 6 }}
-                        >
-                          {resetPasswordBusy ? "…" : "Lagre"}
-                        </button>
-                        <button
-                          onClick={() => { setResetPasswordId(null); setResetPasswordValue(""); }}
-                          style={{ padding: 6 }}
-                        >
-                          Avbryt
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        onClick={() => { setResetPasswordId(m.user_id); setResetPasswordValue(""); }}
-                        style={{ padding: 6 }}
-                      >
-                        Sett passord
-                      </button>
-                    )
+                    <button
+                      onClick={() => { setResetPasswordId(m.user_id); setResetPasswordValue(""); }}
+                      style={{ padding: 6 }}
+                    >
+                      Sett passord
+                    </button>
                   )}
                 </td>
               </tr>
@@ -1188,6 +1057,209 @@ async function saveCalendarName(calendarId: string) {
         Oppdater alt
       </button>
     </div>
+
+    {/* MODAL: Endre kalendernavn */}
+    {editCalId && (
+      <div
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+        onClick={(e) => { if (e.target === e.currentTarget) { setEditCalId(null); setEditCalSummary(""); } }}
+      >
+        <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 380, width: "90%" }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: "#e6edf3" }}>Endre kalendernavn</div>
+          <div style={{ display: "grid", gap: 12 }}>
+            <input
+              value={editCalSummary}
+              onChange={(e) => setEditCalSummary(e.target.value)}
+              placeholder="Kalendernavn"
+              style={{ padding: "8px 10px", borderRadius: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", fontSize: 15, width: "100%", boxSizing: "border-box" as const }}
+              autoFocus
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={() => saveCalendarName(editCalId)}
+                disabled={calBusy}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #52b375", background: "#52b375", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              >
+                {calBusy ? "Lagrer…" : "Lagre"}
+              </button>
+              <button
+                onClick={() => { setEditCalId(null); setEditCalSummary(""); }}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* MODAL: Endre eier på kalender */}
+    {editOwnerCalId && (
+      <div
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+        onClick={(e) => { if (e.target === e.currentTarget) { setEditOwnerCalId(null); setEditOwnerUserId(""); } }}
+      >
+        <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 380, width: "90%" }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4, color: "#e6edf3" }}>Endre eier</div>
+          <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16, color: "#e6edf3" }}>
+            {calendars.find((c) => c.id === editOwnerCalId)?.summary ?? ""}
+          </div>
+          <div style={{ display: "grid", gap: 12 }}>
+            <select
+              value={editOwnerUserId}
+              onChange={(e) => setEditOwnerUserId(e.target.value)}
+              style={{ padding: "8px 10px", borderRadius: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", fontSize: 15, width: "100%", boxSizing: "border-box" as const }}
+            >
+              <option value="">Ingen</option>
+              {members.map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {m.display_name ?? m.email ?? m.user_id}
+                </option>
+              ))}
+            </select>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={() => setCalendarOwner(editOwnerCalId, editOwnerUserId || null)}
+                disabled={editOwnerBusy}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #52b375", background: "#52b375", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              >
+                {editOwnerBusy ? "Lagrer…" : "Lagre"}
+              </button>
+              <button
+                onClick={() => { setEditOwnerCalId(null); setEditOwnerUserId(""); }}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* MODAL: Endre kalender for bruker */}
+    {editMemberCalUserId && (
+      <div
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+        onClick={(e) => { if (e.target === e.currentTarget) { setEditMemberCalUserId(null); setEditMemberCalId(""); } }}
+      >
+        <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 380, width: "90%" }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4, color: "#e6edf3" }}>Endre kalender</div>
+          <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16, color: "#e6edf3" }}>
+            {members.find((m) => m.user_id === editMemberCalUserId)?.display_name ?? ""}
+          </div>
+          <div style={{ display: "grid", gap: 12 }}>
+            <select
+              value={editMemberCalId}
+              onChange={(e) => setEditMemberCalId(e.target.value)}
+              style={{ padding: "8px 10px", borderRadius: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", fontSize: 15, width: "100%", boxSizing: "border-box" as const }}
+            >
+              <option value="">Ingen</option>
+              {calendars.map((c) => (
+                <option key={c.id} value={c.id}>{c.summary}</option>
+              ))}
+            </select>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={() => setMemberCalendar(editMemberCalUserId, editMemberCalId || null)}
+                disabled={editMemberCalBusy}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #52b375", background: "#52b375", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              >
+                {editMemberCalBusy ? "Lagrer…" : "Lagre"}
+              </button>
+              <button
+                onClick={() => { setEditMemberCalUserId(null); setEditMemberCalId(""); }}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* MODAL: Nullstill passord */}
+    {resetPasswordId && (
+      <div
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+        onClick={(e) => { if (e.target === e.currentTarget) { setResetPasswordId(null); setResetPasswordValue(""); } }}
+      >
+        <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 360, width: "90%" }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4, color: "#e6edf3" }}>Sett passord</div>
+          <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16, color: "#e6edf3" }}>
+            {members.find((m) => m.user_id === resetPasswordId)?.display_name ?? ""}
+          </div>
+          <div style={{ display: "grid", gap: 12 }}>
+            <input
+              type="password"
+              value={resetPasswordValue}
+              onChange={(e) => setResetPasswordValue(e.target.value)}
+              placeholder="Nytt passord (minst 6 tegn)"
+              style={{ padding: "8px 10px", borderRadius: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", fontSize: 15, width: "100%", boxSizing: "border-box" as const }}
+              autoFocus
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={() => resetChildPassword(resetPasswordId)}
+                disabled={resetPasswordBusy || resetPasswordValue.length < 6}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #52b375", background: "#52b375", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              >
+                {resetPasswordBusy ? "Lagrer…" : "Lagre"}
+              </button>
+              <button
+                onClick={() => { setResetPasswordId(null); setResetPasswordValue(""); }}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* MODAL: Endre Vipps-nummer */}
+    {editVippsUserId && (
+      <div
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+        onClick={(e) => { if (e.target === e.currentTarget) { setEditVippsUserId(null); setEditVippsValue(""); } }}
+      >
+        <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 340, width: "90%" }}>
+          <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4, color: "#e6edf3" }}>Endre Vipps-nummer</div>
+          <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16, color: "#e6edf3" }}>
+            {members.find((m) => m.user_id === editVippsUserId)?.display_name ?? ""}
+          </div>
+          <div style={{ display: "grid", gap: 12 }}>
+            <input
+              type="tel"
+              value={editVippsValue}
+              onChange={(e) => setEditVippsValue(e.target.value.replace(/\D/g, "").slice(0, 8))}
+              placeholder="8-sifret Vipps-nummer"
+              maxLength={8}
+              style={{ padding: "8px 10px", borderRadius: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", fontSize: 15, width: "100%", boxSizing: "border-box" }}
+              autoFocus
+            />
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={() => saveVippsNumber(editVippsUserId)}
+                disabled={editVippsBusy}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #52b375", background: "#52b375", color: "#fff", fontWeight: 600, cursor: "pointer" }}
+              >
+                {editVippsBusy ? "Lagrer…" : "Lagre"}
+              </button>
+              <button
+                onClick={() => { setEditVippsUserId(null); setEditVippsValue(""); }}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
   </div>
 );
 

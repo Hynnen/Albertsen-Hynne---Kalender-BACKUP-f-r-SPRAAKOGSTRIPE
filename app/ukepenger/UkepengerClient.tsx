@@ -430,6 +430,24 @@ export default function UkepengerClient() {
     return Math.max(0, totalEarned(childId) - totalPaid(childId));
   }
 
+  // --- Betal via Vipps (åpner Vipps-appen og registrerer automatisk) ---
+  async function payViaVipps(child: Child) {
+    const amount = Math.round(remainingBalance(child.user_id));
+    if (amount <= 0) return;
+    // Åpne Vipps-appen
+    window.location.href = "vipps://";
+    // Registrer betalingen automatisk
+    const res = await fetch("/api/chores/payments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ child_id: child.user_id, amount, method: "vipps", note: null }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setPayments((prev) => [j.payment, ...prev]);
+    }
+  }
+
   // --- Registrer utbetaling ---
   function openPayoutModal(child: Child) {
     const balance = remainingBalance(child.user_id);
@@ -587,60 +605,49 @@ export default function UkepengerClient() {
 
               return (
                 <div key={child.user_id} style={card}>
-                  {/* Barn-header med saldo */}
-                  <div style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 16 }}>{child.display_name}</div>
-                      <div style={{ display: "flex", gap: 12, marginTop: 4, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 13, color: ACCENT }}>Tjent denne uken: {thisWeek.toFixed(0)} kr</span>
-                        {pending > 0 && <span style={{ fontSize: 13, color: WARN }}>Venter godkjenning: {pending.toFixed(0)} kr</span>}
-                        <span style={{ fontSize: 13, opacity: 0.6 }}>Totalt tjent: {total.toFixed(0)} kr</span>
-                        {paid > 0 && <span style={{ fontSize: 13, opacity: 0.6 }}>Utbetalt: {paid.toFixed(0)} kr</span>}
-                        {remaining > 0 && <span style={{ fontSize: 13, fontWeight: 600, color: WARN }}>Tilgode: {remaining.toFixed(0)} kr</span>}
-                      </div>
-                    </div>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
-                      <button
-                        onClick={() => openAssignModal(undefined, child.user_id)}
-                        style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
-                      >
-                        + Gi oppgave
-                      </button>
-                      {remaining > 0 && (
-                        <div style={{ display: "flex", gap: 4, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                          {child.vipps_number && (
-                            <a
-                              href="vipps://"
-                              title={`Åpne Vipps – Vipps-nr: ${child.vipps_number}`}
-                              onClick={() => {
-                                navigator.clipboard.writeText(child.vipps_number!).catch(() => {});
-                              }}
-                              style={{
-                                ...btnAccent,
-                                fontSize: 12,
-                                padding: "5px 10px",
-                                textDecoration: "none",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: 5,
-                              }}
-                            >
-                              💸 Vipps {remaining.toFixed(0)} kr
-                            </a>
-                          )}
-                          <button
-                            onClick={() => openPayoutModal(child)}
-                            style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
-                          >
-                            💵 Registrer utbetaling
-                          </button>
-                        </div>
-                      )}
-                      {remaining === 0 && total > 0 && (
-                        <span style={{ fontSize: 12, opacity: 0.5 }}>Ingen tilgode</span>
-                      )}
-                    </div>
+                  {/* Rad 1: Navn + Gi oppgave */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                    <div style={{ fontWeight: 700, fontSize: 16, flex: 1 }}>{child.display_name}</div>
+                    <button
+                      onClick={() => openAssignModal(undefined, child.user_id)}
+                      style={{ ...btn, fontSize: 12, padding: "5px 10px", flexShrink: 0 }}
+                    >
+                      + Gi oppgave
+                    </button>
                   </div>
+
+                  {/* Rad 2: Saldo-stats */}
+                  <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 10, fontSize: 13 }}>
+                    <span style={{ color: ACCENT }}>Tjent denne uken: {thisWeek.toFixed(0)} kr</span>
+                    {pending > 0 && <span style={{ color: WARN }}>Venter: {pending.toFixed(0)} kr</span>}
+                    <span style={{ opacity: 0.6 }}>Totalt: {total.toFixed(0)} kr</span>
+                    {paid > 0 && <span style={{ opacity: 0.6 }}>Utbetalt: {paid.toFixed(0)} kr</span>}
+                    {remaining > 0 && <span style={{ fontWeight: 700, color: WARN }}>Tilgode: {remaining.toFixed(0)} kr</span>}
+                  </div>
+
+                  {/* Rad 3: Utbetalingsknapper (kun om tilgode > 0) */}
+                  {remaining > 0 && (
+                    <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
+                      {child.vipps_number && (
+                        <button
+                          onClick={() => payViaVipps(child)}
+                          title={`Åpner Vipps og registrerer ${remaining.toFixed(0)} kr til ${child.vipps_number}`}
+                          style={{ ...btnAccent, fontSize: 13 }}
+                        >
+                          💸 Vipps {remaining.toFixed(0)} kr
+                        </button>
+                      )}
+                      <button
+                        onClick={() => openPayoutModal(child)}
+                        style={{ ...btn, fontSize: 13 }}
+                      >
+                        💵 {child.vipps_number ? "Annen måte" : "Registrer utbetaling"}
+                      </button>
+                    </div>
+                  )}
+                  {remaining === 0 && total > 0 && paid > 0 && (
+                    <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 10 }}>Alt utbetalt ✓</div>
+                  )}
 
                   {/* Oppgaveliste */}
                   {childAssignments.length === 0 ? (
