@@ -448,11 +448,11 @@ export default function UkepengerClient() {
       setPayments((prev) => [j.payment, ...prev]);
     }
 
-    // 2. Vis hint med Vipps-nummer og åpne appen (uten å navigere bort fra siden)
+    // 2. Vis hint med Vipps-nummer, kopier til utklippstavlen og åpne appen
     if (child.vipps_number) {
+      // Kopier nummeret til utklippstavlen automatisk
+      try { await navigator.clipboard.writeText(child.vipps_number); } catch { /* ignorert */ }
       setVippsHint({ name: child.display_name, number: child.vipps_number, amount });
-      // window.open med tom target åpner app-scheme uten å navigere siden bort
-      window.open("vipps://", "_blank");
     }
   }
 
@@ -696,8 +696,8 @@ export default function UkepengerClient() {
                               Godkjenn
                             </button>
                           )}
-                          {/* Avslå-knapp (når barnet har huket av, med eller uten godkjenning) */}
-                          {a.done_at && (
+                          {/* Avslå-knapp (kun om barnet har huket av og oppgaven IKKE er godkjent) */}
+                          {a.done_at && !a.verified_at && (
                             <button
                               onClick={() => rejectAssignment(a)}
                               disabled={busyId === a.id}
@@ -909,14 +909,22 @@ export default function UkepengerClient() {
             <div style={{ fontSize: 32, marginBottom: 8 }}>📱</div>
             <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Betaling registrert</div>
             <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16 }}>{vippsHint.amount} kr til {vippsHint.name}</div>
-            <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 16px", marginBottom: 20 }}>
-              <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 4 }}>Vipps-nummer</div>
+            <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 16px", marginBottom: 8 }}>
+              <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 4 }}>Vipps-nummer (kopiert)</div>
               <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: 2, color: ACCENT }}>{vippsHint.number}</div>
             </div>
             <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 16 }}>
-              Skriv inn nummeret i Vipps-appen.<br />Trykk utenfor for å lukke.
+              Nummeret er kopiert til utklippstavlen.<br />Lim det inn i Vipps-appen.
             </div>
-            <button onClick={() => setVippsHint(null)} style={{ ...btn, width: "100%" }}>Lukk</button>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 8 }}>
+              <a
+                href="vipps://"
+                style={{ ...btnAccent, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14 }}
+              >
+                Åpne Vipps
+              </a>
+              <button onClick={() => setVippsHint(null)} style={btn}>Lukk</button>
+            </div>
           </div>
         </div>
       )}
