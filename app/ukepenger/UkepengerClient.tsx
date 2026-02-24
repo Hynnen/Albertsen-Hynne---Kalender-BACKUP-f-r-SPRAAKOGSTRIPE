@@ -502,6 +502,17 @@ export default function UkepengerClient() {
     setPayoutBusy(false);
   }
 
+  // -------- SLETT BETALING --------
+  async function deletePayment(id: string) {
+    if (!window.confirm("Slette denne utbetalingen?")) return;
+    setPayments((prev) => prev.filter((p) => p.id !== id));
+    await fetch("/api/chores/payments/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
   // -------- RENDER --------
   if (authed === null) {
     return (
@@ -675,7 +686,26 @@ export default function UkepengerClient() {
                     </div>
                   )}
                   {remaining === 0 && total > 0 && paid > 0 && (
-                    <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 10 }}>Alt utbetalt ✓</div>
+                    <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 6 }}>Alt utbetalt ✓</div>
+                  )}
+
+                  {/* Betalingshistorikk */}
+                  {payments.filter((p) => p.child_id === child.user_id).length > 0 && (
+                    <div style={{ marginBottom: 10 }}>
+                      <div style={{ fontSize: 11, opacity: 0.5, marginBottom: 4, textTransform: "uppercase", letterSpacing: 1 }}>Betalingshistorikk</div>
+                      {payments.filter((p) => p.child_id === child.user_id).map((p) => (
+                        <div key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "3px 0", borderBottom: `1px solid ${BORDER}` }}>
+                          <span style={{ opacity: 0.5 }}>{new Date(p.paid_at).toLocaleDateString("nb-NO")}</span>
+                          <span style={{ flex: 1 }}>{p.method === "vipps" ? "📱 Vipps" : p.method === "cash" ? "💵 Kontant" : "📌 Annen"}</span>
+                          <span style={{ fontWeight: 600 }}>{p.amount.toFixed(0)} kr</span>
+                          <button
+                            onClick={() => deletePayment(p.id)}
+                            style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 14, padding: "0 2px", lineHeight: 1 }}
+                            title="Slett betaling"
+                          >×</button>
+                        </div>
+                      ))}
+                    </div>
                   )}
 
                   {/* Oppgaveliste */}
