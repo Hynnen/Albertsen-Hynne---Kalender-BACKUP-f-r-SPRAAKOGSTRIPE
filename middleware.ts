@@ -64,8 +64,8 @@ export async function middleware(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Tillat /login, /signup, /accept-invite uten redirect
-    if (isAuthRoute || isInviteRoute) {
+    // Tillat /login, /signup, /accept-invite og public API-ruter uten redirect
+    if (isAuthRoute || isInviteRoute || isPublicApi) {
       return response;
     }
 
