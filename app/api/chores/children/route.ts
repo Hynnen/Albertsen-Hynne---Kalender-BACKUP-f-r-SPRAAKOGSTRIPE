@@ -43,19 +43,19 @@ export async function GET() {
 
   const profileMap = new Map((profiles ?? []).map((p: { id: string; display_name: string | null; vipps_number: string | null }) => [p.id, p]));
 
-  // Fallback: hent display_name fra auth.users metadata for barn uten profil
+  // Fallback via auth.users (én samlet listUsers-kall i stedet for N getUserById)
   const missingIds = childIds.filter((id) => !profileMap.get(id)?.display_name);
   if (missingIds.length) {
-    await Promise.all(missingIds.map(async (id) => {
-      const { data: authUser } = await admin.auth.admin.getUserById(id);
-      if (authUser?.user) {
-        profileMap.set(id, {
-          id,
-          display_name: authUser.user.user_metadata?.display_name ?? null,
-          vipps_number: null,
+    const { data: authList } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    for (const u of authList?.users ?? []) {
+      if (missingIds.includes(u.id)) {
+        profileMap.set(u.id, {
+          id: u.id,
+          display_name: u.user_metadata?.display_name ?? null,
+          vipps_number: profileMap.get(u.id)?.vipps_number ?? null,
         });
       }
-    }));
+    }
   }
 
   const children = childIds.map((id: string) => {

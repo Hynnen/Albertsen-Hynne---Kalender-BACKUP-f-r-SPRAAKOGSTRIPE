@@ -34,34 +34,32 @@ export async function GET() {
 
   const userIds = (members ?? []).map((m) => m.user_id);
 
-  // Bruk adminClient for å omgå RLS på profiles-tabellen
   const adminClient = createSupabaseAdminClient();
 
+  // Hent e-post fra auth.users (pålitelig kilde, omgår profiles-kolonner som mangler)
+  const authById: Record<string, { email: string | null; display_name: string | null }> = {};
+  if (userIds.length) {
+    const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+    for (const u of authList?.users ?? []) {
+      if (userIds.includes(u.id)) {
+        authById[u.id] = {
+          email: u.email ?? null,
+          display_name: u.user_metadata?.display_name ?? null,
+        };
+      }
+    }
+  }
+
+  // Hent display_name, username og vipps_number fra profiles (uten email-kolonne)
   let profilesById: Record<string, any> = {};
   if (userIds.length) {
     const { data: profiles } = await adminClient
       .from("profiles")
-      .select("id, email, display_name, username, vipps_number")
+      .select("id, display_name, username, vipps_number")
       .in("id", userIds);
 
     if (profiles) {
       profilesById = Object.fromEntries(profiles.map((p: any) => [p.id, p]));
-    }
-
-    // Fallback: hent display_name fra auth.users metadata for brukere uten profil
-    const missingIds = userIds.filter((id) => !profilesById[id]?.display_name);
-    if (missingIds.length) {
-      await Promise.all(missingIds.map(async (id) => {
-        const { data: authUser } = await adminClient.auth.admin.getUserById(id);
-        if (authUser?.user) {
-          profilesById[id] = {
-            ...profilesById[id],
-            id,
-            email: authUser.user.email ?? null,
-            display_name: authUser.user.user_metadata?.display_name ?? null,
-          };
-        }
-      }));
     }
   }
 
@@ -83,20 +81,21 @@ export async function GET() {
 
   const out = (members ?? []).map((m) => {
     const p = profilesById[m.user_id];
-    const email = p?.email ?? null;
-    // Avled visningsnavn fra e-post hvis display_name ikke er satt
-    // (ikke for syntetiske .intern-adresser til barnkontoer)
-    const derivedName = email && !email.endsWith(".intern")
-      ? email.split("@")[0]
-      : null;
+    const a = authById[m.user_id];
+    const email = a?.email ?? null;
+    // Visningsnavn: profiles.display_name → auth.user_metadata.display_name (barnkontoer) → e-postprefix
+    const displayName = p?.display_name
+      ?? a?.display_name
+      ?? (email && !email.endsWith(".intern") ? email.split("@")[0] : null)
+      ?? null;
     return {
       user_id: m.user_id,
       role: m.role,
       created_at: m.created_at,
       email,
-      display_name: p?.display_name ?? derivedName ?? null,
+      display_name: displayName,
       username: p?.username ?? null,
-      name: p?.full_name ?? p?.name ?? null,
+      name: null,
       vipps_number: p?.vipps_number ?? null,
       calendar: calendarByUserId[m.user_id] ?? null,
     };
