@@ -2,6 +2,7 @@
 // app/shopping/ShoppingClient.tsx
 
 import React, { CSSProperties, useEffect, useRef, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 // -------- TYPER --------
 type Category = { id: string; name: string; sort_order: number };
@@ -143,12 +144,41 @@ export default function ShoppingClient() {
   const [pendingRecipe, setPendingRecipe] = useState<Recipe | null>(null);
   const [pickWeek, setPickWeek] = useState(new Date());
 
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+
   // --- Auth-sjekk ---
   useEffect(() => {
     fetch("/api/family")
       .then((r) => setAuthed(r.ok))
       .catch(() => setAuthed(false));
   }, []);
+
+  // --- Supabase Realtime: lytter på endringer i handlelisten ---
+  useEffect(() => {
+    if (!authed) return;
+
+    async function silentRefreshShopping() {
+      const [catRes, itemRes] = await Promise.all([
+        fetch("/api/shopping/categories"),
+        fetch("/api/shopping/items"),
+      ]);
+      if (catRes.ok) setCategories(await catRes.json());
+      if (itemRes.ok) setItems(await itemRes.json());
+    }
+
+    const channel = supabaseBrowser
+      .channel("shopping-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "shopping_items" }, silentRefreshShopping)
+      .on("postgres_changes", { event: "*", schema: "public", table: "shopping_categories" }, silentRefreshShopping)
+      .subscribe((status) => {
+        setRealtimeConnected(status === "SUBSCRIBED");
+      });
+
+    return () => {
+      supabaseBrowser.removeChannel(channel);
+      setRealtimeConnected(false);
+    };
+  }, [authed]);
 
   // --- Last shopping-data ---
   async function loadShopping() {
@@ -442,6 +472,30 @@ export default function ShoppingClient() {
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, borderBottom: `1px solid ${BORDER}`, paddingBottom: 12, flexWrap: "wrap" }}>
         <a href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</a>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, flexGrow: 1 }}>Handleliste & Middag</h1>
+        <span
+          title={realtimeConnected ? "Live-oppdatering aktiv" : "Kobler til…"}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            fontSize: 12,
+            opacity: realtimeConnected ? 1 : 0.45,
+            color: realtimeConnected ? "#4ade80" : TEXT,
+            userSelect: "none",
+          }}
+        >
+          <span
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 999,
+              background: realtimeConnected ? "#4ade80" : "#6b7280",
+              display: "inline-block",
+              ...(realtimeConnected ? { boxShadow: "0 0 6px #4ade80" } : {}),
+            }}
+          />
+          Live
+        </span>
       </div>
 
       {/* FANER */}
