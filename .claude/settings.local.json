@@ -4,7 +4,8 @@
       "Bash(npx tsc:*)",
       "Bash(python3:*)",
       "Bash(node:*)",
-      "Bash(echo:*)"
+      "Bash(echo:*)",
+      "WebFetch(domain:developer.vippsmobilepay.com)"
     ]
   }
 }

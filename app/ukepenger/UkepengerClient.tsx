@@ -178,6 +178,8 @@ export default function UkepengerClient() {
   const [payoutMethod, setPayoutMethod] = useState<"vipps" | "cash" | "other">("cash");
   const [payoutNote, setPayoutNote] = useState("");
   const [payoutBusy, setPayoutBusy] = useState(false);
+  // Vipps-hint overlay (viser nummer etter betaling er registrert)
+  const [vippsHint, setVippsHint] = useState<{ name: string; number: string; amount: number } | null>(null);
 
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
@@ -430,13 +432,12 @@ export default function UkepengerClient() {
     return Math.max(0, totalEarned(childId) - totalPaid(childId));
   }
 
-  // --- Betal via Vipps (åpner Vipps-appen og registrerer automatisk) ---
+  // --- Betal via Vipps ---
   async function payViaVipps(child: Child) {
     const amount = Math.round(remainingBalance(child.user_id));
     if (amount <= 0) return;
-    // Åpne Vipps-appen
-    window.location.href = "vipps://";
-    // Registrer betalingen automatisk
+
+    // 1. Registrer betalingen FØRST (window.location.href avbryter pågående fetch)
     const res = await fetch("/api/chores/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -445,6 +446,13 @@ export default function UkepengerClient() {
     if (res.ok) {
       const j = await res.json();
       setPayments((prev) => [j.payment, ...prev]);
+    }
+
+    // 2. Vis hint med Vipps-nummer og åpne appen (uten å navigere bort fra siden)
+    if (child.vipps_number) {
+      setVippsHint({ name: child.display_name, number: child.vipps_number, amount });
+      // window.open med tom target åpner app-scheme uten å navigere siden bort
+      window.open("vipps://", "_blank");
     }
   }
 
@@ -889,6 +897,28 @@ export default function UkepengerClient() {
       {/* Fallback for member-rolle */}
       {role === "member" && (
         <p style={{ opacity: 0.6 }}>Du har ikke tilgang til ukepenger-funksjonen. Kontakt en admin for å få tildelt rollen «Foreldre» eller «Barn».</p>
+      )}
+
+      {/* ======== VIPPS-HINT: Vis nummer etter betaling er registrert ======== */}
+      {vippsHint && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={() => setVippsHint(null)}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 24, maxWidth: 340, width: "90%", textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ fontSize: 32, marginBottom: 8 }}>📱</div>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Betaling registrert</div>
+            <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16 }}>{vippsHint.amount} kr til {vippsHint.name}</div>
+            <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 16px", marginBottom: 20 }}>
+              <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 4 }}>Vipps-nummer</div>
+              <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: 2, color: ACCENT }}>{vippsHint.number}</div>
+            </div>
+            <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 16 }}>
+              Skriv inn nummeret i Vipps-appen.<br />Trykk utenfor for å lukke.
+            </div>
+            <button onClick={() => setVippsHint(null)} style={{ ...btn, width: "100%" }}>Lukk</button>
+          </div>
+        </div>
       )}
 
       {/* ======== MODAL: Registrer utbetaling ======== */}
