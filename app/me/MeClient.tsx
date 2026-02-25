@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import PushSubscribe from "@/app/push-subscribe";
 
 type Cal = {
   id: string;
@@ -424,6 +425,10 @@ export default function MeClient() {
               })
             )}
           </div>
+
+          {/* Varsler */}
+          <h2 style={{ margin: "16px 0 0" }}>Varsler</h2>
+          <PushSubscribe />
 
           {/* Utseende */}
           <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>

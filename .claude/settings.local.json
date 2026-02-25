@@ -6,7 +6,9 @@
       "Bash(node:*)",
       "Bash(echo:*)",
       "WebFetch(domain:developer.vippsmobilepay.com)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "Bash(npm install web-push)",
+      "Bash(npm install --save-dev @types/web-push)"
     ]
   }
 }

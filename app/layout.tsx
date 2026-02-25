@@ -1,8 +1,15 @@
 import './global.css'
+import PwaRegister from './pwa-register'
 
 export const metadata = {
   title: 'Familiekalender',
-  description: 'Familie-ukeplan synkronisert med Google Kalender',
+  description: 'Familie-ukeplan og ukepenger',
+  manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Ukeplan',
+  },
 }
 
 export default function RootLayout({
@@ -12,7 +19,16 @@ export default function RootLayout({
 }) {
   return (
     <html lang="no">
-      <body>{children}</body>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#0d1117" />
+        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/icon.svg" />
+      </head>
+      <body>
+        {children}
+        <PwaRegister />
+      </body>
     </html>
   )
 }
