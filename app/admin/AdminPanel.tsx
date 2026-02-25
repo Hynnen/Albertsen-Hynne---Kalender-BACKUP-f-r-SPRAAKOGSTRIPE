@@ -22,6 +22,7 @@ type Member = {
   username?: string | null;
   vipps_number?: string | null;
   calendar?: { id: string; summary: string } | null;
+  can_propose_chores?: boolean;
 };
 
 type Invite = {
@@ -87,6 +88,7 @@ export default function AdminPanel() {
   const [editVippsUserId, setEditVippsUserId] = useState<string | null>(null);
   const [editVippsValue, setEditVippsValue] = useState("");
   const [editVippsBusy, setEditVippsBusy] = useState(false);
+  const [proposeBusyId, setProposeBusyId] = useState<string | null>(null);
 
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
@@ -461,6 +463,22 @@ async function saveCalendarName(calendarId: string) {
     setMembers((prev) => prev.map((m) => m.user_id === userId ? { ...m, vipps_number: editVippsValue || null } : m));
     setEditVippsUserId(null);
     setEditVippsValue("");
+  }
+
+  async function toggleCanPropose(userId: string, current: boolean) {
+    setProposeBusyId(userId);
+    const r = await fetch("/api/admin/members/set-propose", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, canPropose: !current }),
+    });
+    setProposeBusyId(null);
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      setError(j?.error ?? "Kunne ikke endre tillatelse");
+      return;
+    }
+    setMembers((prev) => prev.map((m) => m.user_id === userId ? { ...m, can_propose_chores: !current } : m));
   }
 
   async function setMemberCalendar(userId: string, calendarId: string | null) {
@@ -981,6 +999,7 @@ async function saveCalendarName(calendarId: string) {
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Kalender</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Vipps</th>
+              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Kan foreslå</th>
               <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
             </tr>
           </thead>
@@ -1035,6 +1054,23 @@ async function saveCalendarName(calendarId: string) {
                       Endre
                     </button>
                   </span>
+                </td>
+                {/* Kan foreslå gjøremål (kun barn) */}
+                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
+                  {m.role === "child" ? (
+                    <button
+                      onClick={() => toggleCanPropose(m.user_id, m.can_propose_chores ?? false)}
+                      disabled={proposeBusyId === m.user_id}
+                      title={m.can_propose_chores ? "Slå av mulighet til å foreslå" : "Slå på mulighet til å foreslå"}
+                      style={{
+                        width: 44, height: 24, borderRadius: 999, border: "none",
+                        background: m.can_propose_chores ? "#52b375" : "#4b5563",
+                        cursor: "pointer", flexShrink: 0,
+                      }}
+                    />
+                  ) : (
+                    <span style={{ opacity: 0.3, fontSize: 12 }}>—</span>
+                  )}
                 </td>
                 <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
                   {m.username && (

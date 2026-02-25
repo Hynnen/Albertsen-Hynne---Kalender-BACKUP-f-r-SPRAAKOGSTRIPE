@@ -26,14 +26,15 @@ export async function GET() {
   // Hent alle barn i familien
   const { data: childMembers, error } = await admin
     .from("family_members")
-    .select("user_id")
+    .select("user_id, can_propose_chores")
     .eq("family_id", membership.family_id)
     .eq("role", "child");
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   if (!childMembers || childMembers.length === 0) return NextResponse.json([]);
 
-  const childIds = childMembers.map((m: { user_id: string }) => m.user_id);
+  const childIds = childMembers.map((m: { user_id: string; can_propose_chores: boolean }) => m.user_id);
+  const proposeMap = new Map(childMembers.map((m: { user_id: string; can_propose_chores: boolean }) => [m.user_id, m.can_propose_chores ?? false]));
 
   // Hent display_name + vipps_number fra profiles
   let { data: profiles, error: profileErr } = await admin
@@ -73,6 +74,7 @@ export async function GET() {
       user_id: id,
       display_name: p?.display_name ?? "Ukjent",
       vipps_number: p?.vipps_number ?? null,
+      can_propose_chores: proposeMap.get(id) ?? false,
     };
   });
 

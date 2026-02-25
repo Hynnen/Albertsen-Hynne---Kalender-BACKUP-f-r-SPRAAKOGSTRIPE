@@ -25,12 +25,29 @@ type ChoreAssignment = {
   verified_by: string | null;
   template_id: string | null;
   created_at: string;
+  repeat_weekly?: boolean;
+  recurring_source_id?: string | null;
 };
 
 type Child = {
   user_id: string;
   display_name: string;
   vipps_number?: string | null;
+  can_propose_chores?: boolean;
+};
+
+type ChoreProposal = {
+  id: string;
+  family_id: string;
+  proposed_by: string;
+  title: string;
+  suggested_value: number;
+  status: "pending" | "approved" | "rejected";
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  final_value: number | null;
+  review_note: string | null;
+  created_at: string;
 };
 
 type Payment = {
@@ -183,6 +200,25 @@ export default function UkepengerClient() {
   const [vippsHint, setVippsHint] = useState<{ childId: string; name: string; number: string; amount: number } | null>(null);
   const [vippsConfirmBusy, setVippsConfirmBusy] = useState(false);
 
+  // --- Gjentagelse ---
+  const [assignRepeat, setAssignRepeat] = useState(false);
+  const [reviewRepeat, setReviewRepeat] = useState(false);
+
+  // --- Forslag fra barn ---
+  const [proposals, setProposals] = useState<ChoreProposal[]>([]);
+  const [canPropose, setCanPropose] = useState(false);
+  // Barn: opprett forslag
+  const [showProposeModal, setShowProposeModal] = useState(false);
+  const [proposeTitle, setProposeTitle] = useState("");
+  const [proposeValue, setProposeValue] = useState("");
+  const [proposeBusy, setProposeBusy] = useState(false);
+  // Foreldre: gjennomgå forslag
+  const [reviewProposal, setReviewProposal] = useState<ChoreProposal | null>(null);
+  const [reviewTitle, setReviewTitle] = useState("");
+  const [reviewValue, setReviewValue] = useState("");
+  const [reviewNote, setReviewNote] = useState("");
+  const [reviewBusy, setReviewBusy] = useState(false);
+
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
 
@@ -258,6 +294,15 @@ export default function UkepengerClient() {
       .catch(() => {});
   }, [authed]);
 
+  // --- Last forslag ---
+  useEffect(() => {
+    if (!authed) return;
+    fetch("/api/chores/proposals")
+      .then((r) => r.ok ? r.json() : null)
+      .then((j) => { if (j) { setProposals(j.proposals ?? []); setCanPropose(j.canPropose ?? false); } })
+      .catch(() => {});
+  }, [authed]);
+
   async function loadAssignments(ws: string) {
     setLoading(true);
     const res = await fetch(`/api/chores/assignments?week_start=${ws}`);
@@ -272,6 +317,7 @@ export default function UkepengerClient() {
       fetch("/api/chores/templates").then((r) => r.ok ? r.json() : []).then(setTemplates).catch(() => {}),
       fetch("/api/chores/assignments").then((r) => r.ok ? r.json() : []).then(setAllAssignments).catch(() => {}),
       fetch("/api/chores/payments").then((r) => r.ok ? r.json() : []).then(setPayments).catch(() => {}),
+      fetch("/api/chores/proposals").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { setProposals(j.proposals ?? []); setCanPropose(j.canPropose ?? false); } }).catch(() => {}),
       loadAssignments(weekStartStr),
     ]);
     setRefreshing(false);
@@ -313,6 +359,7 @@ export default function UkepengerClient() {
     setAssignValue(tpl ? String(tpl.default_value) : "");
     setAssignTo(childId ?? children[0]?.user_id ?? "");
     setAssignFromTemplate(templateId ?? "");
+    setAssignRepeat(false);
     setShowAssignModal(true);
   }
 
@@ -329,6 +376,7 @@ export default function UkepengerClient() {
         assigned_to: assignTo,
         week_start: weekStartStr,
         template_id: assignFromTemplate || null,
+        repeat_weekly: assignRepeat,
       }),
     });
     if (res.ok) {
@@ -419,6 +467,18 @@ export default function UkepengerClient() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
+    });
+  }
+
+  // -------- FORELDRE: slå av/på gjentagelse --------
+  async function toggleRepeat(a: ChoreAssignment) {
+    const newVal = !a.repeat_weekly;
+    setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, repeat_weekly: newVal } : x));
+    setAllAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, repeat_weekly: newVal } : x));
+    await fetch("/api/chores/assignments/repeat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: a.id, repeatWeekly: newVal }),
     });
   }
 
@@ -525,6 +585,67 @@ export default function UkepengerClient() {
     });
   }
 
+  // -------- BARN: foreslå oppgave --------
+  async function submitPropose(e: React.FormEvent) {
+    e.preventDefault();
+    const title = proposeTitle.trim();
+    if (!title) return;
+    const value = parseFloat(proposeValue) || 0;
+    setProposeBusy(true);
+    const res = await fetch("/api/chores/proposals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, suggested_value: value }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setProposals((prev) => [j.proposal, ...prev]);
+      setProposeTitle("");
+      setProposeValue("");
+      setShowProposeModal(false);
+    }
+    setProposeBusy(false);
+  }
+
+  // -------- FORELDRE: gjennomgå forslag --------
+  function openReviewModal(p: ChoreProposal) {
+    setReviewProposal(p);
+    setReviewTitle(p.title);
+    setReviewValue(p.suggested_value.toString());
+    setReviewNote("");
+    setReviewRepeat(false);
+  }
+
+  async function submitReview(status: "approved" | "rejected") {
+    if (!reviewProposal) return;
+    setReviewBusy(true);
+    const finalValue = parseFloat(reviewValue);
+    const res = await fetch("/api/chores/proposals/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        id: reviewProposal.id,
+        status,
+        final_value: isNaN(finalValue) ? null : finalValue,
+        final_title: reviewTitle.trim() || reviewProposal.title,
+        review_note: reviewNote.trim() || null,
+        repeat_weekly: reviewRepeat,
+      }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setProposals((prev) => prev.map((p) => p.id === reviewProposal.id
+        ? { ...p, status, reviewed_at: new Date().toISOString(), final_value: isNaN(finalValue) ? null : finalValue, review_note: reviewNote.trim() || null }
+        : p));
+      if (status === "approved" && j.assignment) {
+        setAssignments((prev) => [...prev, j.assignment]);
+        setAllAssignments((prev) => [...prev, j.assignment]);
+      }
+      setReviewProposal(null);
+    }
+    setReviewBusy(false);
+  }
+
   // -------- RENDER --------
   if (authed === null) {
     return (
@@ -578,7 +699,16 @@ export default function UkepengerClient() {
                 padding: "7px 12px",
               }}
             >
-              {t === "tasks" ? "📋 Oppgaver" : "📝 Oppgavemaler"}
+              {t === "tasks" ? (
+                <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  📋 Oppgaver
+                  {proposals.filter((p) => p.status === "pending").length > 0 && (
+                    <span style={{ background: WARN, color: "#000", borderRadius: 999, fontSize: 11, fontWeight: 700, padding: "1px 6px", lineHeight: 1.4 }}>
+                      {proposals.filter((p) => p.status === "pending").length}
+                    </span>
+                  )}
+                </span>
+              ) : "📝 Oppgavemaler"}
             </button>
           ))}
         </div>
@@ -640,6 +770,29 @@ export default function UkepengerClient() {
         </div>
       )}
 
+      {/* ======== FORELDRE: VENTENDE FORSLAG ======== */}
+      {isParentOrAdmin && tab === "tasks" && proposals.filter((p) => p.status === "pending").length > 0 && (
+        <div style={{ marginBottom: 20 }}>
+          <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8, color: WARN }}>
+            💡 Forslag til godkjenning ({proposals.filter((p) => p.status === "pending").length})
+          </div>
+          {proposals.filter((p) => p.status === "pending").map((p) => (
+            <div key={p.id} style={{ ...card, display: "flex", alignItems: "center", gap: 10, marginBottom: 8, borderColor: "#3a2e10" }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>
+                  {children.find((c) => c.user_id === p.proposed_by)?.display_name ?? "Ukjent"}
+                </div>
+                <div style={{ fontSize: 13, opacity: 0.8, marginTop: 2 }}>«{p.title}»</div>
+                <div style={{ fontSize: 12, opacity: 0.5, marginTop: 2 }}>Foreslått lønn: {p.suggested_value.toFixed(0)} kr</div>
+              </div>
+              <button onClick={() => openReviewModal(p)} style={{ ...btnAccent, fontSize: 13, flexShrink: 0 }}>
+                Gjennomgå
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* ======== FORELDRE: OPPGAVEOVERSIKT ======== */}
       {isParentOrAdmin && tab === "tasks" && (
         <div style={{ display: "grid", gap: 20 }}>
@@ -677,13 +830,13 @@ export default function UkepengerClient() {
                     {remaining > 0 && <span style={{ fontWeight: 700, color: WARN }}>Tilgode: {remaining.toFixed(0)} kr</span>}
                   </div>
 
-                  {/* Rad 3: Utbetalingsknapper (kun om tilgode > 0) */}
-                  {remaining > 0 && (
-                    <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-                      {child.vipps_number && (
+                  {/* Rad 3: Utbetalingsknapper — vises alltid når det finnes godkjente oppgaver */}
+                  {total > 0 && (
+                    <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap", alignItems: "center" }}>
+                      {remaining > 0 && child.vipps_number && (
                         <button
                           onClick={() => payViaVipps(child)}
-                          title={`Åpner Vipps og registrerer ${remaining.toFixed(0)} kr til ${child.vipps_number}`}
+                          title={`Betal ${remaining.toFixed(0)} kr til ${child.vipps_number} via Vipps`}
                           style={{ ...btnAccent, fontSize: 13 }}
                         >
                           💸 Vipps {remaining.toFixed(0)} kr
@@ -693,12 +846,14 @@ export default function UkepengerClient() {
                         onClick={() => openPayoutModal(child)}
                         style={{ ...btn, fontSize: 13 }}
                       >
-                        💵 {child.vipps_number ? "Annen måte" : "Registrer utbetaling"}
+                        {remaining > 0
+                          ? (child.vipps_number ? "💵 Annen måte" : "💵 Registrer utbetaling")
+                          : "💵 Registrer utbetaling"}
                       </button>
+                      {remaining === 0 && paid > 0 && (
+                        <span style={{ fontSize: 12, opacity: 0.5 }}>Alt utbetalt ✓</span>
+                      )}
                     </div>
-                  )}
-                  {remaining === 0 && total > 0 && paid > 0 && (
-                    <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 6 }}>Alt utbetalt ✓</div>
                   )}
 
                   {/* Betalingshistorikk */}
@@ -749,6 +904,10 @@ export default function UkepengerClient() {
                           <span style={{ fontSize: 13, fontWeight: 600, color: a.verified_at ? ACCENT : TEXT }}>
                             {a.value.toFixed(0)} kr
                           </span>
+                          {/* Gjenta-badge */}
+                          {a.repeat_weekly && (
+                            <span title="Gjentas ukentlig" style={{ fontSize: 13, opacity: 0.7, flexShrink: 0 }}>🔁</span>
+                          )}
                           {/* Verifiser-knapp (kun om barnet har huket av og ikke allerede godkjent) */}
                           {a.done_at && !a.verified_at && (
                             <button
@@ -769,6 +928,14 @@ export default function UkepengerClient() {
                               Avslå
                             </button>
                           )}
+                          {/* Stopp/gjenoppta gjentagelse */}
+                          <button
+                            onClick={() => toggleRepeat(a)}
+                            title={a.repeat_weekly ? "Stopp gjentagelse" : "Gjenta ukentlig"}
+                            style={{ background: "none", border: "none", color: a.repeat_weekly ? ACCENT : "#6b7280", cursor: "pointer", fontSize: 15, padding: "2px 4px", lineHeight: 1 }}
+                          >
+                            🔁
+                          </button>
                           <button
                             onClick={() => deleteAssignment(a.id)}
                             style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
@@ -952,6 +1119,48 @@ export default function UkepengerClient() {
                     </div>
                   </div>
                 ))}
+            </div>
+          )}
+
+          {/* Foreslå oppgave */}
+          {canPropose && (
+            <div style={{ marginTop: 20 }}>
+              <button onClick={() => { setProposeTitle(""); setProposeValue(""); setShowProposeModal(true); }} style={btnAccent}>
+                💡 Foreslå oppgave
+              </button>
+            </div>
+          )}
+
+          {/* Mine forslag */}
+          {proposals.filter((p) => p.proposed_by === userId).length > 0 && (
+            <div style={{ marginTop: 24 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10, opacity: 0.8 }}>Mine forslag</div>
+              <div style={{ display: "grid", gap: 8 }}>
+                {proposals.filter((p) => p.proposed_by === userId).map((p) => (
+                  <div key={p.id} style={{
+                    ...card,
+                    display: "flex", alignItems: "center", gap: 10,
+                    background: p.status === "approved" ? "#0f2a1a" : p.status === "rejected" ? "#1a0f0f" : BG3,
+                    border: `1px solid ${p.status === "approved" ? "#1a4731" : p.status === "rejected" ? "#3a1a1a" : BORDER}`,
+                  }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontSize: 14, fontWeight: 600 }}>{p.title}</div>
+                      <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>
+                        Foreslått: {p.suggested_value.toFixed(0)} kr
+                        {p.final_value != null && p.final_value !== p.suggested_value && (
+                          <span style={{ marginLeft: 6, color: ACCENT }}>→ {p.final_value.toFixed(0)} kr</span>
+                        )}
+                      </div>
+                      {p.review_note && (
+                        <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4, fontStyle: "italic" }}>"{p.review_note}"</div>
+                      )}
+                    </div>
+                    <div style={{ fontSize: 12, fontWeight: 700, flexShrink: 0, color: p.status === "approved" ? ACCENT : p.status === "rejected" ? "#f87171" : WARN }}>
+                      {p.status === "approved" ? "✅ Godkjent" : p.status === "rejected" ? "❌ Avslått" : "⏳ Venter"}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1142,9 +1351,137 @@ export default function UkepengerClient() {
                 </label>
               )}
 
+              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
+                <input
+                  type="checkbox"
+                  checked={assignRepeat}
+                  onChange={(e) => setAssignRepeat(e.target.checked)}
+                  style={{ width: 16, height: 16, accentColor: ACCENT }}
+                />
+                🔁 Gjenta ukentlig
+              </label>
+
               <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
                 <button type="submit" style={btnAccent}>Tildel</button>
                 <button type="button" onClick={() => setShowAssignModal(false)} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* ======== MODAL: Gjennomgå forslag (foreldre) ======== */}
+      {reviewProposal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setReviewProposal(null); }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 400, width: "90%" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Gjennomgå forslag</div>
+            <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16 }}>
+              fra {children.find((c) => c.user_id === reviewProposal.proposed_by)?.display_name ?? "Ukjent"}
+            </div>
+            <div style={{ display: "grid", gap: 12 }}>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Oppgavetittel</span>
+                <input
+                  value={reviewTitle}
+                  onChange={(e) => setReviewTitle(e.target.value)}
+                  placeholder="Tittel"
+                  style={inputStyle}
+                  autoFocus
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Verdi (kr) — foreslått: {reviewProposal.suggested_value.toFixed(0)} kr</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={reviewValue}
+                  onChange={(e) => setReviewValue(e.target.value)}
+                  placeholder="0"
+                  style={inputStyle}
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Merknad til barnet (valgfritt)</span>
+                <input
+                  value={reviewNote}
+                  onChange={(e) => setReviewNote(e.target.value)}
+                  placeholder="f.eks. bra jobbet, men vi satte ned verdien litt"
+                  style={inputStyle}
+                />
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
+                <input
+                  type="checkbox"
+                  checked={reviewRepeat}
+                  onChange={(e) => setReviewRepeat(e.target.checked)}
+                  style={{ width: 16, height: 16, accentColor: ACCENT }}
+                />
+                🔁 Gjenta ukentlig
+              </label>
+
+              <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
+                <button
+                  onClick={() => submitReview("approved")}
+                  disabled={reviewBusy}
+                  style={{ ...btnAccent, fontSize: 14 }}
+                >
+                  {reviewBusy ? "Lagrer…" : "✓ Godkjenn"}
+                </button>
+                <button
+                  onClick={() => submitReview("rejected")}
+                  disabled={reviewBusy}
+                  style={{ ...btnDanger, fontSize: 14 }}
+                >
+                  ✗ Avslå
+                </button>
+                <button onClick={() => setReviewProposal(null)} style={{ ...btn, fontSize: 13 }}>Avbryt</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======== MODAL: Foreslå oppgave (barn) ======== */}
+      {showProposeModal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowProposeModal(false); }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "90%" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Foreslå oppgave</div>
+            <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16 }}>Beskriv oppgaven og foreslå hva du synes er rimelig lønn.</div>
+            <form onSubmit={submitPropose} style={{ display: "grid", gap: 12 }}>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Oppgave</span>
+                <input
+                  value={proposeTitle}
+                  onChange={(e) => setProposeTitle(e.target.value)}
+                  placeholder="Hva vil du gjøre?"
+                  style={inputStyle}
+                  required
+                  autoFocus
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Foreslått lønn (kr)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={proposeValue}
+                  onChange={(e) => setProposeValue(e.target.value)}
+                  placeholder="0"
+                  style={inputStyle}
+                />
+              </label>
+              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                <button type="submit" disabled={proposeBusy} style={btnAccent}>
+                  {proposeBusy ? "Sender…" : "Send forslag"}
+                </button>
+                <button type="button" onClick={() => setShowProposeModal(false)} style={btn}>Avbryt</button>
               </div>
             </form>
           </div>
