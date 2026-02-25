@@ -90,6 +90,11 @@ export default function AdminPanel() {
   const [editVippsBusy, setEditVippsBusy] = useState(false);
   const [proposeBusyId, setProposeBusyId] = useState<string | null>(null);
 
+  // Detail-modaler for lister
+  const [selectedInviteId, setSelectedInviteId] = useState<string | null>(null);
+  const [selectedCalId, setSelectedCalId] = useState<string | null>(null);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
     const j = await r.json().catch(() => ({}));
@@ -645,70 +650,26 @@ async function saveCalendarName(calendarId: string) {
       )}
 
       <h3 style={{ marginTop: 16 }}>Invitasjoner</h3>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Status</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Utløper</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Lenke</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {invites.map((inv) => {
-              const acceptPath = `/accept-invite?token=${inv.token}`;
-              const fullUrl =
-                typeof window !== "undefined"
-                  ? new URL(acceptPath, window.location.origin).toString()
-                  : acceptPath;
-
-              const isPending = inv.status === "pending";
-              const isBusy = busyId === inv.id;
-
-              return (
-                <tr key={inv.id}>
-                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{inv.email}</td>
-                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{inv.role}</td>
-                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{inv.status}</td>
-                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>{fmtIso(inv.expires_at)}</td>
-
-                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                    <button onClick={() => copy(fullUrl)} style={{ padding: 8 }}>
-                      Kopier lenke
-                    </button>
-                  </td>
-
-                  <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                    {isPending ? (
-                      <button
-                        onClick={() => cancelInvite(inv.id)}
-                        disabled={isBusy}
-                        style={{ padding: 8 }}
-                        title="Sletter invitasjonen (kun pending)"
-                      >
-                        {isBusy ? "Avbryter…" : "Avbryt"}
-                      </button>
-                    ) : (
-                      <span style={{ opacity: 0.6, fontSize: 12 }}>—</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-
-            {!invites.length && (
-              <tr>
-                <td colSpan={6} style={{ padding: 8, opacity: 0.8 }}>
-                  Ingen invitasjoner ennå.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
+        {invites.map((inv) => {
+          const statusColor =
+            inv.status === "pending" ? "#52b375" :
+            inv.status === "accepted" ? "#60a5fa" : "#6b7280";
+          return (
+            <div
+              key={inv.id}
+              onClick={() => setSelectedInviteId(inv.id)}
+              style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: "1px solid #222", cursor: "pointer" }}
+            >
+              <span style={{ flex: 1, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{inv.email}</span>
+              <span style={{ padding: "2px 10px", borderRadius: 999, background: statusColor, color: "#fff", fontSize: 12, flexShrink: 0 }}>{inv.status}</span>
+              <span style={{ opacity: 0.4, fontSize: 16 }}>›</span>
+            </div>
+          );
+        })}
+        {!invites.length && (
+          <div style={{ padding: "10px 14px", opacity: 0.7, fontSize: 14 }}>Ingen invitasjoner ennå.</div>
+        )}
       </div>
     </div>
 
@@ -823,283 +784,284 @@ async function saveCalendarName(calendarId: string) {
 
         <h3 style={{ marginTop: 16 }}>Kalenderliste</h3>
 
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Navn</th>
-                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Prioritet</th>
-                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Eier</th>
-                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>ID</th>
-                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Opprettet</th>
-                <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {calendars.map((c) => {
-                const name = String((c as any).summary ?? (c as any).title ?? "");
-
-                return (
-                  <tr key={c.id}>
-                    {/* Navn */}
-                    <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                      {name || <span style={{ opacity: 0.7 }}>—</span>}
-                    </td>
-
-                    {/* Prioritet */}
-                    <td style={{ padding: 8, borderBottom: "1px solid #222", whiteSpace: "nowrap" }}>
-                      <input
-                        type="number"
-                        value={(c as any).sort_order ?? 100}
-                        onChange={(e) => {
-                          const n = Number(e.target.value);
-                          setCalendars((prev) =>
-                            prev.map((x) => (x.id === c.id ? ({ ...x, sort_order: n } as any) : x))
-                          );
-                        }}
-                        style={{ width: 90, padding: 8 }}
-                      />
-
-                      <button
-                        type="button"
-                        disabled={calBusy}
-                        style={{ padding: 8, marginLeft: 8 }}
-                        title="Flytt opp"
-                        onClick={async () => {
-                          setCalBusy(true);
-                          setError(null);
-                          try {
-                            // Sørg for unike/ryddige tall først (hindrer 2/3/2/3-krøll)
-                            await normalizeCalendarOrders();
-
-                            // reload skjer inni normalize, så bruk fersk liste:
-                            const idx = calendars.findIndex(x => x.id === c.id);
-                            if (idx <= 0) return;
-
-                            const prev = calendars[idx - 1];
-                            const currOrder = calendars[idx].sort_order ?? (idx + 1) * 10;
-                            const prevOrder = prev.sort_order ?? idx * 10;
-
-                            await updateCalendarOrder(c.id, prevOrder);
-                            await updateCalendarOrder(prev.id, currOrder);
-
-                            await loadCalendars();
-                          } catch (e: any) {
-                            setError(e?.message ?? "Kunne ikke flytte.");
-                          } finally {
-                            setCalBusy(false);
-                          }
-                        }}
-                      >
-                        ↑
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={calBusy}
-                        style={{ padding: 8, marginLeft: 8 }}
-                        title="Flytt ned"
-                        onClick={async () => {
-                          setCalBusy(true);
-                          setError(null);
-                          try {
-                            await normalizeCalendarOrders();
-
-                            const idx = calendars.findIndex(x => x.id === c.id);
-                            if (idx < 0 || idx >= calendars.length - 1) return;
-
-                            const next = calendars[idx + 1];
-                            const currOrder = calendars[idx].sort_order ?? (idx + 1) * 10;
-                            const nextOrder = next.sort_order ?? (idx + 2) * 10;
-
-                            await updateCalendarOrder(c.id, nextOrder);
-                            await updateCalendarOrder(next.id, currOrder);
-
-                            await loadCalendars();
-                          } catch (e: any) {
-                            setError(e?.message ?? "Kunne ikke flytte.");
-                          } finally {
-                            setCalBusy(false);
-                          }
-                        }}
-                      >
-                        ↓
-                      </button>
-
-                    </td>
-
-                    {/* Eier */}
-                    <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                      <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                        <span style={{ fontSize: 13 }}>
-                          {c.owner_user_id
-                            ? (members.find((m) => m.user_id === c.owner_user_id)?.display_name ?? "—")
-                            : <span style={{ opacity: 0.5 }}>Ingen</span>}
-                        </span>
-                        <button onClick={() => { setEditOwnerCalId(c.id); setEditOwnerUserId(c.owner_user_id ?? ""); }} style={{ padding: 4, fontSize: 12 }}>Endre</button>
-                      </span>
-                    </td>
-
-                    {/* ID */}
-                    <td style={{ padding: 8, borderBottom: "1px solid #222", fontFamily: "monospace" }}>
-                      {c.id}
-                    </td>
-
-                    {/* Opprettet */}
-                    <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                      {fmtIso((c as any).created_at)}
-                    </td>
-
-                    {/* Handling */}
-                    <td style={{ padding: 8, borderBottom: "1px solid #222", display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      <button
-                        onClick={() => startEditCalendar(c as any)}
-                        disabled={calBusy}
-                        style={{ padding: 8 }}
-                        type="button"
-                      >
-                        Endre navn
-                      </button>
-                      <button
-                        onClick={() => deleteCalendar(c.id, name)}
-                        disabled={calBusy}
-                        style={{ padding: 8 }}
-                        type="button"
-                        title="Slett kalender"
-                      >
-                        Slett
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-
-              {!calendars.length && (
-                <tr>
-                  <td colSpan={6} style={{ padding: 8, opacity: 0.8 }}>
-                    Ingen kalendere ennå.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
+          {calendars.map((c) => {
+            const name = String((c as any).summary ?? (c as any).title ?? "");
+            return (
+              <div
+                key={c.id}
+                onClick={() => setSelectedCalId(c.id)}
+                style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: "1px solid #222", cursor: "pointer" }}
+              >
+                <span style={{ flex: 1, fontSize: 14 }}>{name || <span style={{ opacity: 0.5 }}>—</span>}</span>
+                <span style={{ fontSize: 13, opacity: 0.6, flexShrink: 0 }}>#{(c as any).sort_order ?? "—"}</span>
+                <span style={{ opacity: 0.4, fontSize: 16 }}>›</span>
+              </div>
+            );
+          })}
+          {!calendars.length && (
+            <div style={{ padding: "10px 14px", opacity: 0.7, fontSize: 14 }}>Ingen kalendere ennå.</div>
+          )}
         </div>
       </div>
 
         {/* MEMBERS */}
     <div style={{ marginTop: 16 }}>
       <h2>Medlemmer</h2>
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead>
-            <tr>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Navn</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>E-post / Brukernavn</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Rolle</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Kalender</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Vipps</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Kan foreslå</th>
-              <th style={{ textAlign: "left", padding: 8, borderBottom: "1px solid #333" }}>Handling</th>
-            </tr>
-          </thead>
-          <tbody>
-            {members.map((m) => (
-              <tr key={m.user_id}>
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {m.display_name ?? <span style={{ opacity: 0.7 }}>—</span>}
-                </td>
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {m.username
-                    ? <span style={{ fontFamily: "monospace" }}>{m.username}</span>
-                    : (m.email ?? <span style={{ opacity: 0.7 }}>—</span>)}
-                </td>
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  <select
-                    value={m.role}
-                    disabled={busyId === m.user_id}
-                    onChange={(e) => setRole(m.user_id, e.target.value as FamilyRole)}
-                    style={{ padding: 6 }}
-                  >
-                    <option value="admin">Admin</option>
-                    <option value="parent">Foreldre</option>
-                    <option value="child">Barn</option>
-                    <option value="member">Medlem</option>
-                  </select>
-                  {busyId === m.user_id && <span style={{ marginLeft: 8 }}>…</span>}
-                </td>
-                {/* Kalender */}
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                    <span style={{ fontSize: 13 }}>
-                      {m.calendar
-                        ? m.calendar.summary
-                        : <span style={{ opacity: 0.5 }}>Ingen</span>}
-                    </span>
-                    <button
-                      onClick={() => { setEditMemberCalUserId(m.user_id); setEditMemberCalId(m.calendar?.id ?? ""); }}
-                      style={{ padding: 4, fontSize: 12 }}
-                    >
-                      Endre
-                    </button>
-                  </span>
-                </td>
-                {/* Vipps */}
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                    <span style={{ fontSize: 13, fontFamily: "monospace" }}>
-                      {m.vipps_number ?? <span style={{ opacity: 0.4, fontFamily: "inherit" }}>—</span>}
-                    </span>
-                    <button onClick={() => { setEditVippsUserId(m.user_id); setEditVippsValue(m.vipps_number ?? ""); }} style={{ padding: 4, fontSize: 12 }}>
-                      Endre
-                    </button>
-                  </span>
-                </td>
-                {/* Kan foreslå gjøremål (kun barn) */}
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {m.role === "child" ? (
-                    <button
-                      onClick={() => toggleCanPropose(m.user_id, m.can_propose_chores ?? false)}
-                      disabled={proposeBusyId === m.user_id}
-                      title={m.can_propose_chores ? "Slå av mulighet til å foreslå" : "Slå på mulighet til å foreslå"}
-                      style={{
-                        width: 44, height: 24, borderRadius: 999, border: "none",
-                        background: m.can_propose_chores ? "#52b375" : "#4b5563",
-                        cursor: "pointer", flexShrink: 0,
-                      }}
-                    />
-                  ) : (
-                    <span style={{ opacity: 0.3, fontSize: 12 }}>—</span>
-                  )}
-                </td>
-                <td style={{ padding: 8, borderBottom: "1px solid #222" }}>
-                  {m.username && (
-                    <button
-                      onClick={() => { setResetPasswordId(m.user_id); setResetPasswordValue(""); }}
-                      style={{ padding: 6 }}
-                    >
-                      Sett passord
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-
-            {!members.length && (
-              <tr>
-                <td colSpan={6} style={{ padding: 8, opacity: 0.8 }}>
-                  Ingen medlemmer funnet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
+        {members.map((m) => (
+          <div
+            key={m.user_id}
+            onClick={() => setSelectedMemberId(m.user_id)}
+            style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: "1px solid #222", cursor: "pointer" }}
+          >
+            <span style={{ flex: 1, fontSize: 14 }}>{m.display_name ?? <span style={{ opacity: 0.5 }}>—</span>}</span>
+            <span style={{ fontSize: 13, opacity: 0.6, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", maxWidth: 160 }}>
+              {m.username ? m.username : (m.email ?? "—")}
+            </span>
+            <span style={{ opacity: 0.4, fontSize: 16 }}>›</span>
+          </div>
+        ))}
+        {!members.length && (
+          <div style={{ padding: "10px 14px", opacity: 0.7, fontSize: 14 }}>Ingen medlemmer funnet.</div>
+        )}
       </div>
 
       <button onClick={loadAll} style={{ marginTop: 12, padding: 10 }}>
         Oppdater alt
       </button>
     </div>
+
+    {/* MODAL: Invite detaljer */}
+    {(() => {
+      if (!selectedInviteId) return null;
+      const inv = invites.find((i) => i.id === selectedInviteId);
+      if (!inv) return null;
+      const acceptPath = `/accept-invite?token=${inv.token}`;
+      const fullUrl = typeof window !== "undefined" ? new URL(acceptPath, window.location.origin).toString() : acceptPath;
+      const isPending = inv.status === "pending";
+      const isBusy = busyId === inv.id;
+      return (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 150 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setSelectedInviteId(null); }}
+        >
+          <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 420, width: "90%" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: "#e6edf3" }}>{inv.email}</div>
+            <div style={{ display: "grid", gap: 12, fontSize: 14, color: "#e6edf3" }}>
+              <div><span style={{ opacity: 0.6 }}>Rolle: </span>{inv.role}</div>
+              <div><span style={{ opacity: 0.6 }}>Status: </span>{inv.status}</div>
+              <div><span style={{ opacity: 0.6 }}>Utløper: </span>{fmtIso(inv.expires_at)}</div>
+              {inv.accepted_at && <div><span style={{ opacity: 0.6 }}>Akseptert: </span>{fmtIso(inv.accepted_at)}</div>}
+              <div>
+                <button onClick={() => copy(fullUrl)} style={{ padding: "6px 12px" }}>Kopier invitasjonslenke</button>
+              </div>
+              {isPending && (
+                <div>
+                  <button
+                    onClick={async () => { await cancelInvite(inv.id); setSelectedInviteId(null); }}
+                    disabled={isBusy}
+                    style={{ padding: "6px 12px" }}
+                  >
+                    {isBusy ? "Avbryter…" : "Avbryt invitasjon"}
+                  </button>
+                </div>
+              )}
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <button onClick={() => setSelectedInviteId(null)} style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}>Lukk</button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
+
+    {/* MODAL: Kalender detaljer */}
+    {(() => {
+      if (!selectedCalId) return null;
+      const c = calendars.find((x) => x.id === selectedCalId);
+      if (!c) return null;
+      const name = String((c as any).summary ?? (c as any).title ?? "");
+      const idx = calendars.findIndex((x) => x.id === selectedCalId);
+      return (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 150 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setSelectedCalId(null); }}
+        >
+          <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 440, width: "90%", maxHeight: "85vh", overflowY: "auto" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: "#e6edf3" }}>{name || "—"}</div>
+            <div style={{ display: "grid", gap: 16, fontSize: 14, color: "#e6edf3" }}>
+              {/* Prioritet */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 6 }}>Prioritet</div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <input
+                    type="number"
+                    value={(c as any).sort_order ?? 100}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      setCalendars((prev) => prev.map((x) => (x.id === c.id ? ({ ...x, sort_order: n } as any) : x)));
+                    }}
+                    style={{ width: 80, padding: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", borderRadius: 8 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={calBusy || idx <= 0}
+                    style={{ padding: 8 }}
+                    title="Flytt opp"
+                    onClick={async () => {
+                      setCalBusy(true); setError(null);
+                      try {
+                        await normalizeCalendarOrders();
+                        const freshIdx = calendars.findIndex((x) => x.id === c.id);
+                        if (freshIdx <= 0) return;
+                        const prev2 = calendars[freshIdx - 1];
+                        await updateCalendarOrder(c.id, prev2.sort_order ?? freshIdx * 10);
+                        await updateCalendarOrder(prev2.id, c.sort_order ?? (freshIdx + 1) * 10);
+                        await loadCalendars();
+                      } catch (e: any) { setError(e?.message ?? "Feil"); } finally { setCalBusy(false); }
+                    }}
+                  >↑</button>
+                  <button
+                    type="button"
+                    disabled={calBusy || idx >= calendars.length - 1}
+                    style={{ padding: 8 }}
+                    title="Flytt ned"
+                    onClick={async () => {
+                      setCalBusy(true); setError(null);
+                      try {
+                        await normalizeCalendarOrders();
+                        const freshIdx = calendars.findIndex((x) => x.id === c.id);
+                        if (freshIdx < 0 || freshIdx >= calendars.length - 1) return;
+                        const next2 = calendars[freshIdx + 1];
+                        await updateCalendarOrder(c.id, next2.sort_order ?? (freshIdx + 2) * 10);
+                        await updateCalendarOrder(next2.id, c.sort_order ?? (freshIdx + 1) * 10);
+                        await loadCalendars();
+                      } catch (e: any) { setError(e?.message ?? "Feil"); } finally { setCalBusy(false); }
+                    }}
+                  >↓</button>
+                </div>
+              </div>
+              {/* Eier */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 6 }}>Eier</div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span>{c.owner_user_id ? (members.find((m) => m.user_id === c.owner_user_id)?.display_name ?? "—") : <span style={{ opacity: 0.5 }}>Ingen</span>}</span>
+                  <button onClick={() => { setEditOwnerCalId(c.id); setEditOwnerUserId(c.owner_user_id ?? ""); }} style={{ padding: "4px 10px", fontSize: 12 }}>Endre</button>
+                </div>
+              </div>
+              {/* ID */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 4 }}>ID</div>
+                <div style={{ fontFamily: "monospace", fontSize: 12, wordBreak: "break-all", opacity: 0.8 }}>{c.id}</div>
+              </div>
+              {/* Opprettet */}
+              <div><span style={{ opacity: 0.6 }}>Opprettet: </span>{fmtIso((c as any).created_at)}</div>
+              {/* Handling */}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  onClick={() => { setSelectedCalId(null); startEditCalendar(c as any); }}
+                  disabled={calBusy}
+                  style={{ padding: "7px 14px" }}
+                >
+                  Endre navn
+                </button>
+                <button
+                  onClick={async () => { setSelectedCalId(null); await deleteCalendar(c.id, name); }}
+                  disabled={calBusy}
+                  style={{ padding: "7px 14px", color: "#fca5a5" }}
+                >
+                  Slett
+                </button>
+              </div>
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <button onClick={() => setSelectedCalId(null)} style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}>Lukk</button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
+
+    {/* MODAL: Medlem detaljer */}
+    {(() => {
+      if (!selectedMemberId) return null;
+      const m = members.find((x) => x.user_id === selectedMemberId);
+      if (!m) return null;
+      const isBusy = busyId === m.user_id;
+      return (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 150 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setSelectedMemberId(null); }}
+        >
+          <div style={{ background: "#0d1117", border: "1px solid #30363d", borderRadius: 14, padding: 20, maxWidth: 440, width: "90%", maxHeight: "85vh", overflowY: "auto" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: "#e6edf3" }}>{m.display_name ?? "—"}</div>
+            <div style={{ display: "grid", gap: 16, fontSize: 14, color: "#e6edf3" }}>
+              {/* E-post / Brukernavn */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 4 }}>E-post / Brukernavn</div>
+                <div style={{ fontFamily: m.username ? "monospace" : "inherit" }}>{m.username ?? m.email ?? "—"}</div>
+              </div>
+              {/* Rolle */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 6 }}>Rolle</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <select
+                    value={m.role}
+                    disabled={isBusy}
+                    onChange={(e) => setRole(m.user_id, e.target.value as FamilyRole)}
+                    style={{ padding: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", borderRadius: 8 }}
+                  >
+                    <option value="admin">Admin</option>
+                    <option value="parent">Foreldre</option>
+                    <option value="child">Barn</option>
+                    <option value="member">Medlem</option>
+                  </select>
+                  {isBusy && <span>…</span>}
+                </div>
+              </div>
+              {/* Kalender */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 6 }}>Kalender</div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span>{m.calendar ? m.calendar.summary : <span style={{ opacity: 0.5 }}>Ingen</span>}</span>
+                  <button onClick={() => { setEditMemberCalUserId(m.user_id); setEditMemberCalId(m.calendar?.id ?? ""); }} style={{ padding: "4px 10px", fontSize: 12 }}>Endre</button>
+                </div>
+              </div>
+              {/* Vipps */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 6 }}>Vipps-nummer</div>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ fontFamily: "monospace" }}>{m.vipps_number ?? <span style={{ opacity: 0.4, fontFamily: "inherit" }}>—</span>}</span>
+                  <button onClick={() => { setEditVippsUserId(m.user_id); setEditVippsValue(m.vipps_number ?? ""); }} style={{ padding: "4px 10px", fontSize: 12 }}>Endre</button>
+                </div>
+              </div>
+              {/* Kan foreslå (kun barn) */}
+              {m.role === "child" && (
+                <div>
+                  <div style={{ opacity: 0.6, marginBottom: 6 }}>Kan foreslå gjøremål</div>
+                  <button
+                    onClick={() => toggleCanPropose(m.user_id, m.can_propose_chores ?? false)}
+                    disabled={proposeBusyId === m.user_id}
+                    title={m.can_propose_chores ? "Slå av" : "Slå på"}
+                    style={{ width: 44, height: 24, borderRadius: 999, border: "none", background: m.can_propose_chores ? "#52b375" : "#4b5563", cursor: "pointer" }}
+                  />
+                </div>
+              )}
+              {/* Sett passord (kun barnekonto) */}
+              {m.username && (
+                <div>
+                  <button onClick={() => { setResetPasswordId(m.user_id); setResetPasswordValue(""); }} style={{ padding: "6px 12px" }}>Sett passord</button>
+                </div>
+              )}
+            </div>
+            <div style={{ marginTop: 16 }}>
+              <button onClick={() => setSelectedMemberId(null)} style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}>Lukk</button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
 
     {/* MODAL: Endre kalendernavn */}
     {editCalId && (
