@@ -1219,123 +1219,130 @@ function getCalColor(calOrName: Cal | string) {
         {IconRight}
       </button>
 
-      {/* Mer-knapp med dropdown (samler +, kalendervisning, hendelsesvisning) */}
-      <div style={{ position: 'relative' }}>
-        <button
-          onClick={() => setViewMenuOpen((v) => !v)}
-          style={{ ...btnIcon, background: viewMenuOpen ? '#2d3748' : '#1a1f2b' }}
-          title="Mer"
-        >
-          {IconSliders}
-        </button>
+      {/* Høyre-gruppe: dropdowns + loader — marginLeft:auto sørger for at de alltid
+          befinner seg på HØYRE side av raden, slik at dropdown med right:0 aldri
+          havner utenfor venstre skjermkant ved linjebrekk. */}
+      <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
 
-        {viewMenuOpen && (
-          <>
-            {/* Klikk utenfor for å lukke */}
-            <div
-              style={{ position: 'fixed', inset: 0, zIndex: 99 }}
-              onClick={() => setViewMenuOpen(false)}
-            />
-            <div style={{
-              position: 'absolute',
-              top: 'calc(100% + 6px)',
-              right: 0,
-              background: '#0d1117',
-              border: '1px solid #30363d',
-              borderRadius: 10,
-              padding: 6,
-              zIndex: 100,
-              minWidth: 190,
-              display: 'grid',
-              gap: 2,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-            }}>
-              <button
-                onClick={() => { openNewEmptyModal(); setViewMenuOpen(false); }}
-                disabled={authed !== true}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: authed === true ? 'pointer' : 'default', fontSize: 14, width: '100%', opacity: authed === true ? 1 : 0.4 }}
-              >
-                {IconPlus} Ny aktivitet
-              </button>
-              <button
-                onClick={() => { setFullView((v) => !v); setViewMenuOpen(false); }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
-              >
-                {fullView ? IconCalendarFull : IconCalendarWeek}
-                {fullView ? 'Ukesvisning' : 'Fullvisning'}
-              </button>
-              <button
-                onClick={() => { setBubbleMode((v) => !v); setViewMenuOpen(false); }}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
-              >
-                {bubbleMode ? IconStripe : IconBubble}
-                {bubbleMode ? 'Stripevisning' : 'Bobblevisning'}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
+        {/* Mer-knapp med dropdown (samler +, kalendervisning, hendelsesvisning) */}
+        <div style={{ position: 'relative' }}>
+          <button
+            onClick={() => setViewMenuOpen((v) => !v)}
+            style={{ ...btnIcon, background: viewMenuOpen ? '#2d3748' : '#1a1f2b' }}
+            title="Mer"
+          >
+            {IconSliders}
+          </button>
 
-      {/* Nav-meny: samler Handleliste, Ukepenger, Min side, Admin */}
-      <div style={{ position: 'relative' }}>
-        <button
-          onClick={() => setNavMenuOpen((v) => !v)}
-          style={{ ...btnIcon, background: navMenuOpen ? '#2d3748' : '#1a1f2b' }}
-          title="Meny"
-        >
-          {IconGrid}
-        </button>
-
-        {navMenuOpen && (
-          <>
-            <div
-              style={{ position: 'fixed', inset: 0, zIndex: 99 }}
-              onClick={() => setNavMenuOpen(false)}
-            />
-            <div style={{
-              position: 'absolute',
-              top: 'calc(100% + 6px)',
-              right: 0,
-              background: '#0d1117',
-              border: '1px solid #30363d',
-              borderRadius: 10,
-              padding: 6,
-              zIndex: 100,
-              minWidth: 180,
-              display: 'grid',
-              gap: 2,
-              boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-            }}>
-              {([
-                { href: '/shopping', icon: IconShopping, label: 'Handleliste' },
-                { href: '/ukepenger', icon: IconMoney, label: 'Ukepenger' },
-                { href: '/me', icon: IconPerson, label: 'Min side' },
-                ...(isAdmin ? [{ href: '/admin', icon: IconWrench, label: 'Admin' }] : []),
-              ] as { href: string; icon: React.ReactNode; label: string }[]).map(({ href, icon, label }) => (
-                <a
-                  key={href}
-                  href={href}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, color: '#e6edf3', textDecoration: 'none', fontSize: 14 }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = '#1a1f2b')}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = '')}
+          {viewMenuOpen && (
+            <>
+              {/* Klikk utenfor for å lukke */}
+              <div
+                style={{ position: 'fixed', inset: 0, zIndex: 99 }}
+                onClick={() => setViewMenuOpen(false)}
+              />
+              <div style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                background: '#0d1117',
+                border: '1px solid #30363d',
+                borderRadius: 10,
+                padding: 6,
+                zIndex: 100,
+                minWidth: 190,
+                display: 'grid',
+                gap: 2,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+              }}>
+                <button
+                  onClick={() => { openNewEmptyModal(); setViewMenuOpen(false); }}
+                  disabled={authed !== true}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: authed === true ? 'pointer' : 'default', fontSize: 14, width: '100%', opacity: authed === true ? 1 : 0.4 }}
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                    {icon}
-                  </span>
-                  {label}
-                </a>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-
-      {/* "Henter…" indikator i top-bar */}
-      {authed === true && eventsLoading && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: 0.7, fontSize: 13 }}>
-          <div style={spinner} />
+                  {IconPlus} Ny aktivitet
+                </button>
+                <button
+                  onClick={() => { setFullView((v) => !v); setViewMenuOpen(false); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+                >
+                  {fullView ? IconCalendarFull : IconCalendarWeek}
+                  {fullView ? 'Ukesvisning' : 'Fullvisning'}
+                </button>
+                <button
+                  onClick={() => { setBubbleMode((v) => !v); setViewMenuOpen(false); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+                >
+                  {bubbleMode ? IconStripe : IconBubble}
+                  {bubbleMode ? 'Stripevisning' : 'Bobblevisning'}
+                </button>
+              </div>
+            </>
+          )}
         </div>
-      )}
+
+        {/* Nav-meny: samler Handleliste, Ukepenger, Min side, Admin */}
+        <div style={{ position: 'relative' }}>
+          <button
+            onClick={() => setNavMenuOpen((v) => !v)}
+            style={{ ...btnIcon, background: navMenuOpen ? '#2d3748' : '#1a1f2b' }}
+            title="Meny"
+          >
+            {IconGrid}
+          </button>
+
+          {navMenuOpen && (
+            <>
+              <div
+                style={{ position: 'fixed', inset: 0, zIndex: 99 }}
+                onClick={() => setNavMenuOpen(false)}
+              />
+              <div style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                background: '#0d1117',
+                border: '1px solid #30363d',
+                borderRadius: 10,
+                padding: 6,
+                zIndex: 100,
+                minWidth: 180,
+                display: 'grid',
+                gap: 2,
+                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+              }}>
+                {([
+                  { href: '/shopping', icon: IconShopping, label: 'Handleliste' },
+                  { href: '/ukepenger', icon: IconMoney, label: 'Ukepenger' },
+                  { href: '/me', icon: IconPerson, label: 'Min side' },
+                  ...(isAdmin ? [{ href: '/admin', icon: IconWrench, label: 'Admin' }] : []),
+                ] as { href: string; icon: React.ReactNode; label: string }[]).map(({ href, icon, label }) => (
+                  <a
+                    key={href}
+                    href={href}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, color: '#e6edf3', textDecoration: 'none', fontSize: 14 }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = '#1a1f2b')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = '')}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                      {icon}
+                    </span>
+                    {label}
+                  </a>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* "Henter…" indikator i top-bar */}
+        {authed === true && eventsLoading && (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: 0.7, fontSize: 13 }}>
+            <div style={spinner} />
+          </div>
+        )}
+
+      </div>
 
     </div>
 

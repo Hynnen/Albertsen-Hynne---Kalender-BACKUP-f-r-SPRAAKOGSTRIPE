@@ -73,3 +73,33 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ ok: true, proposal: data });
 }
+
+// DELETE: barn sletter egne gjennomgåtte forslag (ikke pending)
+// Body: { ids: string[] } — eller tom for å slette alle egne ikke-pending
+export async function DELETE(req: Request) {
+  const supabase = createSupabaseServerClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const membership = await getMembership(supabase, user.id);
+  if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
+
+  const body = await req.json().catch(() => ({}));
+  const ids: string[] | undefined = Array.isArray(body?.ids) ? body.ids : undefined;
+
+  const admin = createSupabaseAdminClient();
+  let query = admin
+    .from("chore_proposals")
+    .delete()
+    .eq("proposed_by", user.id)
+    .eq("family_id", membership.family_id)
+    .neq("status", "pending"); // kan ikke slette ventende forslag
+
+  if (ids && ids.length > 0) {
+    query = query.in("id", ids);
+  }
+
+  const { error } = await query;
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}

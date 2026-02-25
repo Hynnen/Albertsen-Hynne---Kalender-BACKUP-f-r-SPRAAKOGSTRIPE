@@ -27,12 +27,14 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   const { data } = await admin
     .from("chore_settings")
-    .select("require_verification")
+    .select("require_verification, reward_type")
     .eq("family_id", membership.family_id)
     .maybeSingle();
 
-  // Ingen rad betyr default = true
-  return NextResponse.json({ require_verification: data?.require_verification ?? true });
+  return NextResponse.json({
+    require_verification: data?.require_verification ?? true,
+    reward_type: (data?.reward_type as "money" | "other") ?? "money",
+  });
 }
 
 // POST: lagre innstillinger (kun parent/admin)
@@ -47,15 +49,16 @@ export async function POST(req: Request) {
 
   const body = await req.json().catch(() => null);
   const requireVerification: boolean = body?.require_verification !== false;
+  const rewardType: "money" | "other" = body?.reward_type === "other" ? "other" : "money";
 
   const admin = createSupabaseAdminClient();
   const { error } = await admin
     .from("chore_settings")
     .upsert(
-      { family_id: membership.family_id, require_verification: requireVerification, updated_at: new Date().toISOString() },
+      { family_id: membership.family_id, require_verification: requireVerification, reward_type: rewardType, updated_at: new Date().toISOString() },
       { onConflict: "family_id" }
     );
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json({ ok: true, require_verification: requireVerification });
+  return NextResponse.json({ ok: true, require_verification: requireVerification, reward_type: rewardType });
 }

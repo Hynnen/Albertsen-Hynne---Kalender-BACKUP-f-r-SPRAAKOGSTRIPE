@@ -187,6 +187,7 @@ export default function UkepengerClient() {
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [requireVerification, setRequireVerification] = useState(true);
+  const [rewardType, setRewardType] = useState<"money" | "other">("money");
   const [settingsBusy, setSettingsBusy] = useState(false);
 
   // --- Utbetaling ---
@@ -212,12 +213,15 @@ export default function UkepengerClient() {
   const [proposeTitle, setProposeTitle] = useState("");
   const [proposeValue, setProposeValue] = useState("");
   const [proposeBusy, setProposeBusy] = useState(false);
+  // Barn: tøm gjennomgåtte forslag
+  const [clearProposalsBusy, setClearProposalsBusy] = useState(false);
   // Foreldre: gjennomgå forslag
   const [reviewProposal, setReviewProposal] = useState<ChoreProposal | null>(null);
   const [reviewTitle, setReviewTitle] = useState("");
   const [reviewValue, setReviewValue] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
@@ -248,7 +252,7 @@ export default function UkepengerClient() {
     if (!authed) return;
     fetch("/api/chores/settings")
       .then((r) => r.ok ? r.json() : null)
-      .then((j) => { if (j) setRequireVerification(j.require_verification ?? true); })
+      .then((j) => { if (j) { setRequireVerification(j.require_verification ?? true); setRewardType(j.reward_type ?? "money"); } })
       .catch(() => {});
   }, [authed]);
 
@@ -406,17 +410,27 @@ export default function UkepengerClient() {
     setBusyId(null);
   }
 
-  // -------- FORELDRE/ADMIN: toggle innstilling --------
-  async function toggleRequireVerification() {
+  // -------- FORELDRE/ADMIN: toggle innstillinger --------
+  async function saveSettings(patch: { require_verification?: boolean; reward_type?: "money" | "other" }) {
     setSettingsBusy(true);
-    const newVal = !requireVerification;
     const res = await fetch("/api/chores/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ require_verification: newVal }),
+      body: JSON.stringify({ require_verification: requireVerification, reward_type: rewardType, ...patch }),
     });
-    if (res.ok) setRequireVerification(newVal);
+    if (res.ok) {
+      if (patch.require_verification !== undefined) setRequireVerification(patch.require_verification);
+      if (patch.reward_type !== undefined) setRewardType(patch.reward_type);
+    }
     setSettingsBusy(false);
+  }
+
+  function toggleRequireVerification() {
+    saveSettings({ require_verification: !requireVerification });
+  }
+
+  function toggleRewardType() {
+    saveSettings({ reward_type: rewardType === "money" ? "other" : "money" });
   }
 
   // -------- FORELDRE: avslå / angre ferdigmarkering --------
@@ -608,42 +622,66 @@ export default function UkepengerClient() {
   }
 
   // -------- FORELDRE: gjennomgå forslag --------
+  async function clearReviewedProposals() {
+    setClearProposalsBusy(true);
+    try {
+      const res = await fetch("/api/chores/proposals", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      if (res.ok) {
+        setProposals((prev) => prev.filter((p) => p.proposed_by !== userId || p.status === "pending"));
+      }
+    } catch {
+      // stille feil – bruker kan prøve igjen
+    } finally {
+      setClearProposalsBusy(false);
+    }
+  }
+
   function openReviewModal(p: ChoreProposal) {
     setReviewProposal(p);
     setReviewTitle(p.title);
     setReviewValue(p.suggested_value.toString());
     setReviewNote("");
     setReviewRepeat(false);
+    setReviewError(null);
   }
 
   async function submitReview(status: "approved" | "rejected") {
     if (!reviewProposal) return;
     setReviewBusy(true);
+    setReviewError(null);
     const finalValue = parseFloat(reviewValue);
-    const res = await fetch("/api/chores/proposals/review", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        id: reviewProposal.id,
-        status,
-        final_value: isNaN(finalValue) ? null : finalValue,
-        final_title: reviewTitle.trim() || reviewProposal.title,
-        review_note: reviewNote.trim() || null,
-        repeat_weekly: reviewRepeat,
-      }),
-    });
-    if (res.ok) {
-      const j = await res.json();
-      setProposals((prev) => prev.map((p) => p.id === reviewProposal.id
-        ? { ...p, status, reviewed_at: new Date().toISOString(), final_value: isNaN(finalValue) ? null : finalValue, review_note: reviewNote.trim() || null }
-        : p));
-      if (status === "approved" && j.assignment) {
-        setAssignments((prev) => [...prev, j.assignment]);
-        setAllAssignments((prev) => [...prev, j.assignment]);
+    try {
+      const res = await fetch("/api/chores/proposals/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: reviewProposal.id,
+          status,
+          final_value: isNaN(finalValue) ? null : finalValue,
+          final_title: reviewTitle.trim() || reviewProposal.title,
+          review_note: reviewNote.trim() || null,
+          repeat_weekly: reviewRepeat,
+        }),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        setProposals((prev) => prev.map((p) => p.id === reviewProposal.id
+          ? { ...p, status, reviewed_at: new Date().toISOString(), final_value: isNaN(finalValue) ? null : finalValue, review_note: reviewNote.trim() || null }
+          : p));
+        if (status === "approved" && j.assignment) {
+          setAssignments((prev) => [...prev, j.assignment]);
+          setAllAssignments((prev) => [...prev, j.assignment]);
+        }
+        setReviewProposal(null);
+      } else {
+        const j = await res.json().catch(() => ({}));
+        setReviewError(j.error ?? "Noe gikk galt. Prøv igjen.");
       }
-      setReviewProposal(null);
+    } catch {
+      setReviewError("Nettverksfeil. Prøv igjen.");
+    } finally {
+      setReviewBusy(false);
     }
-    setReviewBusy(false);
   }
 
   // -------- RENDER --------
@@ -758,9 +796,27 @@ export default function UkepengerClient() {
           </button>
           <span style={{ fontSize: 12, opacity: 0.6, width: "100%" }}>
             {requireVerification
-              ? "Barn merker oppgaven ferdig → foreldre godkjenner → pengene utbetales"
-              : "Barn merker oppgaven ferdig → pengene utbetales automatisk"}
+              ? `Barn merker oppgaven ferdig → foreldre godkjenner → ${rewardType === "money" ? "pengene utbetales" : "belønning gis"}`
+              : `Barn merker oppgaven ferdig → ${rewardType === "money" ? "pengene utbetales automatisk" : "belønning gis automatisk"}`}
           </span>
+          {/* Belønningstype */}
+          <span style={{ fontSize: 13, flex: 1, marginTop: 8 }}>Belønning</span>
+          <div style={{ display: "flex", gap: 6, width: "100%", marginTop: 2 }}>
+            <button
+              onClick={() => rewardType !== "money" && toggleRewardType()}
+              disabled={settingsBusy}
+              style={{ ...btn, fontSize: 12, padding: "5px 12px", background: rewardType === "money" ? ACCENT : "#1a1f2b", border: `1px solid ${rewardType === "money" ? ACCENT : "#4b5563"}`, fontWeight: rewardType === "money" ? 700 : 400 }}
+            >
+              💰 Penger
+            </button>
+            <button
+              onClick={() => rewardType !== "other" && toggleRewardType()}
+              disabled={settingsBusy}
+              style={{ ...btn, fontSize: 12, padding: "5px 12px", background: rewardType === "other" ? ACCENT : "#1a1f2b", border: `1px solid ${rewardType === "other" ? ACCENT : "#4b5563"}`, fontWeight: rewardType === "other" ? 700 : 400 }}
+            >
+              🎁 Annet
+            </button>
+          </div>
         </div>
       )}
 
@@ -1134,7 +1190,18 @@ export default function UkepengerClient() {
           {/* Mine forslag */}
           {proposals.filter((p) => p.proposed_by === userId).length > 0 && (
             <div style={{ marginTop: 24 }}>
-              <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10, opacity: 0.8 }}>Mine forslag</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                <div style={{ fontWeight: 700, fontSize: 14, opacity: 0.8, flex: 1 }}>Mine forslag</div>
+                {proposals.some((p) => p.proposed_by === userId && p.status !== "pending") && (
+                  <button
+                    onClick={clearReviewedProposals}
+                    disabled={clearProposalsBusy}
+                    style={{ ...btn, fontSize: 12, padding: "4px 10px", opacity: clearProposalsBusy ? 0.5 : 1 }}
+                  >
+                    {clearProposalsBusy ? "Tømmer…" : "Tøm listen"}
+                  </button>
+                )}
+              </div>
               <div style={{ display: "grid", gap: 8 }}>
                 {proposals.filter((p) => p.proposed_by === userId).map((p) => (
                   <div key={p.id} style={{
@@ -1422,6 +1489,11 @@ export default function UkepengerClient() {
                 🔁 Gjenta ukentlig
               </label>
 
+              {reviewError && (
+                <div style={{ fontSize: 13, color: "#f87171", padding: "6px 10px", background: "#2a1010", borderRadius: 6, border: "1px solid #5a2020" }}>
+                  {reviewError}
+                </div>
+              )}
               <div style={{ display: "flex", gap: 8, marginTop: 4, flexWrap: "wrap" }}>
                 <button
                   onClick={() => submitReview("approved")}
@@ -1437,7 +1509,7 @@ export default function UkepengerClient() {
                 >
                   ✗ Avslå
                 </button>
-                <button onClick={() => setReviewProposal(null)} style={{ ...btn, fontSize: 13 }}>Avbryt</button>
+                <button onClick={() => { setReviewProposal(null); setReviewError(null); }} style={{ ...btn, fontSize: 13 }}>Avbryt</button>
               </div>
             </div>
           </div>
