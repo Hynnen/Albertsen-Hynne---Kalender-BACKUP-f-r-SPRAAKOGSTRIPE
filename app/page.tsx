@@ -41,19 +41,21 @@ const modalBoxAnimated: CSSProperties = {
 if (typeof document !== 'undefined') {
   const style = document.createElement('style');
   style.innerHTML = `
-      @keyframes spin {
+    @keyframes spin {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
-
     @keyframes fadeIn {
       from { opacity: 0; }
       to { opacity: 1; }
     }
-
     @keyframes scaleIn {
       from { opacity: 0; transform: scale(0.92); }
       to { opacity: 1; transform: scale(1); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.35; }
+      50% { opacity: 0.7; }
     }
   `;
   document.head.appendChild(style);
@@ -159,6 +161,13 @@ const IconMoney = (
   </svg>
 )
 
+// Rutenett-ikon for navigasjonsmeny
+const IconGrid = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+  </svg>
+)
+
 type Cal = { id: string; summary: string; sort_order?: number | null; primary?: boolean; backgroundColor?: string }
 type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
@@ -177,7 +186,6 @@ function parseDateOnly(dateStr: string) {
 
 function UserMiniBar() {
   const [label, setLabel] = useState<string>("");
-  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -186,42 +194,22 @@ function UserMiniBar() {
       const { data } = await supabaseBrowser.auth.getUser();
       const u = data.user;
       if (!mounted) return;
-
-      if (!u) {
-        setLabel("");
-        return;
-      }
-
-      const [profRes, adminRes] = await Promise.all([
-        supabaseBrowser.from("profiles").select("display_name").eq("id", u.id).maybeSingle(),
-        fetch("/api/admin/family"),
-      ]);
-
+      if (!u) { setLabel(""); return; }
+      const profRes = await supabaseBrowser.from("profiles").select("display_name").eq("id", u.id).maybeSingle();
       if (!mounted) return;
       const name = ((profRes.data as any)?.display_name ?? "").toString().trim();
       setLabel(name ? `${name} — ${u.email}` : (u.email ?? ""));
-      setIsAdmin(adminRes.ok);
     }
 
     load();
-
-    const { data: sub } = supabaseBrowser.auth.onAuthStateChange(() => {
-      load();
-    });
-
-    return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
-    };
+    const { data: sub } = supabaseBrowser.auth.onAuthStateChange(() => { load(); });
+    return () => { mounted = false; sub.subscription.unsubscribe(); };
   }, []);
 
   if (!label) return null;
-
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 10, fontSize: 14, opacity: 0.9, flexWrap: "wrap", justifyContent: "center" }}>
-      <span>{label}</span>
-      <a href="/me" style={{ textDecoration: "underline" }}>Min side</a>
-      {isAdmin && <a href="/admin" style={{ textDecoration: "underline" }}>Admin</a>}
+    <div style={{ marginTop: 8, fontSize: 13, opacity: 0.5, textAlign: "center" }}>
+      {label}
     </div>
   );
 }
@@ -457,6 +445,8 @@ export default function Page() {
   const [weekDateInput, setWeekDateInput] = useState('')
   const [fullView, setFullView] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
+  const [navMenuOpen, setNavMenuOpen] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -520,6 +510,8 @@ export default function Page() {
         const pj = await pr.json().catch(() => ({}));
         setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
 
+        // Sjekk admin-status parallelt (brukes i nav-meny)
+        fetch("/api/admin/family").then((r) => { if (r.ok) setIsAdmin(true); }).catch(() => {});
         setAuthed(true);
       } else {
         setCals([]);
@@ -947,6 +939,12 @@ function getCalColor(calOrName: Cal | string) {
 
       if (results.every(Boolean)) {
         setModalOpen(false)
+        // Fjern hendelser fra berørte kalendere umiddelbart, slik at foreldede data ikke vises mens server-refresh pågår
+        setEventsByCal((prev) => {
+          const next = { ...prev }
+          for (const cid of selectedCalIds) delete next[cid]
+          return next
+        })
         refreshWeek()
       }
     } catch (err: any) {
@@ -1068,6 +1066,9 @@ function getCalColor(calOrName: Cal | string) {
       if (!res.ok) throw new Error(await readApiError(res))
 
       setModalOpen(false)
+      // Fjern hendelser fra berørt kalender umiddelbart for å unngå visning av foreldede data
+      const editedCalId = selected.calendarId
+      setEventsByCal((prev) => { const next = { ...prev }; delete next[editedCalId]; return next })
       setSelected(null)
       refreshWeek()
     } catch (err: any) {
@@ -1119,8 +1120,11 @@ function getCalColor(calOrName: Cal | string) {
 
       if (!res.ok) throw new Error(await readApiError(res))
 
+      const deletedCalId = selected.calendarId
       setSelected(null)
       setModalOpen(false)
+      // Fjern hendelser fra berørt kalender umiddelbart
+      setEventsByCal((prev) => { const next = { ...prev }; delete next[deletedCalId]; return next })
       refreshWeek()
     } catch (err: any) {
       console.error('Feil ved deleteEvent', err)
@@ -1258,19 +1262,64 @@ function getCalColor(calOrName: Cal | string) {
         )}
       </div>
 
-      <a href="/shopping" style={{ ...btnIcon, textDecoration: 'none' }}>
-        {IconShopping}
-      </a>
+      {/* Nav-meny: samler Handleliste, Ukepenger, Min side, Admin */}
+      <div style={{ position: 'relative' }}>
+        <button
+          onClick={() => setNavMenuOpen((v) => !v)}
+          style={{ ...btnIcon, background: navMenuOpen ? '#2d3748' : '#1a1f2b' }}
+          title="Meny"
+        >
+          {IconGrid}
+        </button>
 
-      <a href="/ukepenger" title="Ukepenger" style={{ ...btnIcon, textDecoration: 'none' }}>
-        {IconMoney}
-      </a>
+        {navMenuOpen && (
+          <>
+            <div
+              style={{ position: 'fixed', inset: 0, zIndex: 99 }}
+              onClick={() => setNavMenuOpen(false)}
+            />
+            <div style={{
+              position: 'absolute',
+              top: 'calc(100% + 6px)',
+              right: 0,
+              background: '#0d1117',
+              border: '1px solid #30363d',
+              borderRadius: 10,
+              padding: 6,
+              zIndex: 100,
+              minWidth: 180,
+              display: 'grid',
+              gap: 2,
+              boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+            }}>
+              {([
+                { href: '/shopping', icon: IconShopping, label: 'Handleliste' },
+                { href: '/ukepenger', icon: IconMoney, label: 'Ukepenger' },
+                { href: '/me', icon: null, emoji: '👤', label: 'Min side' },
+                ...(isAdmin ? [{ href: '/admin', icon: null, emoji: '🔧', label: 'Admin' }] : []),
+              ] as { href: string; icon: React.ReactNode; emoji?: string; label: string }[]).map(({ href, icon, emoji, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, color: '#e6edf3', textDecoration: 'none', fontSize: 14 }}
+                  onMouseEnter={(e) => (e.currentTarget.style.background = '#1a1f2b')}
+                  onMouseLeave={(e) => (e.currentTarget.style.background = '')}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, flexShrink: 0, fontSize: icon ? undefined : 16 }}>
+                    {icon ?? emoji}
+                  </span>
+                  {label}
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
       {/* "Henter…" indikator i top-bar */}
       {authed === true && eventsLoading && (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: 0.9 }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, opacity: 0.7, fontSize: 13 }}>
           <div style={spinner} />
-          <span>Henter…</span>
         </div>
       )}
 
@@ -1908,18 +1957,26 @@ function getCalColor(calOrName: Cal | string) {
   );
 })()}
 
-    {/* LOADING-FALLBACKS (hindrer "tom side") */}
-    {authed === null && (
-      <div style={{ padding: 40, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center' }}>
-        <div style={spinner} />
-        <div style={{ opacity: 0.9 }}>Henter kalendere…</div>
-      </div>
-    )}
-
-    {authed === true && cals.length > 0 && eventsLoading && Object.keys(eventsByCal).length === 0 && (
-      <div style={{ padding: 40, display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center' }}>
-        <div style={spinner} />
-        <div style={{ opacity: 0.9 }}>Henter ukeplan…</div>
+    {/* SKELETON / LOADING-PLACEHOLDER */}
+    {(authed === null || (authed === true && cals.length > 0 && eventsLoading && Object.keys(eventsByCal).length === 0)) && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
+        {[...Array(3)].map((_, i) => (
+          <div key={i} style={{ border: '2px solid #30363d', borderRadius: 12, padding: 8, background: '#0d1117' }}>
+            {/* Navn-placeholder */}
+            <div style={{ width: 120, height: 14, borderRadius: 6, background: '#30363d', marginBottom: 10, animation: 'pulse 1.4s ease-in-out infinite' }} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))', gap: 6 }}>
+              {[...Array(7)].map((_, j) => (
+                <div key={j} style={{ borderRadius: 8, minHeight: 150, background: '#161b22', border: '1px solid #30363d' }}>
+                  {/* Dato-placeholder */}
+                  <div style={{ width: 70, height: 11, borderRadius: 4, background: '#30363d', margin: '8px 6px 10px', animation: `pulse 1.4s ease-in-out ${j * 0.08}s infinite` }} />
+                  {/* Event-placeholders */}
+                  {j % 3 !== 2 && <div style={{ width: '80%', height: 22, borderRadius: 5, background: '#30363d', margin: '0 6px 4px', animation: `pulse 1.4s ease-in-out ${j * 0.08 + 0.2}s infinite` }} />}
+                  {j % 5 === 0 && <div style={{ width: '60%', height: 22, borderRadius: 5, background: '#30363d', margin: '0 6px', animation: `pulse 1.4s ease-in-out ${j * 0.08 + 0.4}s infinite` }} />}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
     )}
 
@@ -2163,37 +2220,18 @@ function getCalColor(calOrName: Cal | string) {
     )}
 
     {/* LOGG UT/INN NEDERST */}
-    <div style={{ marginTop: 50, textAlign: "center" }}>
-      {authed === null ? (
-        <button
-          type="button"
-          disabled
-          style={{
-            ...btnSmall,
-            opacity: 0.7,
-            cursor: "default",
-            display: "inline-flex",
-            gap: 10,
-            alignItems: "center",
-          }}
-        >
-          <span style={spinner} />
-          Sjekker innlogging…
-        </button>
-      ) : authed ? (
-        <div style={{ display: "grid", gap: 10, justifyItems: "center" }}>
-          <button onClick={logout} style={btnSmall}>
-            Logg ut
-          </button>
-
-          <UserMiniBar />
-        </div>
-      ) : (
-        <button onClick={login} style={btnSmall}>
-          Logg inn
-        </button>
-      )}
-    </div>
+    {authed !== null && (
+      <div style={{ marginTop: 50, textAlign: "center" }}>
+        {authed ? (
+          <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
+            <button onClick={logout} style={btnSmall}>Logg ut</button>
+            <UserMiniBar />
+          </div>
+        ) : (
+          <button onClick={login} style={btnSmall}>Logg inn</button>
+        )}
+      </div>
+    )}
   </div>
 )
 }

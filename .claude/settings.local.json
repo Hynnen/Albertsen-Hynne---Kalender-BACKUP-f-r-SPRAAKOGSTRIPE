@@ -5,7 +5,8 @@
       "Bash(python3:*)",
       "Bash(node:*)",
       "Bash(echo:*)",
-      "WebFetch(domain:developer.vippsmobilepay.com)"
+      "WebFetch(domain:developer.vippsmobilepay.com)",
+      "Bash(ls:*)"
     ]
   }
 }
