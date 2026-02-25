@@ -179,8 +179,9 @@ export default function UkepengerClient() {
   const [payoutMethod, setPayoutMethod] = useState<"vipps" | "cash" | "other">("cash");
   const [payoutNote, setPayoutNote] = useState("");
   const [payoutBusy, setPayoutBusy] = useState(false);
-  // Vipps-hint overlay (viser nummer etter betaling er registrert)
-  const [vippsHint, setVippsHint] = useState<{ name: string; number: string; amount: number } | null>(null);
+  // Vipps-hint overlay — foreldre bekrefter betalingen her
+  const [vippsHint, setVippsHint] = useState<{ childId: string; name: string; number: string; amount: number } | null>(null);
+  const [vippsConfirmBusy, setVippsConfirmBusy] = useState(false);
 
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
@@ -449,24 +450,26 @@ export default function UkepengerClient() {
   async function payViaVipps(child: Child) {
     const amount = Math.round(remainingBalance(child.user_id));
     if (amount <= 0) return;
+    if (!child.vipps_number) return;
+    // Kopier nummeret til utklippstavlen og vis bekreftelsesmodal
+    try { await navigator.clipboard.writeText(child.vipps_number); } catch { /* ignorert */ }
+    setVippsHint({ childId: child.user_id, name: child.display_name, number: child.vipps_number, amount });
+  }
 
-    // 1. Registrer betalingen FØRST (window.location.href avbryter pågående fetch)
+  async function confirmVippsPayment() {
+    if (!vippsHint) return;
+    setVippsConfirmBusy(true);
     const res = await fetch("/api/chores/payments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ child_id: child.user_id, amount, method: "vipps", note: null }),
+      body: JSON.stringify({ child_id: vippsHint.childId, amount: vippsHint.amount, method: "vipps", note: null }),
     });
     if (res.ok) {
       const j = await res.json();
       setPayments((prev) => [j.payment, ...prev]);
     }
-
-    // 2. Vis hint med Vipps-nummer, kopier til utklippstavlen og åpne appen
-    if (child.vipps_number) {
-      // Kopier nummeret til utklippstavlen automatisk
-      try { await navigator.clipboard.writeText(child.vipps_number); } catch { /* ignorert */ }
-      setVippsHint({ name: child.display_name, number: child.vipps_number, amount });
-    }
+    setVippsConfirmBusy(false);
+    setVippsHint(null);
   }
 
   // --- Registrer utbetaling ---
@@ -950,7 +953,7 @@ export default function UkepengerClient() {
         <p style={{ opacity: 0.6 }}>Du har ikke tilgang til ukepenger-funksjonen. Kontakt en admin for å få tildelt rollen «Foreldre» eller «Barn».</p>
       )}
 
-      {/* ======== VIPPS-HINT: Vis nummer etter betaling er registrert ======== */}
+      {/* ======== VIPPS-HINT: Send via Vipps og bekreft betaling ======== */}
       {vippsHint && (
         <div
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
@@ -958,23 +961,37 @@ export default function UkepengerClient() {
         >
           <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 24, maxWidth: 340, width: "90%", textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ fontSize: 32, marginBottom: 8 }}>📱</div>
-            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Betaling registrert</div>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>Betal via Vipps</div>
             <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 16 }}>{vippsHint.amount} kr til {vippsHint.name}</div>
             <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 16px", marginBottom: 8 }}>
               <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 4 }}>Vipps-nummer (kopiert)</div>
               <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: 2, color: ACCENT }}>{vippsHint.number}</div>
             </div>
             <div style={{ fontSize: 12, opacity: 0.5, marginBottom: 16 }}>
-              Nummeret er kopiert til utklippstavlen.<br />Lim det inn i Vipps-appen.
+              Nummeret er kopiert til utklippstavlen.<br />Åpne Vipps, lim inn nummeret og betal.
             </div>
             <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 8 }}>
               <a
                 href="vipps://"
-                style={{ ...btnAccent, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14 }}
+                style={{ ...btn, textDecoration: "none", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14 }}
               >
                 Åpne Vipps
               </a>
-              <button onClick={() => setVippsHint(null)} style={btn}>Lukk</button>
+            </div>
+            <div style={{ borderTop: `1px solid ${BORDER}`, paddingTop: 16, marginTop: 8 }}>
+              <div style={{ fontSize: 12, opacity: 0.6, marginBottom: 10 }}>
+                Klikk her når betalingen er gjennomført:
+              </div>
+              <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+                <button
+                  onClick={confirmVippsPayment}
+                  disabled={vippsConfirmBusy}
+                  style={{ ...btnAccent, fontSize: 14 }}
+                >
+                  {vippsConfirmBusy ? "Registrerer…" : "✓ Betaling gjennomført"}
+                </button>
+                <button onClick={() => setVippsHint(null)} style={{ ...btn, fontSize: 13 }}>Avbryt</button>
+              </div>
             </div>
           </div>
         </div>
