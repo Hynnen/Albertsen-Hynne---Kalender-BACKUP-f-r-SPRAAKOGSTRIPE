@@ -401,6 +401,11 @@ export default function UkepengerClient() {
       const updated = j.assignment;
       setAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, verified_at: updated.verified_at, verified_by: updated.verified_by } : x));
       setAllAssignments((prev) => prev.map((x) => x.id === a.id ? { ...x, verified_at: updated.verified_at } : x));
+      // Hent fersk data fra server slik at totalEarned alltid er korrekt
+      fetch("/api/chores/assignments")
+        .then((r) => r.ok ? r.json() : null)
+        .then((data) => { if (data) setAllAssignments(data); })
+        .catch(() => {});
     }
     setBusyId(null);
   }
@@ -467,6 +472,8 @@ export default function UkepengerClient() {
     if (res.ok) {
       const j = await res.json();
       setPayments((prev) => [j.payment, ...prev]);
+      // Hent fersk betalingsliste fra server
+      fetch("/api/chores/payments").then((r) => r.ok ? r.json() : null).then((data) => { if (data) setPayments(data); }).catch(() => {});
     }
     setVippsConfirmBusy(false);
     setVippsHint(null);
@@ -500,6 +507,8 @@ export default function UkepengerClient() {
     if (res.ok) {
       const j = await res.json();
       setPayments((prev) => [j.payment, ...prev]);
+      // Hent fersk betalingsliste fra server
+      fetch("/api/chores/payments").then((r) => r.ok ? r.json() : null).then((data) => { if (data) setPayments(data); }).catch(() => {});
       setPayoutChild(null);
     }
     setPayoutBusy(false);
