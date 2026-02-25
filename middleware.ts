@@ -13,7 +13,9 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/auth/callback") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/set-password") ||
-    pathname.startsWith("/onboarding");
+    pathname.startsWith("/onboarding") ||
+    pathname.startsWith("/landing") ||
+    pathname.startsWith("/om");
 
   const isInviteRoute = pathname.startsWith("/accept-invite");
 

@@ -1,7 +1,7 @@
 {
-  "name": "Familiekalender",
-  "short_name": "Ukeplan",
-  "description": "Familie-ukeplan og ukepenger",
+  "name": "Familio",
+  "short_name": "Familio",
+  "description": "Din families digitale knutepunkt – kalender, oppgaver, ukepenger og mer",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

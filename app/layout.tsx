@@ -2,13 +2,13 @@ import './global.css'
 import PwaRegister from './pwa-register'
 
 export const metadata = {
-  title: 'Familiekalender',
-  description: 'Familie-ukeplan og ukepenger',
+  title: 'Familio',
+  description: 'Din families digitale knutepunkt – kalender, oppgaver, ukepenger og mer',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Ukeplan',
+    title: 'Familio',
   },
 }
 
