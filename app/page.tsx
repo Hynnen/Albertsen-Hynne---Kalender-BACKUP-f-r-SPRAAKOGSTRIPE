@@ -161,6 +161,20 @@ const IconMoney = (
   </svg>
 )
 
+// Person-ikon for Min side
+const IconPerson = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
+  </svg>
+)
+
+// Skiftnøkkel-ikon for Admin
+const IconWrench = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l5.654-4.654m5.598-2.23 3.018-3.018a1.95 1.95 0 0 0 0-2.758l-1.17-1.17a1.95 1.95 0 0 0-2.758 0l-3.019 3.019A2.52 2.52 0 0 0 9 8.382l-3.116 3.116a3 3 0 0 0 0 4.243l1.172 1.171a3 3 0 0 0 4.243 0l3.115-3.115a2.52 2.52 0 0 0 .747-1.865Z" />
+  </svg>
+)
+
 // Rutenett-ikon for navigasjonsmeny
 const IconGrid = (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
@@ -1295,9 +1309,9 @@ function getCalColor(calOrName: Cal | string) {
               {([
                 { href: '/shopping', icon: IconShopping, label: 'Handleliste' },
                 { href: '/ukepenger', icon: IconMoney, label: 'Ukepenger' },
-                { href: '/me', icon: null, emoji: '👤', label: 'Min side' },
-                ...(isAdmin ? [{ href: '/admin', icon: null, emoji: '🔧', label: 'Admin' }] : []),
-              ] as { href: string; icon: React.ReactNode; emoji?: string; label: string }[]).map(({ href, icon, emoji, label }) => (
+                { href: '/me', icon: IconPerson, label: 'Min side' },
+                ...(isAdmin ? [{ href: '/admin', icon: IconWrench, label: 'Admin' }] : []),
+              ] as { href: string; icon: React.ReactNode; label: string }[]).map(({ href, icon, label }) => (
                 <a
                   key={href}
                   href={href}
@@ -1305,8 +1319,8 @@ function getCalColor(calOrName: Cal | string) {
                   onMouseEnter={(e) => (e.currentTarget.style.background = '#1a1f2b')}
                   onMouseLeave={(e) => (e.currentTarget.style.background = '')}
                 >
-                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 22, height: 22, flexShrink: 0, fontSize: icon ? undefined : 16 }}>
-                    {icon ?? emoji}
+                  <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                    {icon}
                   </span>
                   {label}
                 </a>
