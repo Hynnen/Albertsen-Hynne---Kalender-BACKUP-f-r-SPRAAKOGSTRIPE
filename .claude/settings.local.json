@@ -16,7 +16,10 @@
       "Bash(xargs sed -i 's/ReturnType<typeof createSupabaseServerClient>/Awaited<ReturnType<typeof createSupabaseServerClient>>/g')",
       "Bash(git add app/api/)",
       "Bash(git add app/landing/LandingClient.tsx)",
-      "Bash(git add middleware.ts)"
+      "Bash(git add middleware.ts)",
+      "Bash(magick --version)",
+      "Bash(convert --version)",
+      "Bash(git add public/apple-touch-icon.png public/favicon-32x32.png app/layout.tsx)"
     ]
   }
 }
