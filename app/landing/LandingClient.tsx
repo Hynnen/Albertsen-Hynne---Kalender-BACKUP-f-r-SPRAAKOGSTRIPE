@@ -441,7 +441,7 @@ export default function LandingClient() {
         <div style={{ maxWidth: 680, margin: "0 auto", textAlign: "center" }}>
           <h2 style={{ fontSize: 26, fontWeight: 700, marginBottom: 16 }}>Om skaperne</h2>
           <p style={{ color: "#9ea89f", lineHeight: 1.75, fontSize: 16, marginBottom: 28 }}>
-            Familio er laget av Alexander Albertsen Hynne. Etter mange år med papirkalender så jeg behoved for å ha ett enkelt og helhetlig verktøy
+            Familio er laget av Alexander Albertsen Hynne. Etter mange år med papirkalender så jeg behovet for å ha ett enkelt og helhetlig verktøy
             for familieorganisering. Appen er under aktiv utvikling og forbedres kontinuerlig
             basert på tilbakemeldinger fra brukerne.
           </p>

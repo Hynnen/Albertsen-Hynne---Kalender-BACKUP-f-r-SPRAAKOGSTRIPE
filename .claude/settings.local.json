@@ -8,7 +8,15 @@
       "WebFetch(domain:developer.vippsmobilepay.com)",
       "Bash(ls:*)",
       "Bash(npm install web-push)",
-      "Bash(npm install --save-dev @types/web-push)"
+      "Bash(npm install --save-dev @types/web-push)",
+      "Bash(xargs sed -i 's/= createSupabaseServerClient\\(\\)/= await createSupabaseServerClient\\(\\)/g')",
+      "Bash(git add lib/supabase/server.ts app/api/ app/auth/)",
+      "Bash(git commit:*)",
+      "Bash(git push)",
+      "Bash(xargs sed -i 's/ReturnType<typeof createSupabaseServerClient>/Awaited<ReturnType<typeof createSupabaseServerClient>>/g')",
+      "Bash(git add app/api/)",
+      "Bash(git add app/landing/LandingClient.tsx)",
+      "Bash(git add middleware.ts)"
     ]
   }
 }
