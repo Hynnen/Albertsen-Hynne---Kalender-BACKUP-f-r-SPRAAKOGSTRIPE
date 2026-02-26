@@ -5,7 +5,7 @@ import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabas
 
 export const runtime = "nodejs";
 
-async function getFamilyId(supabase: ReturnType<typeof createSupabaseServerClient>, userId: string) {
+async function getFamilyId(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, userId: string) {
   const { data } = await supabase
     .from("family_members")
     .select("family_id")

@@ -5,7 +5,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
-async function getMembership(supabase: ReturnType<typeof createSupabaseServerClient>, userId: string) {
+async function getMembership(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, userId: string) {
   const { data } = await supabase
     .from("family_members")
     .select("family_id, role, can_propose_chores")

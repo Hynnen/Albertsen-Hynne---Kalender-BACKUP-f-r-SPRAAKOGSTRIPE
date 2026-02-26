@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 const ASSIGNMENT_SELECT =
   "id, title, value, assigned_to, assigned_by, week_start, done_at, verified_at, verified_by, template_id, created_at, repeat_weekly, recurring_source_id";
 
-async function getMembership(supabase: ReturnType<typeof createSupabaseServerClient>, userId: string) {
+async function getMembership(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, userId: string) {
   const { data } = await supabase
     .from("family_members")
     .select("family_id, role")
