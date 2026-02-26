@@ -86,15 +86,19 @@ export async function middleware(req: NextRequest) {
 
   // ✅ Innlogget: admin-gate for /admin
   if (isAdminRoute) {
-    const { data: membership, error } = await supabase
-      .from("family_members")
-      .select("role")
-      .eq("user_id", user.id)
-      .eq("role", "admin")
-      .limit(1)
-      .maybeSingle();
+    try {
+      const { data: membership, error } = await supabase
+        .from("family_members")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .limit(1)
+        .maybeSingle();
 
-    if (error || !membership) {
+      if (error || !membership) {
+        return NextResponse.redirect(new URL("/", req.url));
+      }
+    } catch {
       return NextResponse.redirect(new URL("/", req.url));
     }
   }

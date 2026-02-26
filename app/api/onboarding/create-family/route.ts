@@ -32,9 +32,30 @@ export async function POST(req: Request) {
   }
 
   // ✅ Én operasjon som går forbi RLS via SECURITY DEFINER
-  const { data: familyId, error } = await supabase.rpc("create_family", { p_name: familyName });
+  const { data: rpcData, error } = await supabase.rpc("create_family", { p_name: familyName });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    // PostgREST kan feile med serialisering ("Cannot coerce the result to a single JSON object")
+    // selv om funksjonen kjørte ferdig og opprettet familien i databasen.
+    // Sjekk om family_members-posten ble opprettet, og returner suksess i så fall.
+    const { data: newMem } = await supabase
+      .from("family_members")
+      .select("family_id")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+
+    if (!newMem?.family_id) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({ ok: true, familyId: newMem.family_id });
+  }
+
+  // Håndter at create_family kan returnere enten en skalær UUID eller en TABLE-rad
+  const familyId = Array.isArray(rpcData)
+    ? (rpcData[0]?.family_id ?? rpcData[0]?.id ?? rpcData[0])
+    : rpcData;
 
   return NextResponse.json({ ok: true, familyId });
 }

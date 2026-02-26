@@ -19,7 +19,8 @@
       "Bash(git add middleware.ts)",
       "Bash(magick --version)",
       "Bash(convert --version)",
-      "Bash(git add public/apple-touch-icon.png public/favicon-32x32.png app/layout.tsx)"
+      "Bash(git add public/apple-touch-icon.png public/favicon-32x32.png app/layout.tsx)",
+      "Bash(git add app/api/admin/members/delete/route.ts app/api/admin/family/delete/route.ts app/admin/AdminPanel.tsx)"
     ]
   }
 }
