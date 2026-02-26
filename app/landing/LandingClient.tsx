@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -76,6 +77,17 @@ export default function LandingClient() {
   }, []);
 
   useEffect(() => {
+    // Kjøres som installert PWA (standalone/fullscreen): hopp over landingssiden
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: fullscreen)").matches ||
+      (navigator as any).standalone === true; // iOS Safari
+
+    if (isStandalone) {
+      router.replace("/");
+      return;
+    }
+
     supabaseBrowser.auth.getSession().then(({ data }) => {
       if (data.session) router.replace("/");
       else setAuthChecking(false);
@@ -187,12 +199,12 @@ export default function LandingClient() {
           <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: "-0.3px" }}>Familio</span>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <a href="/om" style={{
+          <Link href="/om" style={{
             color: "#9ea89f", textDecoration: "none", fontSize: 14,
             padding: "6px 12px", borderRadius: 8,
           }}>
             Om appen
-          </a>
+          </Link>
           <a href="#login" style={{
             background: "#52b375", color: "#fff",
             textDecoration: "none", fontSize: 14,
@@ -242,12 +254,12 @@ export default function LandingClient() {
               }}>{t}</span>
             ))}
           </div>
-          <a href="/om" style={{
+          <Link href="/om" style={{
             display: "inline-flex", alignItems: "center", gap: 6,
             color: "#52b375", textDecoration: "none", fontSize: 15, fontWeight: 500,
           }}>
             Les mer om Familio <span style={{ fontSize: 18 }}>→</span>
-          </a>
+          </Link>
         </div>
 
         {/* ── Login card ── */}
@@ -343,9 +355,9 @@ export default function LandingClient() {
               }}>
                 Glemt passord?
               </button>
-              <a href="/signup" style={{ color: "#9ea89f", textDecoration: "none", fontSize: 13 }}>
+              <Link href="/signup" style={{ color: "#9ea89f", textDecoration: "none", fontSize: 13 }}>
                 Opprett konto →
-              </a>
+              </Link>
             </div>
           )}
         </div>
@@ -393,7 +405,7 @@ export default function LandingClient() {
         <div style={{ maxWidth: 680, margin: "0 auto", textAlign: "center" }}>
           <h2 style={{ fontSize: 26, fontWeight: 700, marginBottom: 16 }}>Om skaperne</h2>
           <p style={{ color: "#9ea89f", lineHeight: 1.75, fontSize: 16, marginBottom: 28 }}>
-            Familio er laget av en norsk familie som ville ha ett enkelt og helhetlig verktøy
+            Familio er laget av Alexander Albertsen Hynne. Etter mange år med papirkalender så jeg behoved for å ha ett enkelt og helhetlig verktøy
             for familieorganisering. Appen er under aktiv utvikling og forbedres kontinuerlig
             basert på tilbakemeldinger fra brukerne.
           </p>
@@ -408,11 +420,11 @@ export default function LandingClient() {
             </div>
             <div style={{ textAlign: "center" }}>
               <div style={{ color: "#52b375", fontWeight: 600, marginBottom: 4 }}>Les mer</div>
-              <a href="/om" style={{
+              <Link href="/om" style={{
                 color: "#9ea89f", textDecoration: "none", fontSize: 15,
               }}>
                 Om applikasjonen →
-              </a>
+              </Link>
             </div>
           </div>
         </div>
@@ -431,9 +443,9 @@ export default function LandingClient() {
           <span style={{ fontSize: 13, color: "#374151" }}>© {new Date().getFullYear()}</span>
         </div>
         <div style={{ display: "flex", gap: 20 }}>
-          <a href="/om" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Om appen</a>
-          <a href="/login" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Logg inn</a>
-          <a href="/signup" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Opprett konto</a>
+          <Link href="/om" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Om appen</Link>
+          <Link href="/login" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Logg inn</Link>
+          <Link href="/signup" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Opprett konto</Link>
         </div>
       </footer>
     </div>

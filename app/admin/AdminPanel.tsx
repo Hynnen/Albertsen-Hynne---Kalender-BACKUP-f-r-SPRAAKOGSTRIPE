@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 type CalendarRow = {
   id: string;
@@ -522,7 +523,7 @@ async function saveCalendarName(calendarId: string) {
   return (
   <div style={{ padding: 16, maxWidth: 980, margin: "0 auto" }}>
     <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-      <a
+      <Link
         href="/"
         style={{
           display: "inline-flex",
@@ -538,7 +539,7 @@ async function saveCalendarName(calendarId: string) {
         }}
       >
         ← Tilbake til kalender
-      </a>
+      </Link>
       <button
         onClick={loadAll}
         title="Oppdater alt"

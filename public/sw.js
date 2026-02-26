@@ -1,12 +1,9 @@
-// Service Worker for Familiekalender PWA
-const CACHE_NAME = 'ukeplan-v1';
+// Service Worker for Familio PWA
+const CACHE_NAME = 'familio-v1';
 
-// Filer som caches ved installasjon
-const PRECACHE = [
-  '/',
-  '/manifest.json',
-  '/icon.svg',
-];
+// Kun ekte statiske filer som IKKE endrer seg med auth-tilstand.
+// NB: '/' er IKKE her – den er auth-avhengig og kan ikke precaches trygt.
+const PRECACHE = ['/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -16,7 +13,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  // Fjern gamle caches
+  // Fjern alle caches fra tidligere versjoner
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -30,7 +27,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // API-kall og Supabase går alltid rett til nett (ingen caching)
+  // API-kall og Supabase: alltid rett til nett, aldri cache
   if (
     url.pathname.startsWith('/api/') ||
     url.hostname.includes('supabase')
@@ -38,19 +35,55 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navigasjonsforespørsler: network-first, fallback til cache
-  if (event.request.mode === 'navigate') {
+  // Next.js statiske chunks (/_next/static/): cache-first + lagre i cache.
+  // Disse filene har hash i filnavnet og endrer seg aldri – trygt å cache permanent.
+  if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match('/'))
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+        const response = await fetch(event.request);
+        if (response.ok) cache.put(event.request, response.clone());
+        return response;
+      })
     );
     return;
   }
 
-  // Statiske ressurser: cache-first
+  // Navigasjonsforespørsler (sideskift): alltid nett.
+  // Vi cacher IKKE navigasjoner fordi de inneholder auth-avhengig innhold.
+  if (event.request.mode === 'navigate') {
+    event.respondWith(
+      fetch(event.request).catch(() =>
+        new Response(
+          `<!DOCTYPE html><html lang="no"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Familio</title>
+          <style>body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;
+          display:grid;place-items:center;min-height:100vh;margin:0}
+          .box{text-align:center;padding:32px}h1{color:#52b375}
+          a{color:#52b375;text-decoration:none;border:1px solid #52b375;
+          padding:8px 20px;border-radius:8px;display:inline-block;margin-top:12px}
+          </style></head>
+          <body><div class="box"><h1>Familio</h1>
+          <p>Du er offline. Sjekk internettforbindelsen og prøv igjen.</p>
+          <a href="/">Prøv igjen</a></div></body></html>`,
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        )
+      )
+    );
+    return;
+  }
+
+  // Andre statiske ressurser (bilder, fonter, svg osv.): cache-first + lagre
   event.respondWith(
-    caches.match(event.request).then(
-      (cached) => cached ?? fetch(event.request)
-    )
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const response = await fetch(event.request);
+      if (response.ok) cache.put(event.request, response.clone());
+      return response;
+    })
   );
 });
 
@@ -58,7 +91,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   const data = event.data?.json() ?? {};
   event.waitUntil(
-    self.registration.showNotification(data.title ?? 'Familiekalender', {
+    self.registration.showNotification(data.title ?? 'Familio', {
       body: data.body ?? '',
       icon: '/icon.svg',
       badge: '/icon.svg',

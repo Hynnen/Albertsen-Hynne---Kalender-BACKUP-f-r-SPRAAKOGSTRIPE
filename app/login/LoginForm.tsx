@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -277,9 +278,9 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
               Glemt passord
             </button>
 
-            <a href="/signup" style={{ textDecoration: "underline", opacity: 0.9 }}>
+            <Link href="/signup" style={{ textDecoration: "underline", opacity: 0.9 }}>
               Opprett konto
-            </a>
+            </Link>
           </div>
         )}
       </form>

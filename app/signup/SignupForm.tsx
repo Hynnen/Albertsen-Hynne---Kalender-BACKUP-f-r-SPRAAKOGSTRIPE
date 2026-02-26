@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -231,9 +232,9 @@ export default function SignupForm() {
         )}
 
         <div style={{ marginTop: 12 }}>
-          <a href="/login" style={{ textDecoration: "underline", opacity: 0.9 }}>
+          <Link href="/login" style={{ textDecoration: "underline", opacity: 0.9 }}>
             Har du konto? Logg inn
-          </a>
+          </Link>
         </div>
       </form>
     </div>

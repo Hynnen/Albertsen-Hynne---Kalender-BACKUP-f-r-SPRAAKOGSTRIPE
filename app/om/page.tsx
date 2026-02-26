@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function OmPage() {
   const CalIcon = () => (
     <svg viewBox="0 0 512 512" style={{ width: 26, height: 26, flexShrink: 0 }}>
@@ -62,24 +64,24 @@ export default function OmPage() {
         display: "flex", alignItems: "center", justifyContent: "space-between",
         height: 58,
       }}>
-        <a href="/landing" style={{
+        <Link href="/landing" style={{
           display: "flex", alignItems: "center", gap: 10,
           textDecoration: "none", color: "#e6edf3",
         }}>
           <CalIcon />
           <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.2px" }}>Familio</span>
-        </a>
+        </Link>
         <div style={{ display: "flex", gap: 8 }}>
-          <a href="/landing" style={{ color: "#9ea89f", textDecoration: "none", fontSize: 14, padding: "6px 12px" }}>
+          <Link href="/landing" style={{ color: "#9ea89f", textDecoration: "none", fontSize: 14, padding: "6px 12px" }}>
             ← Forside
-          </a>
-          <a href="/login" style={{
+          </Link>
+          <Link href="/login" style={{
             background: "#52b375", color: "#fff",
             textDecoration: "none", fontSize: 14,
             padding: "7px 18px", borderRadius: 8, fontWeight: 600,
           }}>
             Logg inn
-          </a>
+          </Link>
         </div>
       </nav>
 
@@ -287,21 +289,21 @@ export default function OmPage() {
             Opprett en gratis konto og få din familie i gang på noen minutter.
           </p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-            <a href="/landing#login" style={{
+            <Link href="/landing#login" style={{
               background: "#52b375", color: "#fff",
               textDecoration: "none", fontWeight: 600,
               padding: "11px 28px", borderRadius: 8, fontSize: 15,
             }}>
               Logg inn
-            </a>
-            <a href="/signup" style={{
+            </Link>
+            <Link href="/signup" style={{
               background: "transparent", color: "#e6edf3",
               textDecoration: "none", fontWeight: 500,
               padding: "11px 28px", borderRadius: 8, fontSize: 15,
               border: "1px solid #30363d",
             }}>
               Opprett konto
-            </a>
+            </Link>
           </div>
         </div>
       </section>
@@ -318,9 +320,9 @@ export default function OmPage() {
           © {new Date().getFullYear()} Familio
         </span>
         <div style={{ display: "flex", gap: 20 }}>
-          <a href="/landing" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Forside</a>
-          <a href="/login" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Logg inn</a>
-          <a href="/signup" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Opprett konto</a>
+          <Link href="/landing" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Forside</Link>
+          <Link href="/login" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Logg inn</Link>
+          <Link href="/signup" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Opprett konto</Link>
         </div>
       </footer>
     </div>

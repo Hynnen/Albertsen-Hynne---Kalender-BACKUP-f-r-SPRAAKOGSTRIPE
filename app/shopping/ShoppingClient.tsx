@@ -2,6 +2,7 @@
 // app/shopping/ShoppingClient.tsx
 
 import React, { CSSProperties, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 // -------- TYPER --------
@@ -435,7 +436,7 @@ export default function ShoppingClient() {
       <div style={{ minHeight: "100vh", background: BG, color: TEXT, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "system-ui" }}>
         <div style={{ textAlign: "center" }}>
           <p>Du må være innlogget for å bruke denne siden.</p>
-          <a href="/login" style={{ color: ACCENT }}>Logg inn</a>
+          <Link href="/login" style={{ color: ACCENT }}>Logg inn</Link>
         </div>
       </div>
     );
@@ -470,7 +471,7 @@ export default function ShoppingClient() {
     <div style={{ fontFamily: "system-ui", background: BG, color: TEXT, minHeight: "100vh", padding: 12, maxWidth: 700, margin: "0 auto", boxSizing: "border-box" }}>
       {/* TOPP */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, borderBottom: `1px solid ${BORDER}`, paddingBottom: 12, flexWrap: "wrap" }}>
-        <a href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</a>
+        <Link href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</Link>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, flexGrow: 1 }}>Handleliste & Middag</h1>
         <span
           title={realtimeConnected ? "Live-oppdatering aktiv" : "Kobler til…"}

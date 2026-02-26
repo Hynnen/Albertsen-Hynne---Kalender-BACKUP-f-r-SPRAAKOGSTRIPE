@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import PushSubscribe from "@/app/push-subscribe";
 
@@ -242,16 +243,16 @@ export default function MeClient() {
     <div style={{ minHeight: "100vh", padding: 16, display: "grid", placeItems: "start center" }}>
       <div style={{ width: "100%", maxWidth: 560, border: "1px solid #30363d", borderRadius: 12, padding: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
-          <a href="/" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+          <Link href="/" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
             ← Tilbake til kalender
-          </a>
-          <a href="/ukepenger" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+          </Link>
+          <Link href="/ukepenger" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
             💰 Ukepenger
-          </a>
+          </Link>
           {isAdmin && (
-            <a href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+            <Link href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
               Admin
-            </a>
+            </Link>
           )}
           <button
             onClick={loadAll}
