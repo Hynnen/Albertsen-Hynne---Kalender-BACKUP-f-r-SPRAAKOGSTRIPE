@@ -40,6 +40,82 @@ const FEATURES = [
   },
 ];
 
+const FAQS = [
+  {
+    q: "Hva koster Familio?",
+    a: "Familio er gratis å bruke inntil videre. Vi planlegger å innføre en pris på ca. 199 kr/år per familie når tjenesten lanseres bredt – med god tid til varsling i forkant.",
+  },
+  {
+    q: "Hvordan oppretter jeg konto og inviterer familien?",
+    a: "Du oppretter en adminkonto og inviterer familiemedlemmer via e-post. Barn kan få egne kontoer med bare brukernavn og passord – ingen e-postadresse nødvendig. Admin styrer hvem som har tilgang.",
+  },
+  {
+    q: "Fungerer Familio på mobil, nettbrett og PC?",
+    a: "Ja! Familio er webbasert og fungerer i alle moderne nettlesere på alle enheter. Du kan i tillegg installere det direkte som en app på iPhone, Android-telefon eller nettbrett – uten app-butikk.",
+  },
+  {
+    q: "Hva skjer med dataene mine?",
+    a: "Familio er reklamefritt og samler ikke inn data for sporing eller videresalg. All informasjon lagres sikkert, og det er kun din familie som har tilgang til den.",
+  },
+];
+
+const PhoneIOS = () => (
+  <svg viewBox="0 0 120 200" style={{ width: 110, height: "auto" }}>
+    {/* Phone body */}
+    <rect x="5" y="5" width="110" height="190" rx="18" fill="#161b22" stroke="#30363d" strokeWidth="2" />
+    {/* Screen */}
+    <rect x="12" y="20" width="96" height="155" rx="6" fill="#0d1117" />
+    {/* Notch */}
+    <rect x="40" y="5" width="40" height="10" rx="5" fill="#0d1117" />
+    {/* Home indicator */}
+    <rect x="45" y="180" width="30" height="4" rx="2" fill="#30363d" />
+    {/* Browser address bar */}
+    <rect x="18" y="26" width="84" height="14" rx="4" fill="#1a1f2b" />
+    <text x="60" y="36" textAnchor="middle" fill="#52b375" fontSize="7" fontFamily="system-ui">familio.no</text>
+    {/* App content preview */}
+    <rect x="18" y="46" width="84" height="40" rx="4" fill="#1a1f2b" />
+    <rect x="24" y="52" width="30" height="6" rx="2" fill="#52b375" opacity="0.7" />
+    <rect x="24" y="62" width="50" height="4" rx="2" fill="#30363d" />
+    <rect x="24" y="70" width="40" height="4" rx="2" fill="#30363d" />
+    {/* Bottom toolbar (Safari) */}
+    <rect x="12" y="148" width="96" height="24" rx="4" fill="#1a1f2b" />
+    {/* Share button highlight */}
+    <rect x="50" y="151" width="20" height="18" rx="4" fill="rgba(82,179,117,0.2)" stroke="#52b375" strokeWidth="1" />
+    {/* Share icon */}
+    <rect x="57" y="157" width="6" height="7" rx="1" fill="none" stroke="#52b375" strokeWidth="1.2" />
+    <line x1="60" y1="157" x2="60" y2="153" stroke="#52b375" strokeWidth="1.2" />
+    <line x1="60" y1="153" x2="57.5" y2="155.5" stroke="#52b375" strokeWidth="1.2" />
+    <line x1="60" y1="153" x2="62.5" y2="155.5" stroke="#52b375" strokeWidth="1.2" />
+  </svg>
+);
+
+const PhoneAndroid = () => (
+  <svg viewBox="0 0 120 200" style={{ width: 110, height: "auto" }}>
+    {/* Phone body */}
+    <rect x="5" y="5" width="110" height="190" rx="14" fill="#161b22" stroke="#30363d" strokeWidth="2" />
+    {/* Screen */}
+    <rect x="10" y="12" width="100" height="170" rx="6" fill="#0d1117" />
+    {/* Camera dot */}
+    <circle cx="60" cy="9" r="3" fill="#30363d" />
+    {/* Chrome address bar */}
+    <rect x="16" y="18" width="88" height="16" rx="4" fill="#1a1f2b" />
+    <text x="52" y="29" textAnchor="middle" fill="#52b375" fontSize="7" fontFamily="system-ui">familio.no</text>
+    {/* Three-dot menu highlight */}
+    <rect x="91" y="19" width="12" height="14" rx="3" fill="rgba(82,179,117,0.2)" stroke="#52b375" strokeWidth="1" />
+    <circle cx="97" cy="23" r="1.2" fill="#52b375" />
+    <circle cx="97" cy="26" r="1.2" fill="#52b375" />
+    <circle cx="97" cy="29" r="1.2" fill="#52b375" />
+    {/* App content preview */}
+    <rect x="16" y="40" width="88" height="40" rx="4" fill="#1a1f2b" />
+    <rect x="22" y="46" width="30" height="6" rx="2" fill="#52b375" opacity="0.7" />
+    <rect x="22" y="56" width="50" height="4" rx="2" fill="#30363d" />
+    <rect x="22" y="64" width="40" height="4" rx="2" fill="#30363d" />
+    {/* Android nav bar */}
+    <rect x="10" y="170" width="100" height="12" rx="4" fill="#1a1f2b" />
+    <rect x="40" y="173" width="40" height="6" rx="3" fill="#30363d" />
+  </svg>
+);
+
 const CalIcon = () => (
   <svg viewBox="0 0 512 512" style={{ width: 30, height: 30, flexShrink: 0 }}>
     <rect width="512" height="512" rx="96" fill="#0d1117" />
@@ -61,6 +137,7 @@ export default function LandingClient() {
   const router = useRouter();
   const [authChecking, setAuthChecking] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   // Login state
   const [mode, setMode] = useState<LoginMode>("password");
@@ -430,6 +507,117 @@ export default function LandingClient() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ── FAQ ── */}
+      <section style={{ maxWidth: 760, margin: "0 auto", padding: "0 24px 80px" }}>
+        <div style={{ textAlign: "center", marginBottom: 40 }}>
+          <h2 style={{ fontSize: 30, fontWeight: 700, margin: "0 0 10px", letterSpacing: "-0.3px" }}>
+            Ofte stilte spørsmål
+          </h2>
+          <p style={{ color: "#9ea89f", fontSize: 16, margin: 0 }}>Alt du lurer på om Familio</p>
+        </div>
+        <div style={{ display: "grid", gap: 12 }}>
+          {FAQS.map((item, i) => (
+            <div key={i} style={{
+              background: "#161b22", border: `1px solid ${openFaq === i ? "#52b375" : "#30363d"}`,
+              borderRadius: 12, overflow: "hidden", transition: "border-color 0.2s",
+            }}>
+              <button
+                type="button"
+                onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                style={{
+                  width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
+                  padding: "18px 20px", background: "none", border: "none",
+                  color: "#e6edf3", fontSize: 16, fontWeight: 600, cursor: "pointer", textAlign: "left", gap: 12,
+                }}
+              >
+                <span>{item.q}</span>
+                <span style={{
+                  color: "#52b375", fontSize: 20, flexShrink: 0,
+                  transform: openFaq === i ? "rotate(45deg)" : "rotate(0deg)",
+                  transition: "transform 0.2s", lineHeight: 1,
+                }}>+</span>
+              </button>
+              {openFaq === i && (
+                <div style={{ padding: "0 20px 18px", color: "#9ea89f", fontSize: 15, lineHeight: 1.7 }}>
+                  {item.a}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── Installer som app ── */}
+      <section style={{ borderTop: "1px solid #21262d", padding: "64px 24px 80px" }}>
+        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+          <div style={{ textAlign: "center", marginBottom: 48 }}>
+            <h2 style={{ fontSize: 30, fontWeight: 700, margin: "0 0 10px", letterSpacing: "-0.3px" }}>
+              Installer Familio som app
+            </h2>
+            <p style={{ color: "#9ea89f", fontSize: 16, margin: 0 }}>
+              Ingen app-butikk. Direkte fra nettleseren – på sekunder.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 24, flexWrap: "wrap", justifyContent: "center" }}>
+
+            {/* iOS */}
+            <div style={{
+              flex: "1 1 300px", maxWidth: 400,
+              background: "#161b22", border: "1px solid #30363d", borderRadius: 16, padding: "28px 24px",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
+                <span style={{ fontSize: 24 }}>🍎</span>
+                <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>iPhone / iPad</h3>
+              </div>
+              <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
+                <div style={{ flexShrink: 0 }}><PhoneIOS /></div>
+                <ol style={{ margin: 0, padding: "0 0 0 18px", color: "#9ea89f", fontSize: 14, lineHeight: 2, listStyleType: "decimal" }}>
+                  <li>Åpne <span style={{ color: "#e6edf3", fontWeight: 600 }}>Safari</span> og gå til familio.no</li>
+                  <li>Trykk på <span style={{ color: "#52b375", fontWeight: 600 }}>Del-ikonet</span> nederst i skjermen</li>
+                  <li>Velg <span style={{ color: "#e6edf3", fontWeight: 600 }}>«Legg til på hjem­skjerm»</span></li>
+                  <li>Trykk <span style={{ color: "#e6edf3", fontWeight: 600 }}>«Legg til»</span></li>
+                </ol>
+              </div>
+              <div style={{
+                marginTop: 20, padding: "10px 14px", borderRadius: 8,
+                background: "rgba(82,179,117,0.08)", border: "1px solid rgba(82,179,117,0.2)",
+                color: "#86efac", fontSize: 13,
+              }}>
+                Må gjøres i Safari – fungerer ikke i Chrome på iOS.
+              </div>
+            </div>
+
+            {/* Android */}
+            <div style={{
+              flex: "1 1 300px", maxWidth: 400,
+              background: "#161b22", border: "1px solid #30363d", borderRadius: 16, padding: "28px 24px",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
+                <span style={{ fontSize: 24 }}>🤖</span>
+                <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Android</h3>
+              </div>
+              <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
+                <div style={{ flexShrink: 0 }}><PhoneAndroid /></div>
+                <ol style={{ margin: 0, padding: "0 0 0 18px", color: "#9ea89f", fontSize: 14, lineHeight: 2, listStyleType: "decimal" }}>
+                  <li>Åpne <span style={{ color: "#e6edf3", fontWeight: 600 }}>Chrome</span> og gå til familio.no</li>
+                  <li>Trykk på <span style={{ color: "#52b375", fontWeight: 600 }}>⋮-menyen</span> øverst til høyre</li>
+                  <li>Velg <span style={{ color: "#e6edf3", fontWeight: 600 }}>«Legg til på hjem­skjerm»</span></li>
+                  <li>Trykk <span style={{ color: "#e6edf3", fontWeight: 600 }}>«Legg til»</span></li>
+                </ol>
+              </div>
+              <div style={{
+                marginTop: 20, padding: "10px 14px", borderRadius: 8,
+                background: "rgba(82,179,117,0.08)", border: "1px solid rgba(82,179,117,0.2)",
+                color: "#86efac", fontSize: 13,
+              }}>
+                Fungerer best i Chrome. Noen Android-enheter viser en «Installer app»-banner automatisk.
+              </div>
+            </div>
+
+          </div>
         </div>
       </section>
 
