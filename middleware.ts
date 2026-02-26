@@ -71,11 +71,14 @@ export async function middleware(req: NextRequest) {
       return response;
     }
 
-    // Redirect til login, med redirect tilbake til opprinnelig side
-    const url = new URL("/login", req.url);
+    // Redirect til landing hvis man prøver å nå rot-siden
+    if (pathname === "/") {
+      return NextResponse.redirect(new URL("/landing", req.url));
+    }
 
+    // Redirect til login for alle andre beskyttede sider, med redirect tilbake
+    const url = new URL("/login", req.url);
     const redirectTo = `${pathname}${search ?? ""}`;
-    // Extra sikkerhet: aldri redirect tilbake til /login (hindrer loop hvis noe rart skjer)
     url.searchParams.set("redirect", redirectTo.startsWith("/login") ? "/" : redirectTo);
 
     return NextResponse.redirect(url);
