@@ -41,7 +41,7 @@ export default function SignupForm() {
 
   const emailRedirectTo = useMemo(() => {
     if (typeof window === "undefined") return "";
-    return `${window.location.origin}/auth/callback?next=${encodeURIComponent(nextPath)}`;
+    return `${window.location.origin}/auth/confirm?next=${encodeURIComponent(nextPath)}`;
   }, [nextPath]);
 
   function reset() {

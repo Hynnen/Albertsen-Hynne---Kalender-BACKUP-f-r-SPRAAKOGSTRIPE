@@ -8,7 +8,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Mode = "password" | "magic" | "username";
 
-export default function LoginForm({ redirectTo }: { redirectTo: string }) {
+export default function LoginForm({ redirectTo, authError }: { redirectTo: string; authError?: string | null }) {
   const router = useRouter();
 
   const [mode, setMode] = useState<Mode>("password");
@@ -22,11 +22,13 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  const displayError = error ?? (authError ? `Innloggingslenken er utløpt eller ugyldig – send en ny. (${authError})` : null);
+
   const emailRedirectTo = useMemo(() => {
     if (typeof window === "undefined") return "";
     const origin = window.location.origin;
     const next = redirectTo?.startsWith("/") ? redirectTo : "/";
-    return `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
+    return `${origin}/auth/confirm?next=${encodeURIComponent(next)}`;
   }, [redirectTo]);
 
   async function onLoginPassword(e: React.FormEvent) {
@@ -252,7 +254,7 @@ export default function LoginForm({ redirectTo }: { redirectTo: string }) {
           </>
         )}
 
-        {error && <div style={{ marginBottom: 10, color: "#fecaca" }}>{error}</div>}
+        {displayError && <div style={{ marginBottom: 10, color: "#fecaca" }}>{displayError}</div>}
         {info && <div style={{ marginBottom: 10, color: "#bbf7d0" }}>{info}</div>}
 
         <button type="submit" disabled={busy} style={{ width: "100%", padding: 10 }}>

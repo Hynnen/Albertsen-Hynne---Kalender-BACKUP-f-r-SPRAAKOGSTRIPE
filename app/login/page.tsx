@@ -13,10 +13,11 @@ function safeRedirect(input?: string) {
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams?: { redirect?: string };
+  searchParams?: { redirect?: string; error?: string };
 }) {
   const redirectTo = safeRedirect(searchParams?.redirect);
+  const authError = searchParams?.error ?? null;
 
   // Client-only: unngår hydration mismatch
-  return <LoginForm redirectTo={redirectTo} />;
+  return <LoginForm redirectTo={redirectTo} authError={authError} />;
 }

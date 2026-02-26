@@ -11,6 +11,7 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/signup") ||
     pathname.startsWith("/auth/callback") ||
+    pathname.startsWith("/auth/confirm") ||
     pathname.startsWith("/reset-password") ||
     pathname.startsWith("/set-password") ||
     pathname.startsWith("/onboarding") ||

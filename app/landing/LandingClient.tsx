@@ -151,7 +151,7 @@ export default function LandingClient() {
 
   const emailRedirectTo = useMemo(() => {
     if (typeof window === "undefined") return "";
-    return `${window.location.origin}/auth/callback?next=/`;
+    return `${window.location.origin}/auth/confirm?next=/`;
   }, []);
 
   useEffect(() => {
@@ -162,7 +162,16 @@ export default function LandingClient() {
       (navigator as any).standalone === true; // iOS Safari
 
     if (isStandalone) {
-      router.replace("/");
+      // Sjekk sesjon FØR redirect — unngår uendelig loop når sesjon er utløpt
+      supabaseBrowser.auth.getSession().then(({ data }) => {
+        if (data.session) {
+          router.replace("/");
+        } else {
+          // Ikke innlogget: vis landingssiden med innloggingsskjema
+          setIsLoggedIn(false);
+          setAuthChecking(false);
+        }
+      });
       return;
     }
 
