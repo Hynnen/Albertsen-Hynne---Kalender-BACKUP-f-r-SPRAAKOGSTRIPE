@@ -6,8 +6,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@supabase/supabase-js";
 
-function getOrigin(req: Request) {
-  const h = headers();
+async function getOrigin(req: Request) {
+  const h = await headers();
   const proto = h.get("x-forwarded-proto") ?? "http";
   const host = h.get("x-forwarded-host") ?? h.get("host");
   if (host) return `${proto}://${host}`;
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
     if (insErr) return NextResponse.json({ error: insErr.message }, { status: 400 });
 
     // 2) Send magic link (OTP) via Supabase
-    const origin = getOrigin(req);
+    const origin = await getOrigin(req);
     const next = `/accept-invite?token=${invite.token}`;
     const emailRedirectTo = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
