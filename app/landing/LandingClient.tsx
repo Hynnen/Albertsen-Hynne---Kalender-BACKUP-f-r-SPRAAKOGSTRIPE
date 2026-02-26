@@ -60,6 +60,7 @@ const CalIcon = () => (
 export default function LandingClient() {
   const router = useRouter();
   const [authChecking, setAuthChecking] = useState(true);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   // Login state
   const [mode, setMode] = useState<LoginMode>("password");
@@ -89,8 +90,8 @@ export default function LandingClient() {
     }
 
     supabaseBrowser.auth.getSession().then(({ data }) => {
-      if (data.session) router.replace("/");
-      else setAuthChecking(false);
+      setIsLoggedIn(!!data.session);
+      setAuthChecking(false);
     });
   }, []);
 
@@ -205,13 +206,23 @@ export default function LandingClient() {
           }}>
             Om appen
           </Link>
-          <a href="#login" style={{
-            background: "#52b375", color: "#fff",
-            textDecoration: "none", fontSize: 14,
-            padding: "7px 18px", borderRadius: 8, fontWeight: 600,
-          }}>
-            Logg inn
-          </a>
+          {isLoggedIn ? (
+            <Link href="/" style={{
+              background: "#52b375", color: "#fff",
+              textDecoration: "none", fontSize: 14,
+              padding: "7px 18px", borderRadius: 8, fontWeight: 600,
+            }}>
+              Gå til appen
+            </Link>
+          ) : (
+            <a href="#login" style={{
+              background: "#52b375", color: "#fff",
+              textDecoration: "none", fontSize: 14,
+              padding: "7px 18px", borderRadius: 8, fontWeight: 600,
+            }}>
+              Logg inn
+            </a>
+          )}
         </div>
       </nav>
 
@@ -262,105 +273,130 @@ export default function LandingClient() {
           </Link>
         </div>
 
-        {/* ── Login card ── */}
-        <div id="login" className="fade-up fade-up-d2" style={{
-          flex: "1 1 320px", background: "#161b22",
-          border: "1px solid #30363d", borderRadius: 16,
-          padding: "28px 24px", scrollMarginTop: 72,
-          boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
-        }}>
-          <h2 style={{ marginTop: 0, marginBottom: 6, fontSize: 22, fontWeight: 700 }}>Logg inn</h2>
-          <p style={{ color: "#9ea89f", fontSize: 13, marginTop: 0, marginBottom: 20 }}>
-            Logg inn med e-post, brukernavn eller magic link.
-          </p>
-
-          {/* Mode tabs */}
-          <div style={{ display: "flex", gap: 6, marginBottom: 20, flexWrap: "wrap" }}>
-            {(["password", "username", "magic"] as LoginMode[]).map((m) => (
-              <button key={m} type="button"
-                onClick={() => { setMode(m); resetLogin(); }}
-                style={{
-                  padding: "6px 13px", borderRadius: 8,
-                  border: `1px solid ${mode === m ? "#52b375" : "#30363d"}`,
-                  background: mode === m ? "rgba(82,179,117,0.12)" : "transparent",
-                  color: mode === m ? "#52b375" : "#9ea89f",
-                  fontSize: 13, cursor: "pointer", fontWeight: mode === m ? 600 : 400,
-                }}
-              >
-                {m === "password" ? "Passord" : m === "username" ? "Brukernavn" : "Magic link"}
-              </button>
-            ))}
+        {/* ── Login card / Logged-in card ── */}
+        {isLoggedIn ? (
+          <div className="fade-up fade-up-d2" style={{
+            flex: "1 1 320px", background: "#161b22",
+            border: "1px solid #30363d", borderRadius: 16,
+            padding: "28px 24px", scrollMarginTop: 72,
+            boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+            display: "flex", flexDirection: "column", alignItems: "center",
+            textAlign: "center", gap: 16,
+          }}>
+            <div style={{ fontSize: 44 }}>👋</div>
+            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Velkommen tilbake!</h2>
+            <p style={{ color: "#9ea89f", fontSize: 14, margin: 0, lineHeight: 1.6 }}>
+              Du er allerede logget inn. Gå tilbake til appen for å se familiekalenderen din.
+            </p>
+            <Link href="/" style={{
+              display: "block", width: "100%", boxSizing: "border-box",
+              background: "#52b375", color: "#fff", textDecoration: "none",
+              borderRadius: 8, padding: "12px 16px", fontSize: 15,
+              fontWeight: 600, textAlign: "center",
+            }}>
+              Gå til appen →
+            </Link>
           </div>
+        ) : (
+          <div id="login" className="fade-up fade-up-d2" style={{
+            flex: "1 1 320px", background: "#161b22",
+            border: "1px solid #30363d", borderRadius: 16,
+            padding: "28px 24px", scrollMarginTop: 72,
+            boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+          }}>
+            <h2 style={{ marginTop: 0, marginBottom: 6, fontSize: 22, fontWeight: 700 }}>Logg inn</h2>
+            <p style={{ color: "#9ea89f", fontSize: 13, marginTop: 0, marginBottom: 20 }}>
+              Logg inn med e-post, brukernavn eller magic link.
+            </p>
 
-          <form onSubmit={formSubmit} style={{ display: "grid", gap: 12 }}>
-            {(mode === "password" || mode === "magic") && (
-              <label style={{ display: "grid", gap: 5 }}>
-                <span style={{ fontSize: 13, color: "#9ea89f" }}>E-post</span>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                  required autoComplete="email" style={inp} />
-              </label>
-            )}
-            {mode === "password" && (
-              <label style={{ display: "grid", gap: 5 }}>
-                <span style={{ fontSize: 13, color: "#9ea89f" }}>Passord</span>
-                <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-                  required autoComplete="current-password" style={inp} />
-              </label>
-            )}
-            {mode === "username" && (
-              <>
+            {/* Mode tabs */}
+            <div style={{ display: "flex", gap: 6, marginBottom: 20, flexWrap: "wrap" }}>
+              {(["password", "username", "magic"] as LoginMode[]).map((m) => (
+                <button key={m} type="button"
+                  onClick={() => { setMode(m); resetLogin(); }}
+                  style={{
+                    padding: "6px 13px", borderRadius: 8,
+                    border: `1px solid ${mode === m ? "#52b375" : "#30363d"}`,
+                    background: mode === m ? "rgba(82,179,117,0.12)" : "transparent",
+                    color: mode === m ? "#52b375" : "#9ea89f",
+                    fontSize: 13, cursor: "pointer", fontWeight: mode === m ? 600 : 400,
+                  }}
+                >
+                  {m === "password" ? "Passord" : m === "username" ? "Brukernavn" : "Magic link"}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={formSubmit} style={{ display: "grid", gap: 12 }}>
+              {(mode === "password" || mode === "magic") && (
                 <label style={{ display: "grid", gap: 5 }}>
-                  <span style={{ fontSize: 13, color: "#9ea89f" }}>Brukernavn</span>
-                  <input type="text" value={username}
-                    onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase())}
-                    required placeholder="ditt_brukernavn" autoComplete="username" autoCapitalize="none"
-                    style={inp} />
+                  <span style={{ fontSize: 13, color: "#9ea89f" }}>E-post</span>
+                  <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                    required autoComplete="email" style={inp} />
                 </label>
+              )}
+              {mode === "password" && (
                 <label style={{ display: "grid", gap: 5 }}>
                   <span style={{ fontSize: 13, color: "#9ea89f" }}>Passord</span>
-                  <input type="password" value={usernamePassword} onChange={(e) => setUsernamePassword(e.target.value)}
+                  <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
                     required autoComplete="current-password" style={inp} />
                 </label>
-              </>
-            )}
+              )}
+              {mode === "username" && (
+                <>
+                  <label style={{ display: "grid", gap: 5 }}>
+                    <span style={{ fontSize: 13, color: "#9ea89f" }}>Brukernavn</span>
+                    <input type="text" value={username}
+                      onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase())}
+                      required placeholder="ditt_brukernavn" autoComplete="username" autoCapitalize="none"
+                      style={inp} />
+                  </label>
+                  <label style={{ display: "grid", gap: 5 }}>
+                    <span style={{ fontSize: 13, color: "#9ea89f" }}>Passord</span>
+                    <input type="password" value={usernamePassword} onChange={(e) => setUsernamePassword(e.target.value)}
+                      required autoComplete="current-password" style={inp} />
+                  </label>
+                </>
+              )}
 
-            {loginError && (
-              <div style={{
-                padding: "8px 12px", borderRadius: 8, fontSize: 14,
-                background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5",
-              }}>{loginError}</div>
-            )}
-            {loginInfo && (
-              <div style={{
-                padding: "8px 12px", borderRadius: 8, fontSize: 14,
-                background: "rgba(82,179,117,0.1)", border: "1px solid rgba(82,179,117,0.3)", color: "#86efac",
-              }}>{loginInfo}</div>
-            )}
+              {loginError && (
+                <div style={{
+                  padding: "8px 12px", borderRadius: 8, fontSize: 14,
+                  background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5",
+                }}>{loginError}</div>
+              )}
+              {loginInfo && (
+                <div style={{
+                  padding: "8px 12px", borderRadius: 8, fontSize: 14,
+                  background: "rgba(82,179,117,0.1)", border: "1px solid rgba(82,179,117,0.3)", color: "#86efac",
+                }}>{loginInfo}</div>
+              )}
 
-            <button type="submit" disabled={busy} style={{
-              background: "#52b375", color: "#fff", border: "none",
-              borderRadius: 8, padding: "12px 16px", fontSize: 15,
-              fontWeight: 600, cursor: busy ? "wait" : "pointer",
-              opacity: busy ? 0.7 : 1, marginTop: 2,
-            }}>
-              {busy ? "…" : mode === "magic" ? "Send magic link" : "Logg inn"}
-            </button>
-          </form>
-
-          {(mode === "password" || mode === "magic") && (
-            <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" onClick={onForgotPassword} disabled={busy} style={{
-                background: "none", border: "none", color: "#9ea89f",
-                cursor: "pointer", fontSize: 13, padding: 0,
+              <button type="submit" disabled={busy} style={{
+                background: "#52b375", color: "#fff", border: "none",
+                borderRadius: 8, padding: "12px 16px", fontSize: 15,
+                fontWeight: 600, cursor: busy ? "wait" : "pointer",
+                opacity: busy ? 0.7 : 1, marginTop: 2,
               }}>
-                Glemt passord?
+                {busy ? "…" : mode === "magic" ? "Send magic link" : "Logg inn"}
               </button>
-              <Link href="/signup" style={{ color: "#9ea89f", textDecoration: "none", fontSize: 13 }}>
-                Opprett konto →
-              </Link>
-            </div>
-          )}
-        </div>
+            </form>
+
+            {(mode === "password" || mode === "magic") && (
+              <div style={{ marginTop: 14, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <button type="button" onClick={onForgotPassword} disabled={busy} style={{
+                  background: "none", border: "none", color: "#9ea89f",
+                  cursor: "pointer", fontSize: 13, padding: 0,
+                }}>
+                  Glemt passord?
+                </button>
+                <Link href="/signup" style={{ color: "#9ea89f", textDecoration: "none", fontSize: 13 }}>
+                  Opprett konto →
+                </Link>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* ── Features grid ── */}
