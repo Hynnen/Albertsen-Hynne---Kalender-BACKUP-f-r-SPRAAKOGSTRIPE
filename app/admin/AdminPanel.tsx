@@ -96,6 +96,17 @@ export default function AdminPanel() {
   const [selectedCalId, setSelectedCalId] = useState<string | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
 
+  // Slett medlem
+  const [deleteMemberId, setDeleteMemberId] = useState<string | null>(null);
+  const [deleteMemberCalChoice, setDeleteMemberCalChoice] = useState<"keep" | "delete">("keep");
+  const [deleteMemberBusy, setDeleteMemberBusy] = useState(false);
+
+  // Slett familie
+  const [showDeleteFamily, setShowDeleteFamily] = useState(false);
+  const [deleteFamilyConfirm, setDeleteFamilyConfirm] = useState("");
+  const [deleteFamilyBusy, setDeleteFamilyBusy] = useState(false);
+  const [deleteFamilyError, setDeleteFamilyError] = useState<string | null>(null);
+
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
     const j = await r.json().catch(() => ({}));
@@ -833,6 +844,20 @@ async function saveCalendarName(calendarId: string) {
       </button>
     </div>
 
+    {/* ── Faresone ── */}
+    <div style={{ marginTop: 32, padding: 16, border: "1px solid #7f1d1d", borderRadius: 12, background: "rgba(127,29,29,0.06)" }}>
+      <h2 style={{ marginTop: 0, color: "#fca5a5", fontSize: 16 }}>⚠ Faresone</h2>
+      <p style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 16px" }}>
+        Handlinger her er permanente og kan ikke angres.
+      </p>
+      <button
+        onClick={() => { setShowDeleteFamily(true); setDeleteFamilyConfirm(""); setDeleteFamilyError(null); }}
+        style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #ef4444", background: "rgba(239,68,68,0.1)", color: "#fca5a5", cursor: "pointer", fontSize: 14, fontWeight: 600 }}
+      >
+        Slett hele familien og all data
+      </button>
+    </div>
+
     {/* MODAL: Invite detaljer */}
     {(() => {
       if (!selectedInviteId) return null;
@@ -1056,8 +1081,14 @@ async function saveCalendarName(calendarId: string) {
                 </div>
               )}
             </div>
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid #21262d", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <button onClick={() => setSelectedMemberId(null)} style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}>Lukk</button>
+              <button
+                onClick={() => { setDeleteMemberId(m.user_id); setDeleteMemberCalChoice("keep"); setSelectedMemberId(null); }}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #ef4444", background: "rgba(239,68,68,0.1)", color: "#fca5a5", cursor: "pointer", fontSize: 13 }}
+              >
+                Fjern fra familie
+              </button>
             </div>
           </div>
         </div>
@@ -1262,6 +1293,163 @@ async function saveCalendarName(calendarId: string) {
                 Avbryt
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* MODAL: Fjern medlem fra familie */}
+    {deleteMemberId && (() => {
+      const m = members.find((x) => x.user_id === deleteMemberId);
+      if (!m) return null;
+      const name = m.display_name ?? m.username ?? m.email ?? "dette medlemmet";
+      const hasCalendar = !!m.calendar;
+      return (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.82)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget && !deleteMemberBusy) setDeleteMemberId(null); }}
+        >
+          <div style={{ background: "#0d1117", border: "1px solid #7f1d1d", borderRadius: 14, padding: 24, maxWidth: 420, width: "90%" }}>
+            <div style={{ fontWeight: 700, fontSize: 17, marginBottom: 8, color: "#fca5a5" }}>Fjern {name} fra familien?</div>
+            <p style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 20px", lineHeight: 1.6 }}>
+              {m.username
+                ? "Dette er en barnekonto. Kontoen og passordet vil bli permanent slettet."
+                : "Brukeren mister tilgang til familien. De kan ikke logge inn på familiedata igjen."}
+            </p>
+
+            {hasCalendar && (
+              <div style={{ marginBottom: 20 }}>
+                <div style={{ fontSize: 13, color: "#9ea89f", marginBottom: 10 }}>
+                  {name} eier kalenderen <strong style={{ color: "#e6edf3" }}>{m.calendar!.summary}</strong>. Hva skal skje med den?
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer", padding: "10px 12px", borderRadius: 8, border: `1px solid ${deleteMemberCalChoice === "keep" ? "#52b375" : "#30363d"}`, background: deleteMemberCalChoice === "keep" ? "rgba(82,179,117,0.08)" : "transparent" }}>
+                    <input type="radio" name="calChoice" value="keep" checked={deleteMemberCalChoice === "keep"} onChange={() => setDeleteMemberCalChoice("keep")} style={{ marginTop: 2 }} />
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 14, color: "#e6edf3" }}>Behold kalenderen</div>
+                      <div style={{ fontSize: 12, color: "#9ea89f" }}>Kalenderen forblir i familien uten eier, og hendelsene bevares.</div>
+                    </div>
+                  </label>
+                  <label style={{ display: "flex", alignItems: "flex-start", gap: 10, cursor: "pointer", padding: "10px 12px", borderRadius: 8, border: `1px solid ${deleteMemberCalChoice === "delete" ? "#ef4444" : "#30363d"}`, background: deleteMemberCalChoice === "delete" ? "rgba(239,68,68,0.08)" : "transparent" }}>
+                    <input type="radio" name="calChoice" value="delete" checked={deleteMemberCalChoice === "delete"} onChange={() => setDeleteMemberCalChoice("delete")} style={{ marginTop: 2 }} />
+                    <div>
+                      <div style={{ fontWeight: 600, fontSize: 14, color: "#fca5a5" }}>Slett kalender og hendelser</div>
+                      <div style={{ fontSize: 12, color: "#9ea89f" }}>Alle hendelser i «{m.calendar!.summary}» slettes permanent.</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            )}
+
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button
+                onClick={() => setDeleteMemberId(null)}
+                disabled={deleteMemberBusy}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+              <button
+                disabled={deleteMemberBusy}
+                onClick={async () => {
+                  setDeleteMemberBusy(true);
+                  try {
+                    const r = await fetch("/api/admin/members/delete", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ userId: deleteMemberId, deleteCalendar: deleteMemberCalChoice === "delete" }),
+                    });
+                    const j = await r.json().catch(() => ({}));
+                    if (!r.ok) { setError(j?.error ?? "Feil ved sletting"); setDeleteMemberId(null); }
+                    else {
+                      setMembers((prev) => prev.filter((x) => x.user_id !== deleteMemberId));
+                      await loadCalendars();
+                      setDeleteMemberId(null);
+                    }
+                  } catch (e: any) { setError(e?.message ?? "Feil"); setDeleteMemberId(null); }
+                  finally { setDeleteMemberBusy(false); }
+                }}
+                style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #ef4444", background: "#ef4444", color: "#fff", cursor: deleteMemberBusy ? "wait" : "pointer", fontWeight: 600 }}
+              >
+                {deleteMemberBusy ? "Fjerner…" : "Ja, fjern fra familie"}
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    })()}
+
+    {/* MODAL: Slett familie */}
+    {showDeleteFamily && (
+      <div
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.9)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+        onClick={(e) => { if (e.target === e.currentTarget && !deleteFamilyBusy) { setShowDeleteFamily(false); setDeleteFamilyConfirm(""); setDeleteFamilyError(null); } }}
+      >
+        <div style={{ background: "#0d1117", border: "1px solid #7f1d1d", borderRadius: 14, padding: 24, maxWidth: 440, width: "90%" }}>
+          <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8, color: "#fca5a5" }}>Slett hele familien</div>
+          <p style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 8px", lineHeight: 1.6 }}>
+            Dette vil <strong style={{ color: "#fca5a5" }}>permanent slette</strong> all familiedata:
+          </p>
+          <ul style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 20px", paddingLeft: 20, lineHeight: 1.8 }}>
+            <li>Alle kalendere og hendelser</li>
+            <li>Alle {members.length} familiemedlemmer og roller</li>
+            <li>Handleliste, middagsplaner, oppgaver</li>
+            <li>Alle invitasjoner</li>
+            <li>Barnekonto-brukere slettes permanent</li>
+          </ul>
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 13, color: "#9ea89f", marginBottom: 8 }}>
+              Skriv inn familienavnet <strong style={{ color: "#e6edf3" }}>«{familyName}»</strong> for å bekrefte:
+            </div>
+            <input
+              value={deleteFamilyConfirm}
+              onChange={(e) => { setDeleteFamilyConfirm(e.target.value); setDeleteFamilyError(null); }}
+              placeholder={familyName}
+              disabled={deleteFamilyBusy}
+              style={{ padding: "8px 12px", width: "100%", boxSizing: "border-box", borderRadius: 8, background: "#010409", color: "#e6edf3", border: "1px solid #7f1d1d", fontSize: 15 }}
+              autoFocus
+            />
+            {deleteFamilyError && (
+              <div style={{ marginTop: 8, color: "#fca5a5", fontSize: 13 }}>{deleteFamilyError}</div>
+            )}
+          </div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button
+              onClick={() => { setShowDeleteFamily(false); setDeleteFamilyConfirm(""); setDeleteFamilyError(null); }}
+              disabled={deleteFamilyBusy}
+              style={{ padding: "8px 16px", borderRadius: 8, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer" }}
+            >
+              Avbryt
+            </button>
+            <button
+              disabled={deleteFamilyBusy || deleteFamilyConfirm.toLowerCase() !== familyName.toLowerCase()}
+              onClick={async () => {
+                setDeleteFamilyBusy(true);
+                setDeleteFamilyError(null);
+                try {
+                  const r = await fetch("/api/admin/family/delete", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ confirmName: deleteFamilyConfirm }),
+                  });
+                  const j = await r.json().catch(() => ({}));
+                  if (!r.ok) { setDeleteFamilyError(j?.error ?? "Feil ved sletting"); }
+                  else {
+                    // Logg ut og send til landing
+                    window.location.href = "/landing";
+                  }
+                } catch (e: any) { setDeleteFamilyError(e?.message ?? "Feil"); }
+                finally { setDeleteFamilyBusy(false); }
+              }}
+              style={{
+                padding: "8px 16px", borderRadius: 8, border: "1px solid #ef4444",
+                background: deleteFamilyConfirm.toLowerCase() === familyName.toLowerCase() ? "#ef4444" : "rgba(239,68,68,0.2)",
+                color: "#fff", cursor: (deleteFamilyBusy || deleteFamilyConfirm.toLowerCase() !== familyName.toLowerCase()) ? "not-allowed" : "pointer", fontWeight: 600,
+                opacity: (deleteFamilyBusy || deleteFamilyConfirm.toLowerCase() !== familyName.toLowerCase()) ? 0.6 : 1,
+              }}
+            >
+              {deleteFamilyBusy ? "Sletter…" : "Slett permanent"}
+            </button>
           </div>
         </div>
       </div>
