@@ -569,7 +569,7 @@ export default function LandingClient() {
               background: "#161b22", border: "1px solid #30363d", borderRadius: 16, padding: "28px 24px",
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
-                <span style={{ fontSize: 24 }}>🍎</span>
+                <span style={{ fontSize: 24 }}></span>
                 <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>iPhone / iPad</h3>
               </div>
               <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
@@ -596,7 +596,7 @@ export default function LandingClient() {
               background: "#161b22", border: "1px solid #30363d", borderRadius: 16, padding: "28px 24px",
             }}>
               <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 24 }}>
-                <span style={{ fontSize: 24 }}>🤖</span>
+                <span style={{ fontSize: 24 }}></span>
                 <h3 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Android</h3>
               </div>
               <div style={{ display: "flex", gap: 20, alignItems: "flex-start" }}>
