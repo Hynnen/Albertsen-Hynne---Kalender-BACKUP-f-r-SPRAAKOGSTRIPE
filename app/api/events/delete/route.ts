@@ -169,7 +169,7 @@ async function resolveMasterId(supabase: any, input: { masterId?: string; eventI
 export async function POST(req: Request) {
   const requestId = makeRequestId();
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

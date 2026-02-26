@@ -10,7 +10,7 @@ export async function POST(req: Request) {
 
   if (pw.length < 8) return NextResponse.json({ error: "Passord må være minst 8 tegn." }, { status: 400 });
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: userRes } = await supabase.auth.getUser();
   if (!userRes?.user) return NextResponse.json({ error: "Ikke innlogget." }, { status: 401 });
 

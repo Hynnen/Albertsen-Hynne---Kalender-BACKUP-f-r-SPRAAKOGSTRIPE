@@ -18,7 +18,7 @@ async function getFamilyId(supabase: ReturnType<typeof createSupabaseServerClien
 
 // GET: list plans for a week range (?from=YYYY-MM-DD&to=YYYY-MM-DD)
 export async function GET(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
 
 // POST: upsert plan for a day
 export async function POST(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     }
 
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: userRes } = await supabase.auth.getUser();
   const user = userRes.user;
   if (!user) return NextResponse.json({ error: "Ikke innlogget." }, { status: 401 });

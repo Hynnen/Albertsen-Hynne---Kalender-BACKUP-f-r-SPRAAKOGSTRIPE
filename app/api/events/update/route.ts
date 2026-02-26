@@ -172,7 +172,7 @@ function apiError(status: number, message: string, requestId: string, details?: 
 export async function POST(req: Request) {
   const requestId = makeRequestId();
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

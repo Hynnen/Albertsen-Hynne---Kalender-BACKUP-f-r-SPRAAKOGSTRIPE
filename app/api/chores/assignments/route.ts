@@ -104,7 +104,7 @@ async function materializeRecurring(
 
 // GET: list assignments for a week (?week_start=YYYY-MM-DD) or all if no param
 export async function GET(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -136,7 +136,7 @@ export async function GET(req: Request) {
 
 // POST: create assignment (parent/admin only)
 export async function POST(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

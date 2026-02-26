@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     if (!isHexColor(v)) return NextResponse.json({ error: "Ugyldig farge (#RRGGBB)." }, { status: 400 });
   }
 
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   if (!user) return NextResponse.json({ error: "Ikke innlogget." }, { status: 401 });
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getUser();
   const user = data.user;
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

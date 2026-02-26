@@ -6,7 +6,7 @@ export async function GET(req: Request) {
   const code = url.searchParams.get("code");
 
   if (code) {
-    const supabase = createSupabaseServerClient();
+    const supabase = await createSupabaseServerClient();
     // Exchange code for session (setter cookies)
     await supabase.auth.exchangeCodeForSession(code);
   }

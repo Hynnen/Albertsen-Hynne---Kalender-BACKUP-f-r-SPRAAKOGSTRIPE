@@ -17,7 +17,7 @@ async function getMembership(supabase: ReturnType<typeof createSupabaseServerCli
 
 // GET: hent alle forslag for familien + canPropose-flagg for innlogget bruker
 export async function GET() {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -41,7 +41,7 @@ export async function GET() {
 
 // POST: barn oppretter forslag (krever can_propose_chores)
 export async function POST(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -77,7 +77,7 @@ export async function POST(req: Request) {
 // DELETE: barn sletter egne gjennomgåtte forslag (ikke pending)
 // Body: { ids: string[] } — eller tom for å slette alle egne ikke-pending
 export async function DELETE(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

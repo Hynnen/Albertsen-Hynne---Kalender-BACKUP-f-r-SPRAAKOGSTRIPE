@@ -17,7 +17,7 @@ async function getMembership(supabase: ReturnType<typeof createSupabaseServerCli
 
 // GET: hent innstillinger (returnerer default hvis ingen rad finnes)
 export async function GET() {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -39,7 +39,7 @@ export async function GET() {
 
 // POST: lagre innstillinger (kun parent/admin)
 export async function POST(req: Request) {
-  const supabase = createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
