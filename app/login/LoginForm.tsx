@@ -22,7 +22,7 @@ export default function LoginForm({ redirectTo, authError }: { redirectTo: strin
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const displayError = error ?? (authError ? `Innloggingslenken er utløpt eller ugyldig – send en ny. (${authError})` : null);
+  const displayError = error ?? (authError ? "Innloggingslenken er utløpt, ugyldig eller ble åpnet i feil nettleser. Send en ny lenke." : null);
 
   const emailRedirectTo = useMemo(() => {
     if (typeof window === "undefined") return "";
@@ -113,9 +113,9 @@ export default function LoginForm({ redirectTo, authError }: { redirectTo: strin
       return;
     }
 
-    // Send recovery mail til samme callback (som sender deg videre til /reset-password pga type=recovery)
+    // Send recovery mail til /auth/confirm som håndterer klient-side exchange og sender til /reset-password
     const origin = window.location.origin;
-    const redirectTo = `${origin}/auth/callback`;
+    const redirectTo = `${origin}/auth/confirm?next=${encodeURIComponent("/reset-password")}`;
 
     const { error } = await supabaseBrowser.auth.resetPasswordForEmail(normEmail, {
       redirectTo,

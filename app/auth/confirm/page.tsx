@@ -1,8 +1,12 @@
 // app/auth/confirm/page.tsx
-// Klient-side side som håndterer ALLE Supabase auth-redirecter:
-//  - Implicit flow: access_token i URL-fragment (#) — prosesseres direkte her
-//  - PKCE flow: code-parameter — videresendes til server-side /auth/callback
-//  - token_hash flow: token_hash+type — videresendes til server-side /auth/callback
+// Klient-side side som håndterer ALLE Supabase auth-redirecter.
+// Alt gjøres klient-side slik at PKCE-cookien (lagret av supabaseBrowser)
+// er tilgjengelig direkte – ingen server-round-trip nødvendig.
+//
+// Støttede flows:
+//  - PKCE flow: ?code=... → exchangeCodeForSession() direkte i nettleseren
+//  - Implicit flow: #access_token + #refresh_token → setSession()
+//  - token_hash flow: ?token_hash= + ?type= → verifyOtp()
 "use client";
 
 import { useEffect } from "react";
@@ -13,7 +17,8 @@ function parseHashTokens(hash: string) {
   const sp = new URLSearchParams(h);
   const access_token = sp.get("access_token") ?? "";
   const refresh_token = sp.get("refresh_token") ?? "";
-  return access_token && refresh_token ? { access_token, refresh_token } : null;
+  const type = sp.get("type") ?? "";
+  return access_token && refresh_token ? { access_token, refresh_token, type } : null;
 }
 
 export default function AuthConfirmPage() {
@@ -22,34 +27,72 @@ export default function AuthConfirmPage() {
     const params = new URLSearchParams(window.location.search);
     const next = params.get("next") ?? "/";
 
-    // Implicit flow: access_token og refresh_token i URL-fragmentet
+    // Implicit flow: access_token og refresh_token i URL-fragmentet (#)
     const tokens = parseHashTokens(hash);
     if (tokens) {
-      supabaseBrowser.auth.setSession(tokens).then(({ error }) => {
-        if (error) {
-          window.location.replace(
-            `/login?error=${encodeURIComponent(error.message)}`
-          );
-        } else {
-          window.location.replace(next);
-        }
-      });
+      supabaseBrowser.auth
+        .setSession({
+          access_token: tokens.access_token,
+          refresh_token: tokens.refresh_token,
+        })
+        .then(({ error }) => {
+          if (error) {
+            window.location.replace(
+              `/login?error=${encodeURIComponent(error.message)}`
+            );
+          } else {
+            const dest = tokens.type === "recovery" ? "/reset-password" : next;
+            window.location.replace(dest);
+          }
+        });
       return;
     }
 
-    // PKCE eller token_hash flow: send til server-side /auth/callback
+    // PKCE flow: ?code=...
+    // Gjøres klient-side slik at PKCE-cookien er tilgjengelig direkte
     const code = params.get("code");
+    if (code) {
+      supabaseBrowser.auth
+        .exchangeCodeForSession(code)
+        .then(({ error }) => {
+          if (error) {
+            // Vanligste årsak: lenken ble åpnet i en annen nettleser enn der du registrerte deg
+            window.location.replace(
+              `/login?error=${encodeURIComponent(
+                "Innloggingslenken kan bare brukes i samme nettleser du brukte da du registrerte deg. Be om en ny lenke."
+              )}`
+            );
+          } else {
+            window.location.replace(next);
+          }
+        });
+      return;
+    }
+
+    // token_hash flow: ?token_hash= + ?type=
     const tokenHash = params.get("token_hash");
     const type = params.get("type");
-
-    if (code || (tokenHash && type)) {
-      const callbackUrl = new URL("/auth/callback", window.location.origin);
-      if (code) callbackUrl.searchParams.set("code", code);
-      if (tokenHash) callbackUrl.searchParams.set("token_hash", tokenHash);
-      if (type) callbackUrl.searchParams.set("type", type);
-      callbackUrl.searchParams.set("next", next);
-      // Bruk full reload for å treffe server-side route handler
-      window.location.replace(callbackUrl.toString());
+    if (tokenHash && type) {
+      supabaseBrowser.auth
+        .verifyOtp({
+          token_hash: tokenHash,
+          type: type as
+            | "magiclink"
+            | "signup"
+            | "invite"
+            | "recovery"
+            | "email_change",
+        })
+        .then(({ error }) => {
+          if (error) {
+            window.location.replace(
+              `/login?error=${encodeURIComponent(error.message)}`
+            );
+          } else {
+            const dest = type === "recovery" ? "/reset-password" : next;
+            window.location.replace(dest);
+          }
+        });
       return;
     }
 
