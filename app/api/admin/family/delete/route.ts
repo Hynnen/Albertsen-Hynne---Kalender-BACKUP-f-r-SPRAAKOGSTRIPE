@@ -23,9 +23,10 @@ export async function POST(req: Request) {
   if (me.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const familyId = me.family_id;
+  const adminClient = createSupabaseAdminClient();
 
-  // Hent familienavn for bekreftelse
-  const { data: family } = await supabase
+  // Hent familienavn for bekreftelse — bruk admin-klient (omgår RLS på families)
+  const { data: family } = await adminClient
     .from("families")
     .select("name")
     .eq("id", familyId)
@@ -35,8 +36,6 @@ export async function POST(req: Request) {
   if (confirmName.toLowerCase() !== familyName.toLowerCase()) {
     return NextResponse.json({ error: "Familienavn stemmer ikke" }, { status: 400 });
   }
-
-  const adminClient = createSupabaseAdminClient();
 
   // Hent alle brukere i familien
   const { data: allMembers } = await adminClient
