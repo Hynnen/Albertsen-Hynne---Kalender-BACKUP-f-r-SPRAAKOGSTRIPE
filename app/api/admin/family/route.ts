@@ -23,9 +23,10 @@ export async function GET() {
     .from("families")
     .select("id, name")
     .eq("id", me.family_id)
-    .single();
+    .maybeSingle();
 
   if (fErr) return NextResponse.json({ error: fErr.message }, { status: 400 });
+  if (!family) return NextResponse.json({ error: "Family not found" }, { status: 404 });
 
   return NextResponse.json({ family });
 }

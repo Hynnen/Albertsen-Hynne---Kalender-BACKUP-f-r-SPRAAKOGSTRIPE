@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     .from("families")
     .select("name")
     .eq("id", familyId)
-    .single();
+    .maybeSingle();
 
   const familyName = family?.name ?? "";
   if (confirmName.toLowerCase() !== familyName.toLowerCase()) {
