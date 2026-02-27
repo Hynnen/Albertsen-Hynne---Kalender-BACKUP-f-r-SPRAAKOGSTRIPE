@@ -1981,7 +1981,7 @@ function getCalColor(calOrName: Cal | string) {
     {/* SKELETON / LOADING-PLACEHOLDER */}
     {(authed === null || (authed === true && cals.length > 0 && eventsLoading && Object.keys(eventsByCal).length === 0)) && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 8 }}>
-        {[...Array(3)].map((_, i) => (
+        {[...Array(1)].map((_, i) => (
           <div key={i} style={{ border: '2px solid #30363d', borderRadius: 12, padding: 8, background: '#0d1117' }}>
             {/* Navn-placeholder */}
             <div style={{ width: 120, height: 14, borderRadius: 6, background: '#30363d', marginBottom: 10, animation: 'pulse 1.4s ease-in-out infinite' }} />
