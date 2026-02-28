@@ -123,6 +123,10 @@ export default function ShoppingClient() {
   const [newCatName, setNewCatName] = useState("");
   const [showCatForm, setShowCatForm] = useState(false);
   const itemInputRef = useRef<HTMLInputElement>(null);
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+  const [editItemName, setEditItemName] = useState("");
+  const [editItemQty, setEditItemQty] = useState("");
+  const [sortDoneToBottom, setSortDoneToBottom] = useState(true);
 
   // --- Dinner state ---
   const [weekNow, setWeekNow] = useState(new Date());
@@ -154,18 +158,19 @@ export default function ShoppingClient() {
       .catch(() => setAuthed(false));
   }, []);
 
+  // --- Stille oppdatering av handleliste (brukes av realtime og visibilitychange) ---
+  async function silentRefreshShopping() {
+    const [catRes, itemRes] = await Promise.all([
+      fetch("/api/shopping/categories"),
+      fetch("/api/shopping/items"),
+    ]);
+    if (catRes.ok) setCategories(await catRes.json());
+    if (itemRes.ok) setItems(await itemRes.json());
+  }
+
   // --- Supabase Realtime: lytter på endringer i handlelisten ---
   useEffect(() => {
     if (!authed) return;
-
-    async function silentRefreshShopping() {
-      const [catRes, itemRes] = await Promise.all([
-        fetch("/api/shopping/categories"),
-        fetch("/api/shopping/items"),
-      ]);
-      if (catRes.ok) setCategories(await catRes.json());
-      if (itemRes.ok) setItems(await itemRes.json());
-    }
 
     const channel = supabaseBrowser
       .channel("shopping-realtime")
@@ -180,6 +185,22 @@ export default function ShoppingClient() {
       setRealtimeConnected(false);
     };
   }, [authed]);
+
+  // --- Oppdater handleliste når appen kommer tilbake i fokus (låseskjerm, bytte app) ---
+  useEffect(() => {
+    if (!authed) return;
+    function handleVisibility() {
+      if (document.visibilityState === "visible") silentRefreshShopping();
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [authed]);
+
+  // --- Last sortDoneToBottom-preferanse fra localStorage ---
+  useEffect(() => {
+    const stored = localStorage.getItem("sortDoneToBottom");
+    if (stored !== null) setSortDoneToBottom(stored === "true");
+  }, []);
 
   // --- Last shopping-data ---
   async function loadShopping() {
@@ -290,6 +311,32 @@ export default function ShoppingClient() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id }),
+    });
+  }
+
+  async function saveEditItem(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingItemId || !editItemName.trim()) return;
+    const res = await fetch("/api/shopping/items/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: editingItemId, name: editItemName.trim(), quantity: editItemQty.trim() || null }),
+    });
+    if (res.ok) {
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === editingItemId ? { ...i, name: editItemName.trim(), quantity: editItemQty.trim() || null } : i
+        )
+      );
+      setEditingItemId(null);
+    }
+  }
+
+  function toggleSortDoneToBottom() {
+    setSortDoneToBottom((prev) => {
+      const next = !prev;
+      localStorage.setItem("sortDoneToBottom", String(next));
+      return next;
     });
   }
 
@@ -459,8 +506,14 @@ export default function ShoppingClient() {
     }
     grouped.find((g) => g.cat?.id === cid || (g.cat === null && cid === null))!.items.push(item);
   }
-  // Sorter: kategorier i sort_order, "Uten kategori" sist
+  // Sorter: kategorier i sort_order, "Uten kategori" sist; alle-ferdig-kategorier til bunn når sortDoneToBottom er på
   grouped.sort((a, b) => {
+    if (sortDoneToBottom) {
+      const aDone = a.items.length > 0 && a.items.every((i) => i.done);
+      const bDone = b.items.length > 0 && b.items.every((i) => i.done);
+      if (aDone && !bDone) return 1;
+      if (!aDone && bDone) return -1;
+    }
     if (!a.cat && !b.cat) return 0;
     if (!a.cat) return 1;
     if (!b.cat) return -1;
@@ -551,6 +604,24 @@ export default function ShoppingClient() {
             <button type="submit" style={btnAccent}>Legg til</button>
           </form>
 
+          {/* Sorteringsvalg */}
+          <div style={{ marginBottom: 12 }}>
+            <button
+              onClick={toggleSortDoneToBottom}
+              title="Flytt ferdig-kryssede varer og kategorier til bunnen av listen"
+              style={{
+                ...btn,
+                fontSize: 12,
+                padding: "5px 12px",
+                background: sortDoneToBottom ? ACCENT : "#1a1f2b",
+                border: `1px solid ${sortDoneToBottom ? ACCENT : "#4b5563"}`,
+                color: sortDoneToBottom ? "#fff" : TEXT,
+              }}
+            >
+              ↓ Ferdig til bunn
+            </button>
+          </div>
+
           {/* Handleliste (gruppert) */}
           {shoppingLoading ? (
             <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
@@ -564,35 +635,71 @@ export default function ShoppingClient() {
                     {group.cat?.name ?? "Uten kategori"}
                   </div>
                   <div style={{ ...card, padding: 0, overflow: "hidden" }}>
-                    {group.items.map((item, idx) => (
+                    {(sortDoneToBottom
+                      ? [...group.items].sort((a, b) => Number(a.done) - Number(b.done))
+                      : group.items
+                    ).map((item, idx, arr) => (
                       <div
                         key={item.id}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 10,
-                          padding: "10px 14px",
-                          borderBottom: idx < group.items.length - 1 ? `1px solid ${BORDER}` : "none",
-                          opacity: item.done ? 0.5 : 1,
-                        }}
+                        style={{ borderBottom: idx < arr.length - 1 ? `1px solid ${BORDER}` : "none" }}
                       >
-                        <input
-                          type="checkbox"
-                          checked={item.done}
-                          onChange={(e) => toggleItem(item.id, e.target.checked)}
-                          style={{ width: 18, height: 18, accentColor: ACCENT, flexShrink: 0, cursor: "pointer" }}
-                        />
-                        <span style={{ flex: 1, textDecoration: item.done ? "line-through" : "none", fontSize: 15 }}>
-                          {item.name}
-                          {item.quantity && <span style={{ opacity: 0.6, fontSize: 13, marginLeft: 6 }}>{item.quantity}</span>}
-                        </span>
-                        <button
-                          onClick={() => deleteItem(item.id)}
-                          style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
-                          title="Slett"
-                        >
-                          ×
-                        </button>
+                        {editingItemId === item.id ? (
+                          <form
+                            onSubmit={saveEditItem}
+                            style={{ display: "flex", gap: 8, padding: "8px 14px", alignItems: "center", flexWrap: "wrap" }}
+                          >
+                            <input
+                              value={editItemName}
+                              onChange={(e) => setEditItemName(e.target.value)}
+                              style={{ ...input, flex: "1 1 120px", padding: "5px 8px", fontSize: 14 }}
+                              autoFocus
+                              required
+                            />
+                            <input
+                              value={editItemQty}
+                              onChange={(e) => setEditItemQty(e.target.value)}
+                              placeholder="Mengde"
+                              style={{ ...input, width: 80, flex: "0 0 80px", padding: "5px 8px", fontSize: 14 }}
+                            />
+                            <button type="submit" style={{ ...btnAccent, fontSize: 13, padding: "5px 10px" }}>Lagre</button>
+                            <button type="button" onClick={() => setEditingItemId(null)} style={{ ...btn, fontSize: 13, padding: "5px 10px" }}>Avbryt</button>
+                          </form>
+                        ) : (
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 10,
+                              padding: "10px 14px",
+                              opacity: item.done ? 0.5 : 1,
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={item.done}
+                              onChange={(e) => toggleItem(item.id, e.target.checked)}
+                              style={{ width: 18, height: 18, accentColor: ACCENT, flexShrink: 0, cursor: "pointer" }}
+                            />
+                            <span style={{ flex: 1, textDecoration: item.done ? "line-through" : "none", fontSize: 15 }}>
+                              {item.name}
+                              {item.quantity && <span style={{ opacity: 0.6, fontSize: 13, marginLeft: 6 }}>{item.quantity}</span>}
+                            </span>
+                            <button
+                              onClick={() => { setEditingItemId(item.id); setEditItemName(item.name); setEditItemQty(item.quantity ?? ""); }}
+                              style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 15, padding: "2px 4px", lineHeight: 1 }}
+                              title="Rediger"
+                            >
+                              ✎
+                            </button>
+                            <button
+                              onClick={() => deleteItem(item.id)}
+                              style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
+                              title="Slett"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
