@@ -29,7 +29,6 @@ export async function GET() {
     .from("shopping_items")
     .select("id, name, quantity, done, category_id, created_at")
     .eq("family_id", familyId)
-    .order("done", { ascending: true })
     .order("created_at", { ascending: true });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
