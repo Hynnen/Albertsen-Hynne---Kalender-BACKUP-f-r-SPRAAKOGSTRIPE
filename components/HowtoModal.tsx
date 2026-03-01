@@ -9,21 +9,21 @@ import { usePathname } from "next/navigation";
 // Video-ID er den 11-tegns koden etter "v=" i YouTube-URLen,
 // f.eks. https://www.youtube.com/watch?v=dQw4w9WgXcQ → "dQw4w9WgXcQ"
 const VIDEOS: { title: string; videoId: string }[] = [
-  { title: "Kom i gang", videoId: "LEGG_INN_VIDEO_ID" },
-  { title: "Kalender", videoId: "LEGG_INN_VIDEO_ID" },
-  { title: "Handleliste & Middag", videoId: "LEGG_INN_VIDEO_ID" },
-  { title: "Ukepenger", videoId: "LEGG_INN_VIDEO_ID" },
+  // { title: "Kom i gang", videoId: "LEGG_INN_VIDEO_ID" },
 ];
 // ──────────────────────────────────────────────────────────────────────────
 
-// Nøkkel i localStorage. Bytt til "familio_welcome_v2" hvis du vil vise modalen
-// på nytt til eksisterende brukere (f.eks. etter større oppdatering).
-const STORAGE_KEY = "familio_welcome_v1";
+// Kilde til sannhet er DB-kolonnen `howto_seen` i `profiles`.
+// localStorage brukes som rask cache (aldri vis igjen).
+// sessionStorage brukes for "lukket denne sesjonen uten å merke som sett".
+const LS_KEY = "familio_welcome_v1";
+const SS_KEY = "familio_howto_dismissed";
 
 // Disse stiene får IKKE auto-vist modal
 const SKIP_PATHS = ["/signup", "/login", "/auth", "/landing", "/onboarding"];
 
 const BG2 = "#161b22";
+const BG3 = "#1f2937";
 const BORDER = "#30363d";
 const TEXT = "#e6edf3";
 const MUTED = "#9ea89f";
@@ -32,28 +32,57 @@ const ACCENT = "#52b375";
 export default function HowtoModal() {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
+  const [dontShowAgain, setDontShowAgain] = useState(true);
   const pathname = usePathname();
 
-  // Auto-vis ved første besøk (ikke på auth-sider)
+  // Auto-vis ved første besøk
   useEffect(() => {
     if (SKIP_PATHS.some((p) => pathname.startsWith(p))) return;
-    if (localStorage.getItem(STORAGE_KEY)) return;
-    const t = setTimeout(() => setOpen(true), 900);
-    return () => clearTimeout(t);
+
+    // Rask cache: localStorage → aldri vis igjen
+    if (localStorage.getItem(LS_KEY)) return;
+
+    // Session-sjekk: lukket denne sesjonen uten å merke som sett
+    if (sessionStorage.getItem(SS_KEY)) return;
+
+    // Hent status fra DB
+    fetch("/api/me/howto-seen")
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.seen) {
+          // DB sier sett — cache lokalt
+          localStorage.setItem(LS_KEY, "1");
+        } else {
+          setTimeout(() => setOpen(true), 900);
+        }
+      })
+      .catch(() => {
+        // Fallback: vis modal (bruker er sannsynligvis innlogget)
+        setTimeout(() => setOpen(true), 900);
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
 
   // Åpnes via custom event fra FeedbackWidget
   useEffect(() => {
     function handle() {
       setActiveIdx(0);
+      setDontShowAgain(true);
       setOpen(true);
     }
     document.addEventListener("familio:open-howto", handle);
     return () => document.removeEventListener("familio:open-howto", handle);
   }, []);
 
-  function close() {
-    localStorage.setItem(STORAGE_KEY, "1");
+  // permanent=true + dontShowAgain: lagre i DB + localStorage → aldri vis igjen
+  // ellers: lagre i sessionStorage → ikke vis resten av sesjonen
+  function close(permanent: boolean) {
+    if (permanent && dontShowAgain) {
+      localStorage.setItem(LS_KEY, "1");
+      fetch("/api/me/howto-seen", { method: "POST" }).catch(() => {});
+    } else {
+      sessionStorage.setItem(SS_KEY, "1");
+    }
     setOpen(false);
   }
 
@@ -76,7 +105,7 @@ export default function HowtoModal() {
         padding: 16,
         animation: "famFadeIn 0.18s ease-out",
       }}
-      onClick={(e) => { if (e.target === e.currentTarget) close(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) close(false); }}
     >
       <div
         style={{
@@ -98,11 +127,11 @@ export default function HowtoModal() {
               Kom i gang med Familio 👋
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
-              Se disse videoene for å bli kjent med appen
+              Her vil det komme videoer som viser hvordan du bruker de viktigste funksjonene i Familio.
             </p>
           </div>
           <button
-            onClick={close}
+            onClick={() => close(false)}
             style={{ background: "none", border: "none", color: MUTED, fontSize: 24, cursor: "pointer", lineHeight: 1, padding: "0 0 0 12px", flexShrink: 0 }}
           >
             ×
@@ -178,26 +207,54 @@ export default function HowtoModal() {
           )}
 
           {/* Footer */}
-          <div style={{ marginTop: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <p style={{ margin: 0, fontSize: 12, color: MUTED }}>
-              Du finner videoene igjen via ? -knappen nederst til høyre
-            </p>
-            <button
-              onClick={close}
+          <div style={{ marginTop: 16 }}>
+            {/* "Ikke vis igjen"-valg */}
+            <label
               style={{
-                background: ACCENT,
-                color: "#fff",
-                border: "none",
-                borderRadius: 8,
-                padding: "8px 20px",
-                fontSize: 14,
-                fontWeight: 600,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                marginBottom: 12,
                 cursor: "pointer",
-                flexShrink: 0,
+                fontSize: 13,
+                color: MUTED,
+                userSelect: "none",
+                padding: "8px 10px",
+                borderRadius: 8,
+                background: dontShowAgain ? "rgba(82,179,117,0.06)" : BG3,
+                border: `1px solid ${dontShowAgain ? "rgba(82,179,117,0.3)" : BORDER}`,
               }}
             >
-              Forstått!
-            </button>
+              <input
+                type="checkbox"
+                checked={dontShowAgain}
+                onChange={(e) => setDontShowAgain(e.target.checked)}
+                style={{ width: 16, height: 16, accentColor: ACCENT, cursor: "pointer" }}
+              />
+              Ikke vis denne igjen automatisk
+            </label>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <p style={{ margin: 0, fontSize: 12, color: MUTED }}>
+                Finn videoene igjen via ?-knappen nederst til høyre
+              </p>
+              <button
+                onClick={() => close(true)}
+                style={{
+                  background: ACCENT,
+                  color: "#fff",
+                  border: "none",
+                  borderRadius: 8,
+                  padding: "8px 20px",
+                  fontSize: 14,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  flexShrink: 0,
+                }}
+              >
+                Forstått!
+              </button>
+            </div>
           </div>
         </div>
       </div>
