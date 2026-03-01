@@ -31,6 +31,11 @@ export default function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
+  // OTP-flyt
+  const [pendingOtp, setPendingOtp] = useState(false);
+  const [otpType, setOtpType] = useState<"signup" | "magiclink">("signup");
+  const [otpValue, setOtpValue] = useState("");
+
   const nextPath = useMemo(
     () =>
       mode === "create_admin"
@@ -71,17 +76,17 @@ export default function SignupForm() {
     if (signUpError) return setError(signUpError.message);
 
     if (data.session) {
-      // E-postbekreftelse er deaktivert i Supabase — bruker er innlogget med én gang
+      // E-postbekreftelse er deaktivert — innlogget med én gang
       router.replace(nextPath);
     } else {
-      // E-postbekreftelse er på — bruker må klikke lenken i e-posten
-      setInfo(
-        "Konto opprettet! Sjekk e-posten din og klikk bekreftelseslenken for å fullføre. Du kan deretter logge inn med passordet ditt."
-      );
+      // E-postbekreftelse er på — vis OTP-alternativ
+      setInfo("Konto opprettet! Klikk bekreftelseslenken i e-posten – eller lim inn engangskoden fra e-posten under.");
+      setOtpType("signup");
+      setPendingOtp(true);
     }
   }
 
-  // ---- Magic link (eksisterende flyt) ----
+  // ---- Magic link ----
   async function submitMagic(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -101,141 +106,224 @@ export default function SignupForm() {
     setBusy(false);
 
     if (otpError) return setError(otpError.message);
-    setInfo("Sjekk e-posten din – vi har sendt en lenke for å fullføre.");
+    setInfo("Klikk lenken i e-posten – eller lim inn engangskoden fra e-posten under.");
+    setOtpType("magiclink");
+    setPendingOtp(true);
+  }
+
+  // ---- OTP-bekreftelse ----
+  async function submitOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const { error: otpError } = await supabaseBrowser.auth.verifyOtp({
+      email: normEmail(email),
+      token: otpValue.trim(),
+      type: otpType,
+    });
+    setBusy(false);
+    if (otpError) return setError("Ugyldig kode. Prøv igjen eller klikk lenken i e-posten.");
+    router.replace(nextPath);
   }
 
   const onSubmit = method === "password" ? submitPassword : submitMagic;
 
+  const fieldStyle: React.CSSProperties = {
+    display: "block",
+    width: "100%",
+    padding: "10px",
+    marginTop: 6,
+    boxSizing: "border-box",
+  };
+
   return (
     <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
       <form
-        onSubmit={onSubmit}
+        onSubmit={pendingOtp ? submitOtp : onSubmit}
         style={{ width: "100%", maxWidth: 520, border: "1px solid #30363d", borderRadius: 12, padding: 16 }}
       >
-        <h1 style={{ marginTop: 0 }}>Opprett konto</h1>
-
-        {/* Kontotype */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Kontotype</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => { setMode("invite"); reset(); }}
-              style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: mode === "invite" ? 1 : 0.6, fontWeight: mode === "invite" ? 700 : 400 }}
-            >
-              Jeg har invitasjon
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => { setMode("create_admin"); reset(); }}
-              style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: mode === "create_admin" ? 1 : 0.6, fontWeight: mode === "create_admin" ? 700 : 400 }}
-            >
-              Opprett ny familie (admin)
-            </button>
-          </div>
-        </div>
-
-        {/* Innloggingsmetode */}
-        <div style={{ marginBottom: 14 }}>
-          <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Innloggingsmetode</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => { setMethod("password"); reset(); }}
-              style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: method === "password" ? 1 : 0.6, fontWeight: method === "password" ? 700 : 400 }}
-            >
-              Passord
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => { setMethod("magic"); setPassword(""); setPassword2(""); reset(); }}
-              style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: method === "magic" ? 1 : 0.6, fontWeight: method === "magic" ? 700 : 400 }}
-            >
-              Magic link (e-post)
-            </button>
-          </div>
-        </div>
-
-        {/* Familienavn (kun admin) */}
-        {mode === "create_admin" && (
-          <label style={{ display: "block", marginBottom: 10 }}>
-            Familienavn
-            <input
-              value={familyName}
-              onChange={(e) => setFamilyName(e.target.value)}
-              style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
-            />
-          </label>
-        )}
-
-        {/* E-post */}
-        <label style={{ display: "block", marginBottom: 10 }}>
-          E-post
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
-            style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
-          />
-        </label>
-
-        {/* Passord-felter */}
-        {method === "password" && (
+        {pendingOtp ? (
           <>
-            <label style={{ display: "block", marginBottom: 10 }}>
-              Passord
+            <h1 style={{ marginTop: 0 }}>Bekreft konto</h1>
+
+            {info && (
+              <div style={{ marginBottom: 16, color: "#bbf7d0", fontSize: 14, lineHeight: 1.6 }}>
+                {info}
+              </div>
+            )}
+
+            {error && <div style={{ marginBottom: 10, color: "#fecaca" }}>{error}</div>}
+
+            <label style={{ display: "block", marginBottom: 14 }}>
+              <span style={{ fontSize: 13, opacity: 0.7 }}>Engangskode fra e-posten</span>
               <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                type="text"
+                value={otpValue}
+                onChange={(e) => setOtpValue(e.target.value)}
+                placeholder="Lim inn koden her"
                 required
-                autoComplete="new-password"
-                minLength={8}
-                placeholder="Minst 8 tegn"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                autoFocus
+                style={{
+                  ...fieldStyle,
+                  letterSpacing: "0.18em",
+                  fontSize: 22,
+                  textAlign: "center",
+                  borderRadius: 8,
+                  border: "1px solid #30363d",
+                  background: "#0d1117",
+                  color: "#e6edf3",
+                  marginTop: 10,
+                }}
+              />
+            </label>
+
+            <button type="submit" disabled={busy} style={{ width: "100%", padding: 10 }}>
+              {busy ? "Bekrefter…" : "Bekreft og logg inn"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setPendingOtp(false); setOtpValue(""); setError(null); setInfo(null); }}
+              style={{
+                width: "100%", padding: 8, marginTop: 8,
+                border: "1px solid #333", borderRadius: 8,
+                opacity: 0.7, background: "none", cursor: "pointer",
+                color: "inherit",
+              }}
+            >
+              ← Tilbake
+            </button>
+          </>
+        ) : (
+          <>
+            <h1 style={{ marginTop: 0 }}>Opprett konto</h1>
+
+            {/* Kontotype */}
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Kontotype</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setMode("invite"); reset(); }}
+                  style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: mode === "invite" ? 1 : 0.6, fontWeight: mode === "invite" ? 700 : 400 }}
+                >
+                  Jeg har invitasjon
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setMode("create_admin"); reset(); }}
+                  style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: mode === "create_admin" ? 1 : 0.6, fontWeight: mode === "create_admin" ? 700 : 400 }}
+                >
+                  Opprett ny familie (admin)
+                </button>
+              </div>
+            </div>
+
+            {/* Innloggingsmetode */}
+            <div style={{ marginBottom: 14 }}>
+              <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Innloggingsmetode</div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setMethod("password"); reset(); }}
+                  style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: method === "password" ? 1 : 0.6, fontWeight: method === "password" ? 700 : 400 }}
+                >
+                  Passord
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setMethod("magic"); setPassword(""); setPassword2(""); reset(); }}
+                  style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: method === "magic" ? 1 : 0.6, fontWeight: method === "magic" ? 700 : 400 }}
+                >
+                  Magic link (e-post)
+                </button>
+              </div>
+            </div>
+
+            {/* Familienavn (kun admin) */}
+            {mode === "create_admin" && (
+              <label style={{ display: "block", marginBottom: 10 }}>
+                Familienavn
+                <input
+                  value={familyName}
+                  onChange={(e) => setFamilyName(e.target.value)}
+                  style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
+                />
+              </label>
+            )}
+
+            {/* E-post */}
+            <label style={{ display: "block", marginBottom: 10 }}>
+              E-post
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
                 style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
               />
             </label>
-            <label style={{ display: "block", marginBottom: 10 }}>
-              Gjenta passord
-              <input
-                type="password"
-                value={password2}
-                onChange={(e) => setPassword2(e.target.value)}
-                required
-                autoComplete="new-password"
-                placeholder="Samme passord igjen"
-                style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
-              />
-            </label>
+
+            {/* Passord-felter */}
+            {method === "password" && (
+              <>
+                <label style={{ display: "block", marginBottom: 10 }}>
+                  Passord
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    autoComplete="new-password"
+                    minLength={8}
+                    placeholder="Minst 8 tegn"
+                    style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
+                  />
+                </label>
+                <label style={{ display: "block", marginBottom: 10 }}>
+                  Gjenta passord
+                  <input
+                    type="password"
+                    value={password2}
+                    onChange={(e) => setPassword2(e.target.value)}
+                    required
+                    autoComplete="new-password"
+                    placeholder="Samme passord igjen"
+                    style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
+                  />
+                </label>
+              </>
+            )}
+
+            {error && <div style={{ marginBottom: 10, color: "#fecaca" }}>{error}</div>}
+            {info && <div style={{ marginBottom: 10, color: "#bbf7d0" }}>{info}</div>}
+
+            <button type="submit" disabled={busy} style={{ width: "100%", padding: 10 }}>
+              {busy
+                ? method === "password" ? "Oppretter konto…" : "Sender…"
+                : method === "password" ? "Opprett konto" : "Send innloggingslenke"}
+            </button>
+
+            {method === "password" && (
+              <p style={{ marginTop: 10, fontSize: 13, opacity: 0.7 }}>
+                Hvis e-postbekreftelse er aktivert sender Supabase en bekreftelseslenke. Klikk den, så kan du logge inn med passordet ditt.
+              </p>
+            )}
+
+            <div style={{ marginTop: 12 }}>
+              <Link href="/login" style={{ textDecoration: "underline", opacity: 0.9 }}>
+                Har du konto? Logg inn
+              </Link>
+            </div>
           </>
         )}
-
-        {error && <div style={{ marginBottom: 10, color: "#fecaca" }}>{error}</div>}
-        {info && <div style={{ marginBottom: 10, color: "#bbf7d0" }}>{info}</div>}
-
-        <button type="submit" disabled={busy} style={{ width: "100%", padding: 10 }}>
-          {busy
-            ? method === "password" ? "Oppretter konto…" : "Sender…"
-            : method === "password" ? "Opprett konto" : "Send innloggingslenke"}
-        </button>
-
-        {method === "password" && (
-          <p style={{ marginTop: 10, fontSize: 13, opacity: 0.7 }}>
-            Hvis e-postbekreftelse er aktivert sender Supabase en bekreftelseslenke. Klikk den, så kan du logge inn med passordet ditt.
-          </p>
-        )}
-
-        <div style={{ marginTop: 12 }}>
-          <Link href="/login" style={{ textDecoration: "underline", opacity: 0.9 }}>
-            Har du konto? Logg inn
-          </Link>
-        </div>
       </form>
     </div>
   );
