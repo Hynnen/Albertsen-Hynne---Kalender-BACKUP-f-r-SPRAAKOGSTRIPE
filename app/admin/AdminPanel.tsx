@@ -107,6 +107,13 @@ export default function AdminPanel() {
   const [deleteFamilyBusy, setDeleteFamilyBusy] = useState(false);
   const [deleteFamilyError, setDeleteFamilyError] = useState<string | null>(null);
 
+  // Tilbakemeldinger (kun for superadmin)
+  type FeedbackItem = { id: string; type: string; subject: string | null; message: string; email: string | null; page_url: string | null; created_at: string };
+  const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
+  const [feedbackLoading, setFeedbackLoading] = useState(false);
+  const [feedbackAllowed, setFeedbackAllowed] = useState(false);
+  const [expandedFeedbackId, setExpandedFeedbackId] = useState<string | null>(null);
+
   async function loadFamily() {
     const r = await fetch("/api/admin/family");
     const j = await r.json().catch(() => ({}));
@@ -372,10 +379,32 @@ async function saveCalendarName(calendarId: string) {
     setResetPasswordValue("");
   }
 
+  async function loadFeedback() {
+    setFeedbackLoading(true);
+    const r = await fetch("/api/admin/feedback");
+    if (r.ok) {
+      setFeedbackAllowed(true);
+      setFeedbackItems(await r.json());
+    } else {
+      setFeedbackAllowed(false);
+    }
+    setFeedbackLoading(false);
+  }
+
+  async function deleteFeedback(id: string) {
+    await fetch("/api/admin/feedback", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    setFeedbackItems((prev) => prev.filter((f) => f.id !== id));
+    if (expandedFeedbackId === id) setExpandedFeedbackId(null);
+  }
+
   async function loadAll() {
     setError(null);
     try {
-      await Promise.all([loadFamily(), loadMembers(), loadInvites(), loadCalendars()]);
+      await Promise.all([loadFamily(), loadMembers(), loadInvites(), loadCalendars(), loadFeedback()]);
     } catch (e: any) {
       setError(e?.message ?? "Load failed");
     }
@@ -843,6 +872,86 @@ async function saveCalendarName(calendarId: string) {
         Oppdater alt
       </button>
     </div>
+
+    {/* ── Tilbakemeldinger (kun superadmin) ── */}
+    {feedbackAllowed && <div style={{ marginTop: 32, padding: 16, border: "1px solid #30363d", borderRadius: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16, flexWrap: "wrap", gap: 8 }}>
+        <h2 style={{ margin: 0 }}>💬 Tilbakemeldinger ({feedbackItems.length})</h2>
+        <button onClick={loadFeedback} disabled={feedbackLoading} style={{ padding: "6px 12px", borderRadius: 8, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer", fontSize: 13 }}>
+          {feedbackLoading ? "Henter…" : "↻ Oppdater"}
+        </button>
+      </div>
+
+      {feedbackLoading ? (
+        <p style={{ opacity: 0.6, fontSize: 14 }}>Henter…</p>
+      ) : feedbackItems.length === 0 ? (
+        <p style={{ opacity: 0.6, fontSize: 14 }}>Ingen tilbakemeldinger ennå.</p>
+      ) : (
+        <div style={{ display: "grid", gap: 8 }}>
+          {feedbackItems.map((f) => {
+            const isExpanded = expandedFeedbackId === f.id;
+            const typeLabel: Record<string, string> = { bug: "🐛 Feil", suggestion: "💡 Forslag", help: "❓ Hjelp", contact: "📬 Kontakt" };
+            const typeColor: Record<string, string> = { bug: "#fca5a5", suggestion: "#86efac", help: "#93c5fd", contact: "#d4d4d8" };
+            const dt = new Date(f.created_at).toLocaleString("nb-NO", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+            return (
+              <div key={f.id} style={{ border: "1px solid #30363d", borderRadius: 10, overflow: "hidden" }}>
+                {/* Rad */}
+                <div
+                  onClick={() => setExpandedFeedbackId(isExpanded ? null : f.id)}
+                  style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", cursor: "pointer", background: isExpanded ? "#161b22" : "transparent", flexWrap: "wrap" }}
+                >
+                  <span style={{ fontSize: 12, fontWeight: 600, color: typeColor[f.type] ?? "#9ea89f", background: "rgba(255,255,255,0.06)", padding: "2px 8px", borderRadius: 999, flexShrink: 0 }}>
+                    {typeLabel[f.type] ?? f.type}
+                  </span>
+                  <span style={{ flex: 1, fontSize: 14, fontWeight: 600, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {f.subject ?? f.message.slice(0, 60)}
+                  </span>
+                  <span style={{ fontSize: 12, opacity: 0.5, flexShrink: 0 }}>{dt}</span>
+                  <span style={{ fontSize: 12, opacity: 0.4, flexShrink: 0 }}>{isExpanded ? "▲" : "▼"}</span>
+                </div>
+
+                {/* Utvidet innhold */}
+                {isExpanded && (
+                  <div style={{ padding: "12px 14px 14px", borderTop: "1px solid #21262d", background: "#0d1117" }}>
+                    {f.subject && (
+                      <div style={{ marginBottom: 8 }}>
+                        <span style={{ fontSize: 11, opacity: 0.5, textTransform: "uppercase", letterSpacing: 1 }}>Emne</span>
+                        <div style={{ fontSize: 14, marginTop: 2 }}>{f.subject}</div>
+                      </div>
+                    )}
+                    <div style={{ marginBottom: 8 }}>
+                      <span style={{ fontSize: 11, opacity: 0.5, textTransform: "uppercase", letterSpacing: 1 }}>Beskrivelse</span>
+                      <div style={{ fontSize: 14, marginTop: 4, whiteSpace: "pre-wrap", lineHeight: 1.6, color: "#e6edf3" }}>{f.message}</div>
+                    </div>
+                    {f.email && (
+                      <div style={{ marginBottom: 8 }}>
+                        <span style={{ fontSize: 11, opacity: 0.5, textTransform: "uppercase", letterSpacing: 1 }}>E-post</span>
+                        <div style={{ fontSize: 14, marginTop: 2 }}>
+                          <a href={`mailto:${f.email}`} style={{ color: "#52b375", textDecoration: "none" }}>{f.email}</a>
+                        </div>
+                      </div>
+                    )}
+                    {f.page_url && (
+                      <div style={{ marginBottom: 12 }}>
+                        <span style={{ fontSize: 11, opacity: 0.5, textTransform: "uppercase", letterSpacing: 1 }}>Side</span>
+                        <div style={{ fontSize: 12, marginTop: 2, opacity: 0.6, wordBreak: "break-all" }}>{f.page_url}</div>
+                      </div>
+                    )}
+                    <button
+                      onClick={() => deleteFeedback(f.id)}
+                      style={{ padding: "5px 12px", borderRadius: 8, border: "1px solid #ef4444", background: "rgba(239,68,68,0.08)", color: "#fca5a5", cursor: "pointer", fontSize: 13 }}
+                    >
+                      Slett
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>}
 
     {/* ── Faresone ── */}
     <div style={{ marginTop: 32, padding: 16, border: "1px solid #7f1d1d", borderRadius: 12, background: "rgba(127,29,29,0.06)" }}>
