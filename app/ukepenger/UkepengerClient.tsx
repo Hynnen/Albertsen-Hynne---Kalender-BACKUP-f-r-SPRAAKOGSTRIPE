@@ -1065,9 +1065,24 @@ export default function UkepengerClient() {
                   </button>
                   <button
                     onClick={() => deleteTemplate(t.id)}
-                    style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                    title="Slett mal"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 8,
+                      border: "1px solid #7f1d1d",
+                      background: "#1a1f2b",
+                      color: "#fca5a5",
+                      cursor: "pointer",
+                      fontSize: 16,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: 0,
+                      flexShrink: 0,
+                    }}
                   >
-                    Slett
+                    🗑️
                   </button>
                 </div>
               ))}

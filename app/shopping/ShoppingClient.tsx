@@ -9,7 +9,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 type Category = { id: string; name: string; sort_order: number };
 type ShoppingItem = { id: string; name: string; quantity: string | null; done: boolean; category_id: string | null; created_at: string };
 type DinnerPlan = { id: string; date: string; title: string; notes: string | null; recipe_id: string | null; added_to_calendar: boolean; calendar_event_id: string | null };
-type Ingredient = { name: string; quantity: string };
+type Ingredient = { name: string; quantity: string; category_id?: string | null };
 type Recipe = { id: string; title: string; notes: string | null; ingredients: Ingredient[]; created_at: string };
 type Tab = "shopping" | "dinner" | "recipes";
 
@@ -176,6 +176,10 @@ export default function ShoppingClient() {
   const [editRecipeIngredients, setEditRecipeIngredients] = useState<Ingredient[]>([]);
   const [editIngName, setEditIngName] = useState("");
   const [editIngQty, setEditIngQty] = useState("");
+
+  // --- Ingrediens-kategori ---
+  const [newIngCatId, setNewIngCatId] = useState<string>("");
+  const [editIngCatId, setEditIngCatId] = useState<string>("");
 
   // --- "Legg til i handleliste fra oppskrift"-modal ---
   const [ingredientPickRecipe, setIngredientPickRecipe] = useState<Recipe | null>(null);
@@ -446,6 +450,7 @@ export default function ShoppingClient() {
       setNewRecipeIngredients([]);
       setNewIngName("");
       setNewIngQty("");
+      setNewIngCatId("");
       setShowRecipeForm(false);
     }
   }
@@ -494,7 +499,7 @@ export default function ShoppingClient() {
     const res = await fetch("/api/shopping/items/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: toAdd.map((ing) => ({ name: ing.name, quantity: ing.quantity || null })) }),
+      body: JSON.stringify({ items: toAdd.map((ing) => ({ name: ing.name, quantity: ing.quantity || null, category_id: ing.category_id ?? null })) }),
     });
     setAddIngBusy(false);
     if (res.ok) {
@@ -1016,7 +1021,7 @@ export default function ShoppingClient() {
                       if (e.key === "Enter") {
                         e.preventDefault();
                         const name = newIngName.trim();
-                        if (name) { setNewRecipeIngredients((prev) => [...prev, { name, quantity: newIngQty.trim() }]); setNewIngName(""); setNewIngQty(""); }
+                        if (name) { setNewRecipeIngredients((prev) => [...prev, { name, quantity: newIngQty.trim(), category_id: newIngCatId || null }]); setNewIngName(""); setNewIngQty(""); setNewIngCatId(""); }
                       }
                     }}
                     placeholder="Ingrediens…"
@@ -1029,11 +1034,21 @@ export default function ShoppingClient() {
                     placeholder="Mengde"
                     style={{ ...input, flex: 1, fontSize: 14 }}
                   />
+                  {categories.length > 0 && (
+                    <select
+                      value={newIngCatId}
+                      onChange={(e) => setNewIngCatId(e.target.value)}
+                      style={{ ...input, flex: 1, fontSize: 13 }}
+                    >
+                      <option value="">Uten kat.</option>
+                      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                    </select>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
                       const name = newIngName.trim();
-                      if (name) { setNewRecipeIngredients((prev) => [...prev, { name, quantity: newIngQty.trim() }]); setNewIngName(""); setNewIngQty(""); }
+                      if (name) { setNewRecipeIngredients((prev) => [...prev, { name, quantity: newIngQty.trim(), category_id: newIngCatId || null }]); setNewIngName(""); setNewIngQty(""); setNewIngCatId(""); }
                     }}
                     style={{ ...btn, padding: "6px 12px", flexShrink: 0 }}
                   >+</button>
@@ -1096,7 +1111,7 @@ export default function ShoppingClient() {
                               if (e.key === "Enter") {
                                 e.preventDefault();
                                 const name = editIngName.trim();
-                                if (name) { setEditRecipeIngredients((prev) => [...prev, { name, quantity: editIngQty.trim() }]); setEditIngName(""); setEditIngQty(""); }
+                                if (name) { setEditRecipeIngredients((prev) => [...prev, { name, quantity: editIngQty.trim(), category_id: editIngCatId || null }]); setEditIngName(""); setEditIngQty(""); setEditIngCatId(""); }
                               }
                             }}
                             placeholder="Ingrediens…"
@@ -1109,11 +1124,21 @@ export default function ShoppingClient() {
                             placeholder="Mengde"
                             style={{ ...input, flex: 1, fontSize: 14 }}
                           />
+                          {categories.length > 0 && (
+                            <select
+                              value={editIngCatId}
+                              onChange={(e) => setEditIngCatId(e.target.value)}
+                              style={{ ...input, flex: 1, fontSize: 13 }}
+                            >
+                              <option value="">Uten kat.</option>
+                              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
                               const name = editIngName.trim();
-                              if (name) { setEditRecipeIngredients((prev) => [...prev, { name, quantity: editIngQty.trim() }]); setEditIngName(""); setEditIngQty(""); }
+                              if (name) { setEditRecipeIngredients((prev) => [...prev, { name, quantity: editIngQty.trim(), category_id: editIngCatId || null }]); setEditIngName(""); setEditIngQty(""); setEditIngCatId(""); }
                             }}
                             style={{ ...btn, padding: "6px 12px", flexShrink: 0 }}
                           >+</button>
@@ -1159,16 +1184,19 @@ export default function ShoppingClient() {
                               setEditRecipeIngredients(r.ingredients ?? []);
                               setEditIngName("");
                               setEditIngQty("");
+                              setEditIngCatId("");
                             }}
-                            style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                            title="Rediger"
+                            style={btnIcon}
                           >
-                            Rediger
+                            ✏️
                           </button>
                           <button
                             onClick={() => deleteRecipe(r.id)}
-                            style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                            title="Slett"
+                            style={{ ...btnIcon, border: "1px solid #7f1d1d", color: "#fca5a5" }}
                           >
-                            Slett
+                            🗑️
                           </button>
                         </div>
                       </div>
