@@ -9,7 +9,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 type Category = { id: string; name: string; sort_order: number };
 type ShoppingItem = { id: string; name: string; quantity: string | null; done: boolean; category_id: string | null; created_at: string };
 type DinnerPlan = { id: string; date: string; title: string; notes: string | null; recipe_id: string | null; added_to_calendar: boolean; calendar_event_id: string | null };
-type Recipe = { id: string; title: string; notes: string | null; created_at: string };
+type Ingredient = { name: string; quantity: string };
+type Recipe = { id: string; title: string; notes: string | null; ingredients: Ingredient[]; created_at: string };
 type Tab = "shopping" | "dinner" | "recipes";
 
 // -------- UKEBEREGNING --------
@@ -148,6 +149,21 @@ export default function ShoppingClient() {
   const [editRecipeNotes, setEditRecipeNotes] = useState("");
   const [pendingRecipe, setPendingRecipe] = useState<Recipe | null>(null);
   const [pickWeek, setPickWeek] = useState(new Date());
+
+  // --- Ingrediens-state (oppretting) ---
+  const [newRecipeIngredients, setNewRecipeIngredients] = useState<Ingredient[]>([]);
+  const [newIngName, setNewIngName] = useState("");
+  const [newIngQty, setNewIngQty] = useState("");
+
+  // --- Ingrediens-state (redigering) ---
+  const [editRecipeIngredients, setEditRecipeIngredients] = useState<Ingredient[]>([]);
+  const [editIngName, setEditIngName] = useState("");
+  const [editIngQty, setEditIngQty] = useState("");
+
+  // --- "Legg til i handleliste fra oppskrift"-modal ---
+  const [ingredientPickRecipe, setIngredientPickRecipe] = useState<Recipe | null>(null);
+  const [ingredientChecked, setIngredientChecked] = useState<boolean[]>([]);
+  const [addIngBusy, setAddIngBusy] = useState(false);
 
   const [realtimeConnected, setRealtimeConnected] = useState(false);
 
@@ -402,13 +418,16 @@ export default function ShoppingClient() {
     const res = await fetch("/api/dinner/recipes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, notes: newRecipeNotes.trim() || null }),
+      body: JSON.stringify({ title, notes: newRecipeNotes.trim() || null, ingredients: newRecipeIngredients }),
     });
     if (res.ok) {
       const j = await res.json();
       setRecipes((prev) => [...prev, j.recipe].sort((a, b) => a.title.localeCompare(b.title, "nb")));
       setNewRecipeTitle("");
       setNewRecipeNotes("");
+      setNewRecipeIngredients([]);
+      setNewIngName("");
+      setNewIngQty("");
       setShowRecipeForm(false);
     }
   }
@@ -431,15 +450,40 @@ export default function ShoppingClient() {
     const res = await fetch("/api/dinner/recipes/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: editingRecipeId, title, notes: editRecipeNotes.trim() || null }),
+      body: JSON.stringify({ id: editingRecipeId, title, notes: editRecipeNotes.trim() || null, ingredients: editRecipeIngredients }),
     });
     if (res.ok) {
+      const j = await res.json();
       setRecipes((prev) =>
         prev
-          .map((r) => (r.id === editingRecipeId ? { ...r, title, notes: editRecipeNotes.trim() || null } : r))
+          .map((r) => (r.id === editingRecipeId ? j.recipe : r))
           .sort((a, b) => a.title.localeCompare(b.title, "nb"))
       );
       setEditingRecipeId(null);
+    }
+  }
+
+  function openIngredientPick(recipe: Recipe) {
+    setIngredientPickRecipe(recipe);
+    setIngredientChecked(recipe.ingredients.map(() => true));
+  }
+
+  async function addIngredientsToShoppingList() {
+    if (!ingredientPickRecipe) return;
+    const toAdd = ingredientPickRecipe.ingredients.filter((_, i) => ingredientChecked[i]);
+    if (toAdd.length === 0) return;
+    setAddIngBusy(true);
+    const res = await fetch("/api/shopping/items/batch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: toAdd.map((ing) => ({ name: ing.name, quantity: ing.quantity || null })) }),
+    });
+    setAddIngBusy(false);
+    if (res.ok) {
+      const j = await res.json();
+      setItems((prev) => [...prev, ...j.items]);
+      setIngredientPickRecipe(null);
+      setTab("shopping");
     }
   }
 
@@ -907,11 +951,60 @@ export default function ShoppingClient() {
                 value={newRecipeNotes}
                 onChange={(e) => setNewRecipeNotes(e.target.value)}
                 placeholder="Notater, oppskrift, tips… (valgfritt)"
-                style={{ ...input, minHeight: 80, resize: "vertical" }}
+                style={{ ...input, minHeight: 60, resize: "vertical" }}
               />
+
+              {/* Ingrediensliste */}
+              <div>
+                <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Ingredienser</div>
+                {newRecipeIngredients.map((ing, i) => (
+                  <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                    <span style={{ flex: 1, fontSize: 14 }}>
+                      {ing.name}{ing.quantity ? <span style={{ opacity: 0.6 }}> — {ing.quantity}</span> : ""}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNewRecipeIngredients((prev) => prev.filter((_, j) => j !== i))}
+                      style={{ ...btn, padding: "2px 8px", fontSize: 13, color: "#fee2e2", border: "1px solid #b91c1c" }}
+                    >×</button>
+                  </div>
+                ))}
+                <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                  <input
+                    type="text"
+                    value={newIngName}
+                    onChange={(e) => setNewIngName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const name = newIngName.trim();
+                        if (name) { setNewRecipeIngredients((prev) => [...prev, { name, quantity: newIngQty.trim() }]); setNewIngName(""); setNewIngQty(""); }
+                      }
+                    }}
+                    placeholder="Ingrediens…"
+                    style={{ ...input, flex: 2, fontSize: 14 }}
+                  />
+                  <input
+                    type="text"
+                    value={newIngQty}
+                    onChange={(e) => setNewIngQty(e.target.value)}
+                    placeholder="Mengde"
+                    style={{ ...input, flex: 1, fontSize: 14 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = newIngName.trim();
+                      if (name) { setNewRecipeIngredients((prev) => [...prev, { name, quantity: newIngQty.trim() }]); setNewIngName(""); setNewIngQty(""); }
+                    }}
+                    style={{ ...btn, padding: "6px 12px", flexShrink: 0 }}
+                  >+</button>
+                </div>
+              </div>
+
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="submit" style={btnAccent}>Lagre tips</button>
-                <button type="button" onClick={() => setShowRecipeForm(false)} style={btn}>Avbryt</button>
+                <button type="button" onClick={() => { setShowRecipeForm(false); setNewRecipeIngredients([]); setNewIngName(""); setNewIngQty(""); }} style={btn}>Avbryt</button>
               </div>
             </form>
           )}
@@ -938,42 +1031,123 @@ export default function ShoppingClient() {
                         value={editRecipeNotes}
                         onChange={(e) => setEditRecipeNotes(e.target.value)}
                         placeholder="Notater, oppskrift, tips…"
-                        style={{ ...input, minHeight: 80, resize: "vertical" }}
+                        style={{ ...input, minHeight: 60, resize: "vertical" }}
                       />
+
+                      {/* Ingrediensliste (redigering) */}
+                      <div>
+                        <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Ingredienser</div>
+                        {editRecipeIngredients.map((ing, i) => (
+                          <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
+                            <span style={{ flex: 1, fontSize: 14 }}>
+                              {ing.name}{ing.quantity ? <span style={{ opacity: 0.6 }}> — {ing.quantity}</span> : ""}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setEditRecipeIngredients((prev) => prev.filter((_, j) => j !== i))}
+                              style={{ ...btn, padding: "2px 8px", fontSize: 13, color: "#fee2e2", border: "1px solid #b91c1c" }}
+                            >×</button>
+                          </div>
+                        ))}
+                        <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
+                          <input
+                            type="text"
+                            value={editIngName}
+                            onChange={(e) => setEditIngName(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                const name = editIngName.trim();
+                                if (name) { setEditRecipeIngredients((prev) => [...prev, { name, quantity: editIngQty.trim() }]); setEditIngName(""); setEditIngQty(""); }
+                              }
+                            }}
+                            placeholder="Ingrediens…"
+                            style={{ ...input, flex: 2, fontSize: 14 }}
+                          />
+                          <input
+                            type="text"
+                            value={editIngQty}
+                            onChange={(e) => setEditIngQty(e.target.value)}
+                            placeholder="Mengde"
+                            style={{ ...input, flex: 1, fontSize: 14 }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const name = editIngName.trim();
+                              if (name) { setEditRecipeIngredients((prev) => [...prev, { name, quantity: editIngQty.trim() }]); setEditIngName(""); setEditIngQty(""); }
+                            }}
+                            style={{ ...btn, padding: "6px 12px", flexShrink: 0 }}
+                          >+</button>
+                        </div>
+                      </div>
+
                       <div style={{ display: "flex", gap: 8 }}>
                         <button type="submit" style={btnAccent}>Lagre</button>
                         <button type="button" onClick={() => setEditingRecipeId(null)} style={btn}>Avbryt</button>
                       </div>
                     </form>
                   ) : (
-                    <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontWeight: 600, fontSize: 15 }}>{r.title}</div>
-                        {r.notes && (
-                          <div style={{ opacity: 0.7, fontSize: 13, marginTop: 4, whiteSpace: "pre-wrap" }}>{r.notes}</div>
-                        )}
+                    <div>
+                      <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                        <div style={{ flex: 1 }}>
+                          <div style={{ fontWeight: 600, fontSize: 15 }}>{r.title}</div>
+                          {r.notes && (
+                            <div style={{ opacity: 0.7, fontSize: 13, marginTop: 4, whiteSpace: "pre-wrap" }}>{r.notes}</div>
+                          )}
+                        </div>
+                        <div style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                          <button
+                            onClick={() => useRecipe(r)}
+                            title="Bruk i middagsplanen"
+                            style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
+                          >
+                            Bruk
+                          </button>
+                          {(r.ingredients?.length ?? 0) > 0 && (
+                            <button
+                              onClick={() => openIngredientPick(r)}
+                              title="Legg ingredienser til i handlelisten"
+                              style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                            >
+                              🛒 Handleliste
+                            </button>
+                          )}
+                          <button
+                            onClick={() => {
+                              setEditingRecipeId(r.id);
+                              setEditRecipeTitle(r.title);
+                              setEditRecipeNotes(r.notes ?? "");
+                              setEditRecipeIngredients(r.ingredients ?? []);
+                              setEditIngName("");
+                              setEditIngQty("");
+                            }}
+                            style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
+                          >
+                            Rediger
+                          </button>
+                          <button
+                            onClick={() => deleteRecipe(r.id)}
+                            style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
+                          >
+                            Slett
+                          </button>
+                        </div>
                       </div>
-                      <div style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                        <button
-                          onClick={() => useRecipe(r)}
-                          title="Bruk i middagsplanen"
-                          style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
-                        >
-                          Bruk
-                        </button>
-                        <button
-                          onClick={() => { setEditingRecipeId(r.id); setEditRecipeTitle(r.title); setEditRecipeNotes(r.notes ?? ""); }}
-                          style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
-                        >
-                          Rediger
-                        </button>
-                        <button
-                          onClick={() => deleteRecipe(r.id)}
-                          style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
-                        >
-                          Slett
-                        </button>
-                      </div>
+
+                      {/* Ingrediensliste (visning) */}
+                      {(r.ingredients?.length ?? 0) > 0 && (
+                        <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${BORDER}` }}>
+                          <div style={{ fontSize: 11, opacity: 0.5, marginBottom: 5, textTransform: "uppercase", letterSpacing: 0.5 }}>Ingredienser</div>
+                          <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px" }}>
+                            {r.ingredients.map((ing, i) => (
+                              <span key={i} style={{ fontSize: 13 }}>
+                                {ing.name}{ing.quantity ? <span style={{ opacity: 0.55 }}> ({ing.quantity})</span> : ""}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1049,6 +1223,94 @@ export default function ShoppingClient() {
             <button onClick={() => setPendingRecipe(null)} style={{ ...btn, marginTop: 14, width: "100%" }}>
               Avbryt
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ======== INGREDIENS-UTVALG MODAL ======== */}
+      {ingredientPickRecipe && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.75)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 200,
+            padding: 16,
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setIngredientPickRecipe(null); }}
+        >
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 14,
+              padding: 20,
+              maxWidth: 380,
+              width: "100%",
+              maxHeight: "80vh",
+              overflowY: "auto",
+              boxSizing: "border-box",
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 4 }}>
+              Hva trenger du til {ingredientPickRecipe.title}?
+            </div>
+            <div style={{ opacity: 0.6, fontSize: 13, marginBottom: 16 }}>
+              Fjern huk for det du allerede har hjemme
+            </div>
+
+            <div style={{ display: "grid", gap: 6, marginBottom: 20 }}>
+              {ingredientPickRecipe.ingredients.map((ing, i) => (
+                <label
+                  key={i}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "8px 10px",
+                    borderRadius: 8,
+                    background: ingredientChecked[i] ? "rgba(82,179,117,0.08)" : BG3,
+                    border: `1px solid ${ingredientChecked[i] ? ACCENT : BORDER}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={ingredientChecked[i] ?? true}
+                    onChange={(e) => {
+                      const next = [...ingredientChecked];
+                      next[i] = e.target.checked;
+                      setIngredientChecked(next);
+                    }}
+                    style={{ width: 18, height: 18, accentColor: ACCENT, cursor: "pointer" }}
+                  />
+                  <span style={{ flex: 1, fontSize: 14 }}>
+                    {ing.name}
+                    {ing.quantity && <span style={{ opacity: 0.6, marginLeft: 6 }}>({ing.quantity})</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                onClick={addIngredientsToShoppingList}
+                disabled={addIngBusy || !ingredientChecked.some(Boolean)}
+                style={{
+                  ...btnAccent,
+                  flex: 1,
+                  opacity: addIngBusy || !ingredientChecked.some(Boolean) ? 0.5 : 1,
+                }}
+              >
+                {addIngBusy ? "Legger til…" : `Legg til i handlelisten`}
+              </button>
+              <button onClick={() => setIngredientPickRecipe(null)} style={btn}>
+                Avbryt
+              </button>
+            </div>
           </div>
         </div>
       )}

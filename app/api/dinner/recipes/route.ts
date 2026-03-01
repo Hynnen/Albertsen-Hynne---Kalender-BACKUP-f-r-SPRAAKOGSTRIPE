@@ -26,7 +26,7 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("dinner_recipes")
-    .select("id, title, notes, created_at")
+    .select("id, title, notes, ingredients, created_at")
     .eq("family_id", familyId)
     .order("title", { ascending: true });
 
@@ -47,15 +47,18 @@ export async function POST(req: Request) {
   const title = (body?.title ?? "").toString().trim();
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
 
+  const ingredients = Array.isArray(body?.ingredients) ? body.ingredients : [];
+
   const { data, error } = await supabase
     .from("dinner_recipes")
     .insert({
       family_id: familyId,
       title,
       notes: body?.notes ?? null,
+      ingredients,
       created_by: user.id,
     })
-    .select("id, title, notes, created_at")
+    .select("id, title, notes, ingredients, created_at")
     .single();
 
   if (error) {

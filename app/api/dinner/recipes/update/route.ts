@@ -30,12 +30,14 @@ export async function POST(req: Request) {
   if (!id) return NextResponse.json({ error: "Mangler id" }, { status: 400 });
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
 
+  const ingredients = Array.isArray(body?.ingredients) ? body.ingredients : [];
+
   const { data, error } = await supabase
     .from("dinner_recipes")
-    .update({ title, notes: body?.notes ?? null })
+    .update({ title, notes: body?.notes ?? null, ingredients })
     .eq("id", id)
     .eq("family_id", familyId)
-    .select("id, title, notes, created_at")
+    .select("id, title, notes, ingredients, created_at")
     .single();
 
   if (error) {
