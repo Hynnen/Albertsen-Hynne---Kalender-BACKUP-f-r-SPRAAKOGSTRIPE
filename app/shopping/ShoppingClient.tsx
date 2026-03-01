@@ -153,6 +153,7 @@ export default function ShoppingClient() {
   const [editTitle, setEditTitle] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [calBusy, setCalBusy] = useState<string | null>(null); // planId som lastes
+  const [editDinnerRecipeId, setEditDinnerRecipeId] = useState<string | null>(null);
 
   // --- Recipe state ---
   const [recipes, setRecipes] = useState<Recipe[]>([]);
@@ -377,6 +378,7 @@ export default function ShoppingClient() {
     setEditingDate(date);
     setEditTitle(existing?.title ?? "");
     setEditNotes(existing?.notes ?? "");
+    setEditDinnerRecipeId(existing?.recipe_id ?? null);
   }
 
   async function saveDinner(e: React.FormEvent) {
@@ -385,7 +387,7 @@ export default function ShoppingClient() {
     const res = await fetch("/api/dinner/plans", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: editingDate, title: editTitle.trim(), notes: editNotes.trim() || null }),
+      body: JSON.stringify({ date: editingDate, title: editTitle.trim(), notes: editNotes.trim() || null, recipe_id: editDinnerRecipeId }),
     });
     if (res.ok) {
       const j = await res.json();
@@ -515,6 +517,7 @@ export default function ShoppingClient() {
     setEditingDate(dateStr);
     setEditTitle(pendingRecipe!.title);
     setEditNotes(pendingRecipe?.notes ?? "");
+    setEditDinnerRecipeId(pendingRecipe!.id);
     setPendingRecipe(null);
   }
 
