@@ -1169,7 +1169,7 @@ export default function ShoppingClient() {
                               title="Legg ingredienser til i handlelisten"
                               style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
                             >
-                              🛒 Handleliste
+                              🛒
                             </button>
                           )}
                           <button

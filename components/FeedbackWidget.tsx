@@ -38,14 +38,16 @@ export default function FeedbackWidget() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Hent brukerens e-post for forhåndsutfylling
+  // Hent brukerens e-post for forhåndsutfylling + admin-sjekk
   useEffect(() => {
     supabaseBrowser.auth.getUser().then(({ data }) => {
       if (data.user?.email) setEmail(data.user.email);
     });
+    fetch("/api/admin/family").then((r) => { if (r.ok) setIsAdmin(true); }).catch(() => {});
   }, []);
 
   // Lukk dropdown ved klikk utenfor
@@ -158,7 +160,7 @@ export default function FeedbackWidget() {
             <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
               Navigasjon
             </div>
-            {NAV_LINKS.map((l) => (
+            {[...NAV_LINKS, ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "🔧" }] : [])].map((l) => (
               <Link
                 key={l.href}
                 href={l.href}

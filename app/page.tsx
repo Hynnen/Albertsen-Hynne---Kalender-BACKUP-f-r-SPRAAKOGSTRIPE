@@ -108,23 +108,6 @@ const IconCalendarFull = (
   </svg>
 )
 
-const IconShopping = (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    strokeWidth="2"
-    stroke="currentColor"
-    style={{ width: 22, height: 22 }}
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z"
-    />
-  </svg>
-)
-
 const IconBubble = (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -151,34 +134,6 @@ const IconStripe = (
 const IconSliders = (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
     <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
-  </svg>
-)
-
-// Mynt-ikon for Ukepenger
-const IconMoney = (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v12m-3-2.818.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z" />
-  </svg>
-)
-
-// Person-ikon for Min side
-const IconPerson = (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-  </svg>
-)
-
-// Skiftnøkkel-ikon for Admin
-const IconWrench = (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655 5.653a2.548 2.548 0 1 1-3.586-3.586l5.654-4.654m5.598-2.23 3.018-3.018a1.95 1.95 0 0 0 0-2.758l-1.17-1.17a1.95 1.95 0 0 0-2.758 0l-3.019 3.019A2.52 2.52 0 0 0 9 8.382l-3.116 3.116a3 3 0 0 0 0 4.243l1.172 1.171a3 3 0 0 0 4.243 0l3.115-3.115a2.52 2.52 0 0 0 .747-1.865Z" />
-  </svg>
-)
-
-// Rutenett-ikon for navigasjonsmeny
-const IconGrid = (
-  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 22, height: 22 }}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
   </svg>
 )
 
@@ -459,8 +414,6 @@ export default function Page() {
   const [weekDateInput, setWeekDateInput] = useState('')
   const [fullView, setFullView] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
-  const [navMenuOpen, setNavMenuOpen] = useState(false)
-  const [isAdmin, setIsAdmin] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -524,8 +477,6 @@ export default function Page() {
         const pj = await pr.json().catch(() => ({}));
         setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
 
-        // Sjekk admin-status parallelt (brukes i nav-meny)
-        fetch("/api/admin/family").then((r) => { if (r.ok) setIsAdmin(true); }).catch(() => {});
         setAuthed(true);
       } else {
         setCals([]);
@@ -1276,60 +1227,6 @@ function getCalColor(calOrName: Cal | string) {
                   {bubbleMode ? IconStripe : IconBubble}
                   {bubbleMode ? 'Stripevisning' : 'Bobblevisning'}
                 </button>
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* Nav-meny: samler Handleliste, Ukepenger, Min side, Admin */}
-        <div style={{ position: 'relative' }}>
-          <button
-            onClick={() => setNavMenuOpen((v) => !v)}
-            style={{ ...btnIcon, background: navMenuOpen ? '#2d3748' : '#1a1f2b' }}
-            title="Meny"
-          >
-            {IconGrid}
-          </button>
-
-          {navMenuOpen && (
-            <>
-              <div
-                style={{ position: 'fixed', inset: 0, zIndex: 99 }}
-                onClick={() => setNavMenuOpen(false)}
-              />
-              <div style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                right: 0,
-                background: '#0d1117',
-                border: '1px solid #30363d',
-                borderRadius: 10,
-                padding: 6,
-                zIndex: 100,
-                minWidth: 180,
-                display: 'grid',
-                gap: 2,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-              }}>
-                {([
-                  { href: '/shopping', icon: IconShopping, label: 'Handleliste' },
-                  { href: '/ukepenger', icon: IconMoney, label: 'Ukepenger' },
-                  { href: '/me', icon: IconPerson, label: 'Min side' },
-                  ...(isAdmin ? [{ href: '/admin', icon: IconWrench, label: 'Admin' }] : []),
-                ] as { href: string; icon: React.ReactNode; label: string }[]).map(({ href, icon, label }) => (
-                  <a
-                    key={href}
-                    href={href}
-                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, color: '#e6edf3', textDecoration: 'none', fontSize: 14 }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = '#1a1f2b')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = '')}
-                  >
-                    <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
-                      {icon}
-                    </span>
-                    {label}
-                  </a>
-                ))}
               </div>
             </>
           )}
