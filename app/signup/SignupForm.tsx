@@ -21,7 +21,7 @@ function safeFamilyName(v: string) {
 export default function SignupForm() {
   const router = useRouter();
 
-  const [mode, setMode] = useState<Mode>("invite");
+  const [mode, setMode] = useState<Mode>("create_admin");
   const [method, setMethod] = useState<Method>("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -201,24 +201,46 @@ export default function SignupForm() {
             <h1 style={{ marginTop: 0 }}>Opprett konto</h1>
 
             {/* Kontotype */}
-            <div style={{ marginBottom: 14 }}>
-              <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Kontotype</div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => { setMode("invite"); reset(); }}
-                  style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: mode === "invite" ? 1 : 0.6, fontWeight: mode === "invite" ? 700 : 400 }}
-                >
-                  Jeg har invitasjon
-                </button>
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 8 }}>Hva vil du gjøre?</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => { setMode("create_admin"); reset(); }}
-                  style={{ padding: "8px 12px", border: "1px solid #333", borderRadius: 10, opacity: mode === "create_admin" ? 1 : 0.6, fontWeight: mode === "create_admin" ? 700 : 400 }}
+                  style={{
+                    padding: "12px 16px",
+                    border: `2px solid ${mode === "create_admin" ? "#52b375" : "#30363d"}`,
+                    borderRadius: 10,
+                    background: mode === "create_admin" ? "rgba(82,179,117,0.08)" : "transparent",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    color: "inherit",
+                  }}
                 >
-                  Opprett ny familie (admin)
+                  <div style={{ fontWeight: 700, marginBottom: 3, fontSize: 15 }}>🏠 Opprett ny familie</div>
+                  <div style={{ fontSize: 13, opacity: 0.7, lineHeight: 1.4 }}>
+                    Jeg er den første i familien som registrerer seg og vil invitere resten
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => { setMode("invite"); reset(); }}
+                  style={{
+                    padding: "12px 16px",
+                    border: `2px solid ${mode === "invite" ? "#52b375" : "#30363d"}`,
+                    borderRadius: 10,
+                    background: mode === "invite" ? "rgba(82,179,117,0.08)" : "transparent",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    color: "inherit",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, marginBottom: 3, fontSize: 15 }}>✉️ Jeg har fått en invitasjon</div>
+                  <div style={{ fontSize: 13, opacity: 0.7, lineHeight: 1.4 }}>
+                    Noen i familien min har sendt meg en invitasjonslenke
+                  </div>
                 </button>
               </div>
             </div>

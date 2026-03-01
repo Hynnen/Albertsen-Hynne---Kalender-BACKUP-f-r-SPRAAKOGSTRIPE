@@ -184,6 +184,31 @@ export default function FeedbackWidget() {
             {/* Skillelinje */}
             <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
 
+            {/* Hjelpevideoer */}
+            <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
+              Hjelp
+            </div>
+            <button
+              onClick={() => {
+                setOpen(false);
+                document.dispatchEvent(new CustomEvent("familio:open-howto"));
+              }}
+              style={{
+                display: "flex", alignItems: "center", gap: 10,
+                width: "100%", padding: "8px 14px",
+                background: "none", border: "none", color: TEXT,
+                fontSize: 14, cursor: "pointer", textAlign: "left",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <span style={{ width: 20, textAlign: "center" }}>🎬</span>
+              Kom-i-gang-videoer
+            </button>
+
+            {/* Skillelinje */}
+            <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
+
             {/* Tilbakemelding */}
             <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
               Tilbakemelding
