@@ -1,0 +1,434 @@
+"use client";
+// components/FeedbackWidget.tsx
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { supabaseBrowser } from "@/lib/supabase/client";
+
+type FeedbackType = "bug" | "suggestion" | "help" | "contact";
+
+const ACCENT = "#52b375";
+const BG = "#0d1117";
+const BG2 = "#161b22";
+const BORDER = "#30363d";
+const TEXT = "#e6edf3";
+const MUTED = "#9ea89f";
+
+const NAV_LINKS = [
+  { href: "/", label: "Kalender", icon: "📅" },
+  { href: "/shopping", label: "Handleliste & Middag", icon: "🛒" },
+  { href: "/ukepenger", label: "Ukepenger", icon: "💰" },
+  { href: "/me", label: "Min profil", icon: "👤" },
+];
+
+const FEEDBACK_TYPES: { type: FeedbackType; label: string; icon: string }[] = [
+  { type: "bug", label: "Feil i appen", icon: "🐛" },
+  { type: "suggestion", label: "Forslag til forbedring", icon: "💡" },
+  { type: "help", label: "Hjelp / spørsmål", icon: "❓" },
+  { type: "contact", label: "Annet", icon: "📬" },
+];
+
+export default function FeedbackWidget() {
+  const [open, setOpen] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [feedbackType, setFeedbackType] = useState<FeedbackType>("bug");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Hent brukerens e-post for forhåndsutfylling
+  useEffect(() => {
+    supabaseBrowser.auth.getUser().then(({ data }) => {
+      if (data.user?.email) setEmail(data.user.email);
+    });
+  }, []);
+
+  // Lukk dropdown ved klikk utenfor
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  // Lyt på event fra landingssiden / andre komponenter
+  useEffect(() => {
+    function handleOpenFeedback(e: Event) {
+      const detail = (e as CustomEvent<{ type?: FeedbackType }>).detail;
+      setFeedbackType(detail?.type ?? "contact");
+      setOpen(false);
+      openModal(detail?.type ?? "contact");
+    }
+    document.addEventListener("familio:open-feedback", handleOpenFeedback);
+    return () => document.removeEventListener("familio:open-feedback", handleOpenFeedback);
+  }, []);
+
+  function openModal(type: FeedbackType = "bug") {
+    setFeedbackType(type);
+    setSubject("");
+    setMessage("");
+    setError(null);
+    setSent(false);
+    setOpen(false);
+    setModalOpen(true);
+  }
+
+  function closeModal() {
+    setModalOpen(false);
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!message.trim()) return;
+    setBusy(true);
+    setError(null);
+
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        type: feedbackType,
+        subject: subject.trim() || null,
+        message: message.trim(),
+        email: email.trim() || null,
+        page_url: window.location.href,
+      }),
+    });
+
+    setBusy(false);
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}));
+      setError(j?.error ?? "Noe gikk galt. Prøv igjen.");
+    } else {
+      setSent(true);
+    }
+  }
+
+  const inputStyle: React.CSSProperties = {
+    width: "100%",
+    background: BG,
+    color: TEXT,
+    border: `1px solid ${BORDER}`,
+    padding: "8px 10px",
+    borderRadius: 8,
+    fontSize: 14,
+    boxSizing: "border-box",
+    fontFamily: "system-ui",
+  };
+
+  return (
+    <>
+      {/* ── Flytende knapp + dropdown ── */}
+      <div
+        ref={dropdownRef}
+        style={{
+          position: "fixed",
+          bottom: 22,
+          right: 18,
+          zIndex: 900,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-end",
+          gap: 8,
+        }}
+      >
+        {/* Dropdown */}
+        {open && (
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 12,
+              padding: "6px 0",
+              minWidth: 220,
+              boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
+              animation: "famFadeUp 0.15s ease-out",
+            }}
+          >
+            {/* Navigasjon */}
+            <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
+              Navigasjon
+            </div>
+            {NAV_LINKS.map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                onClick={() => setOpen(false)}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "8px 14px",
+                  color: TEXT,
+                  textDecoration: "none",
+                  fontSize: 14,
+                  transition: "background 0.1s",
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+                onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+              >
+                <span style={{ width: 20, textAlign: "center" }}>{l.icon}</span>
+                {l.label}
+              </Link>
+            ))}
+
+            {/* Skillelinje */}
+            <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
+
+            {/* Tilbakemelding */}
+            <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
+              Tilbakemelding
+            </div>
+            <button
+              onClick={() => openModal("bug")}
+              style={{
+                display: "flex", alignItems: "center", gap: 10,
+                width: "100%", padding: "8px 14px",
+                background: "none", border: "none", color: TEXT,
+                fontSize: 14, cursor: "pointer", textAlign: "left",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <span style={{ width: 20, textAlign: "center" }}>🐛</span>
+              Rapporter feil
+            </button>
+            <button
+              onClick={() => openModal("suggestion")}
+              style={{
+                display: "flex", alignItems: "center", gap: 10,
+                width: "100%", padding: "8px 14px",
+                background: "none", border: "none", color: TEXT,
+                fontSize: 14, cursor: "pointer", textAlign: "left",
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <span style={{ width: 20, textAlign: "center" }}>💬</span>
+              Hjelp & tilbakemelding
+            </button>
+          </div>
+        )}
+
+        {/* Knapp */}
+        <button
+          onClick={() => setOpen((v) => !v)}
+          title="Meny, tilbakemelding og navigasjon"
+          style={{
+            width: 46,
+            height: 46,
+            borderRadius: 999,
+            background: open ? "#3d8f5b" : ACCENT,
+            border: "none",
+            color: "#fff",
+            fontSize: 20,
+            cursor: "pointer",
+            boxShadow: "0 4px 16px rgba(82,179,117,0.35)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            transition: "background 0.15s, transform 0.15s",
+            transform: open ? "rotate(45deg)" : "rotate(0deg)",
+          }}
+        >
+          {open ? "×" : "?"}
+        </button>
+      </div>
+
+      {/* ── Modal ── */}
+      {modalOpen && (
+        <div
+          style={{
+            position: "fixed", inset: 0,
+            background: "rgba(0,0,0,0.7)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            zIndex: 1000, padding: 16,
+            animation: "famFadeIn 0.15s ease-out",
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
+        >
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 14,
+              padding: "24px 20px",
+              width: "100%",
+              maxWidth: 460,
+              maxHeight: "90vh",
+              overflowY: "auto",
+              boxSizing: "border-box",
+              animation: "famScaleIn 0.18s ease-out",
+            }}
+          >
+            {sent ? (
+              <div style={{ textAlign: "center", padding: "24px 0" }}>
+                <div style={{ fontSize: 40, marginBottom: 12 }}>🎉</div>
+                <h2 style={{ margin: "0 0 8px", fontSize: 20 }}>Takk!</h2>
+                <p style={{ color: MUTED, margin: "0 0 20px", fontSize: 14, lineHeight: 1.6 }}>
+                  Vi har mottatt tilbakemeldingen din og ser på den så snart som mulig.
+                </p>
+                <button
+                  onClick={closeModal}
+                  style={{
+                    background: ACCENT, color: "#fff", border: "none",
+                    borderRadius: 8, padding: "10px 24px", fontSize: 14,
+                    fontWeight: 600, cursor: "pointer",
+                  }}
+                >
+                  Lukk
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={submit}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Send tilbakemelding</h2>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    style={{ background: "none", border: "none", color: MUTED, fontSize: 22, cursor: "pointer", lineHeight: 1 }}
+                  >
+                    ×
+                  </button>
+                </div>
+
+                {/* Type-valg */}
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 16 }}>
+                  {FEEDBACK_TYPES.map((ft) => (
+                    <button
+                      key={ft.type}
+                      type="button"
+                      onClick={() => setFeedbackType(ft.type)}
+                      style={{
+                        padding: "6px 12px",
+                        borderRadius: 8,
+                        border: `1px solid ${feedbackType === ft.type ? ACCENT : BORDER}`,
+                        background: feedbackType === ft.type ? "rgba(82,179,117,0.12)" : "transparent",
+                        color: feedbackType === ft.type ? ACCENT : MUTED,
+                        fontSize: 13,
+                        cursor: "pointer",
+                        fontWeight: feedbackType === ft.type ? 600 : 400,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 5,
+                      }}
+                    >
+                      {ft.icon} {ft.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Emne */}
+                <label style={{ display: "block", marginBottom: 12 }}>
+                  <span style={{ fontSize: 13, color: MUTED, display: "block", marginBottom: 4 }}>Emne (valgfritt)</span>
+                  <input
+                    type="text"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder={
+                      feedbackType === "bug" ? "Hva skjer?" :
+                      feedbackType === "suggestion" ? "Kort oppsummering" :
+                      "Hva gjelder det?"
+                    }
+                    style={inputStyle}
+                  />
+                </label>
+
+                {/* Beskrivelse */}
+                <label style={{ display: "block", marginBottom: 12 }}>
+                  <span style={{ fontSize: 13, color: MUTED, display: "block", marginBottom: 4 }}>Beskrivelse *</span>
+                  <textarea
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    required
+                    rows={4}
+                    placeholder={
+                      feedbackType === "bug" ? "Beskriv feilen. Hva gjorde du? Hva forventet du at skulle skje?" :
+                      feedbackType === "suggestion" ? "Beskriv forslaget ditt…" :
+                      feedbackType === "help" ? "Hva lurer du på?" :
+                      "Skriv meldingen din her…"
+                    }
+                    style={{ ...inputStyle, resize: "vertical", minHeight: 100 }}
+                  />
+                </label>
+
+                {/* E-post */}
+                <label style={{ display: "block", marginBottom: 16 }}>
+                  <span style={{ fontSize: 13, color: MUTED, display: "block", marginBottom: 4 }}>E-post (for svar)</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="din@epost.no"
+                    style={inputStyle}
+                  />
+                </label>
+
+                {error && (
+                  <div style={{
+                    marginBottom: 12, padding: "8px 12px", borderRadius: 8,
+                    background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)",
+                    color: "#fca5a5", fontSize: 13,
+                  }}>
+                    {error}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="submit"
+                    disabled={busy || !message.trim()}
+                    style={{
+                      flex: 1, background: ACCENT, color: "#fff", border: "none",
+                      borderRadius: 8, padding: "10px 16px", fontSize: 14,
+                      fontWeight: 600, cursor: busy ? "wait" : "pointer",
+                      opacity: busy || !message.trim() ? 0.6 : 1,
+                    }}
+                  >
+                    {busy ? "Sender…" : "Send"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    style={{
+                      background: "none", border: `1px solid ${BORDER}`,
+                      borderRadius: 8, padding: "10px 16px", fontSize: 14,
+                      color: MUTED, cursor: "pointer",
+                    }}
+                  >
+                    Avbryt
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Animasjoner */}
+      <style>{`
+        @keyframes famFadeUp {
+          from { opacity: 0; transform: translateY(8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes famFadeIn {
+          from { opacity: 0; }
+          to { opacity: 1; }
+        }
+        @keyframes famScaleIn {
+          from { opacity: 0; transform: scale(0.94); }
+          to { opacity: 1; transform: scale(1); }
+        }
+      `}</style>
+    </>
+  );
+}

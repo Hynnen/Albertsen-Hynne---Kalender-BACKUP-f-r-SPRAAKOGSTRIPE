@@ -642,23 +642,24 @@ export default function LandingClient() {
             for familieorganisering. Appen er under aktiv utvikling og forbedres kontinuerlig
             basert på tilbakemeldinger fra brukerne.
           </p>
-          <div style={{ display: "flex", justifyContent: "center", gap: 32, flexWrap: "wrap" }}>
-            <div style={{ textAlign: "center" }}>
-              <div style={{ color: "#52b375", fontWeight: 600, marginBottom: 4 }}>Kontakt</div>
-              <a href="mailto:kontakt@familio.no" style={{
-                color: "#9ea89f", textDecoration: "none", fontSize: 15,
-              }}>
-                kontakt@familio.no
-              </a>
-            </div>
-            <div style={{ textAlign: "center" }}>
-              <div style={{ color: "#52b375", fontWeight: 600, marginBottom: 4 }}>Les mer</div>
-              <Link href="/om" style={{
-                color: "#9ea89f", textDecoration: "none", fontSize: 15,
-              }}>
-                Om applikasjonen →
-              </Link>
-            </div>
+          <div style={{ display: "flex", justifyContent: "center", gap: 16, flexWrap: "wrap" }}>
+            <button
+              onClick={() => document.dispatchEvent(new CustomEvent("familio:open-feedback", { detail: { type: "contact" } }))}
+              style={{
+                background: "#52b375", color: "#fff", border: "none",
+                borderRadius: 8, padding: "10px 22px", fontSize: 15,
+                fontWeight: 600, cursor: "pointer",
+              }}
+            >
+              Send oss en melding
+            </button>
+            <Link href="/om" style={{
+              display: "inline-flex", alignItems: "center",
+              color: "#9ea89f", textDecoration: "none", fontSize: 15,
+              border: "1px solid #30363d", borderRadius: 8, padding: "10px 22px",
+            }}>
+              Om applikasjonen →
+            </Link>
           </div>
         </div>
       </section>

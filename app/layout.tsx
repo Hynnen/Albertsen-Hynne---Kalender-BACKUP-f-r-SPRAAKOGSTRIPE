@@ -1,5 +1,6 @@
 import './global.css'
 import PwaRegister from './pwa-register'
+import FeedbackWidget from '@/components/FeedbackWidget'
 
 export const metadata = {
   title: 'Familio',
@@ -28,6 +29,7 @@ export default function RootLayout({
       </head>
       <body>
         {children}
+        <FeedbackWidget />
         <PwaRegister />
       </body>
     </html>
