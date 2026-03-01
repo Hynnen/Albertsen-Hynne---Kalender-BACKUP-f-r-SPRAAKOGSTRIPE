@@ -1034,16 +1034,14 @@ export default function ShoppingClient() {
                     placeholder="Mengde"
                     style={{ ...input, flex: 1, fontSize: 14 }}
                   />
-                  {categories.length > 0 && (
-                    <select
-                      value={newIngCatId}
-                      onChange={(e) => setNewIngCatId(e.target.value)}
-                      style={{ ...input, flex: 1, fontSize: 13 }}
-                    >
-                      <option value="">Uten kat.</option>
-                      {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                    </select>
-                  )}
+                  <select
+                    value={newIngCatId}
+                    onChange={(e) => setNewIngCatId(e.target.value)}
+                    style={{ ...input, flex: 1, fontSize: 13 }}
+                  >
+                    <option value="">Ingen kat.</option>
+                    {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
                   <button
                     type="button"
                     onClick={() => {
@@ -1124,16 +1122,14 @@ export default function ShoppingClient() {
                             placeholder="Mengde"
                             style={{ ...input, flex: 1, fontSize: 14 }}
                           />
-                          {categories.length > 0 && (
-                            <select
-                              value={editIngCatId}
-                              onChange={(e) => setEditIngCatId(e.target.value)}
-                              style={{ ...input, flex: 1, fontSize: 13 }}
-                            >
-                              <option value="">Uten kat.</option>
-                              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                            </select>
-                          )}
+                          <select
+                            value={editIngCatId}
+                            onChange={(e) => setEditIngCatId(e.target.value)}
+                            style={{ ...input, flex: 1, fontSize: 13 }}
+                          >
+                            <option value="">Ingen kat.</option>
+                            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                          </select>
                           <button
                             type="button"
                             onClick={() => {
