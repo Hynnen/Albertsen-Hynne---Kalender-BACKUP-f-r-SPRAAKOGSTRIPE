@@ -75,6 +75,22 @@ const btnDanger: CSSProperties = {
   color: "#fee2e2",
 };
 
+const btnIcon: CSSProperties = {
+  width: 34,
+  height: 34,
+  borderRadius: 8,
+  border: `1px solid #4b5563`,
+  background: "#1a1f2b",
+  color: TEXT,
+  cursor: "pointer",
+  fontSize: 16,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: 0,
+  flexShrink: 0,
+};
+
 const input: CSSProperties = {
   width: "100%",
   background: BG2,
@@ -858,37 +874,56 @@ export default function ShoppingClient() {
                             {plan ? plan.title : "Ikke planlagt"}
                           </span>
 
-                          <button
-                            onClick={() => openDinnerEdit(dateStr, plan)}
-                            style={{ ...btn, fontSize: 12, padding: "5px 10px" }}
-                          >
-                            {plan ? "Endre" : "Legg til"}
-                          </button>
+                          {/* Ikonknapper */}
+                          <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
+                            {/* Rediger / Legg til */}
+                            <button
+                              onClick={() => openDinnerEdit(dateStr, plan)}
+                              title={plan ? "Endre middag" : "Legg til middag"}
+                              style={btnIcon}
+                            >
+                              {plan ? "✏️" : "+"}
+                            </button>
 
-                          {plan && (
-                            <>
-                              <button
-                                onClick={() => deleteDinner(plan.id, dateStr)}
-                                style={{ ...btnDanger, fontSize: 12, padding: "5px 10px" }}
-                              >
-                                Slett
-                              </button>
+                            {plan && (() => {
+                              const linkedRecipe = plan.recipe_id ? recipes.find((r) => r.id === plan.recipe_id) : null;
+                              const hasIngredients = (linkedRecipe?.ingredients?.length ?? 0) > 0;
+                              return hasIngredients ? (
+                                <button
+                                  onClick={() => openIngredientPick(linkedRecipe!)}
+                                  title="Legg ingredienser i handlelisten"
+                                  style={btnIcon}
+                                >
+                                  🛒
+                                </button>
+                              ) : null;
+                            })()}
+
+                            {plan && (
                               <button
                                 onClick={() => addToCalendar(plan)}
                                 disabled={plan.added_to_calendar || calBusy === plan.id}
                                 title={plan.added_to_calendar ? "Allerede i kalender" : "Legg til i Middag-kalender"}
                                 style={{
-                                  ...btn,
-                                  fontSize: 12,
-                                  padding: "5px 10px",
-                                  opacity: plan.added_to_calendar ? 0.5 : 1,
-                                  background: plan.added_to_calendar ? BG3 : "#1a1f2b",
+                                  ...btnIcon,
+                                  opacity: plan.added_to_calendar ? 0.45 : 1,
+                                  fontSize: plan.added_to_calendar ? 14 : 16,
                                 }}
                               >
-                                {calBusy === plan.id ? "…" : plan.added_to_calendar ? "✓ Kalender" : "📅 Kalender"}
+                                {calBusy === plan.id ? "…" : plan.added_to_calendar ? "✅" : "📅"}
                               </button>
-                            </>
-                          )}
+                            )}
+
+                            {plan && (
+                              <button
+                                onClick={() => deleteDinner(plan.id, dateStr)}
+                                title="Slett middag"
+                                style={{ ...btnIcon, border: "1px solid #7f1d1d", color: "#fca5a5" }}
+                              >
+                                🗑️
+                              </button>
+                            )}
+                          </div>
                         </>
                       )}
                     </div>
