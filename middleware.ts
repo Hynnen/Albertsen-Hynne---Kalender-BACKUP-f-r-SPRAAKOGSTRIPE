@@ -23,7 +23,8 @@ export async function middleware(req: NextRequest) {
   // Public API-ruter som ikke krever innlogging
   const isPublicApi =
     pathname === "/api/auth/lookup-username" ||
-    pathname.startsWith("/api/auth/");
+    pathname.startsWith("/api/auth/") ||
+    pathname === "/api/feedback";
 
   const isApiRoute = pathname.startsWith("/api") && !isPublicApi;
   const isAdminRoute = pathname.startsWith("/admin");
