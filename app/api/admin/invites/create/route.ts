@@ -95,6 +95,9 @@ export async function POST(req: Request) {
     const emailRedirectTo = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
 
     // stateless client (ingen cookies/session lokalt)
+    // flowType: 'implicit' → sender token_hash i e-postlenken, ikke PKCE-kode.
+    // Uten dette vil PKCE-verifier ikke lagres noe sted (persistSession: false),
+    // og code-exchange i /auth/callback vil feile.
     const authClient = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -103,6 +106,7 @@ export async function POST(req: Request) {
           persistSession: false,
           autoRefreshToken: false,
           detectSessionInUrl: false,
+          flowType: "implicit",
         },
       }
     );

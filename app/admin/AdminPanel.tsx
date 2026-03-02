@@ -1030,19 +1030,10 @@ async function saveCalendarName(calendarId: string) {
               <div>
                 <div style={{ opacity: 0.6, marginBottom: 6 }}>Prioritet</div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                  <input
-                    type="number"
-                    value={(c as any).sort_order ?? 100}
-                    onChange={(e) => {
-                      const n = Number(e.target.value);
-                      setCalendars((prev) => prev.map((x) => (x.id === c.id ? ({ ...x, sort_order: n } as any) : x)));
-                    }}
-                    style={{ width: 80, padding: 8, background: "#010409", color: "#e6edf3", border: "1px solid #30363d", borderRadius: 8 }}
-                  />
                   <button
                     type="button"
                     disabled={calBusy || idx <= 0}
-                    style={{ padding: 8 }}
+                    style={{ padding: "6px 12px", opacity: calBusy ? 0.4 : 1 }}
                     title="Flytt opp"
                     onClick={async () => {
                       setCalBusy(true); setError(null);
@@ -1060,7 +1051,7 @@ async function saveCalendarName(calendarId: string) {
                   <button
                     type="button"
                     disabled={calBusy || idx >= calendars.length - 1}
-                    style={{ padding: 8 }}
+                    style={{ padding: "6px 12px", opacity: calBusy ? 0.4 : 1 }}
                     title="Flytt ned"
                     onClick={async () => {
                       setCalBusy(true); setError(null);
@@ -1075,6 +1066,7 @@ async function saveCalendarName(calendarId: string) {
                       } catch (e: any) { setError(e?.message ?? "Feil"); } finally { setCalBusy(false); }
                     }}
                   >↓</button>
+                  {calBusy && <span style={{ fontSize: 12, opacity: 0.6 }}>Oppdaterer…</span>}
                 </div>
               </div>
               {/* Eier */}

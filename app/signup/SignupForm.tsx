@@ -36,12 +36,24 @@ export default function SignupForm() {
   const [otpType, setOtpType] = useState<"signup" | "magiclink">("signup");
   const [otpValue, setOtpValue] = useState("");
 
+  // Invitasjonslenke (i invite-modus)
+  const [inviteLink, setInviteLink] = useState("");
+
+  function extractInviteToken(input: string): string {
+    const m = input.match(/token=([0-9a-f-]{36})/i);
+    return m ? m[1] : "";
+  }
+
+  const inviteToken = extractInviteToken(inviteLink);
+
   const nextPath = useMemo(
     () =>
       mode === "create_admin"
         ? `/onboarding/create-family?familyName=${encodeURIComponent(safeFamilyName(familyName))}`
+        : inviteToken
+        ? `/accept-invite?token=${inviteToken}`
         : `/`,
-    [mode, familyName]
+    [mode, familyName, inviteToken]
   );
 
   const emailRedirectTo = useMemo(() => {
@@ -277,6 +289,30 @@ export default function SignupForm() {
                   onChange={(e) => setFamilyName(e.target.value)}
                   style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
                 />
+              </label>
+            )}
+
+            {/* Invitasjonslenke (kun invite-modus) */}
+            {mode === "invite" && (
+              <label style={{ display: "block", marginBottom: 10 }}>
+                Invitasjonslenke
+                <input
+                  type="url"
+                  value={inviteLink}
+                  onChange={(e) => setInviteLink(e.target.value)}
+                  placeholder="Lim inn lenken fra invitasjonse-posten"
+                  style={{ display: "block", width: "100%", padding: "10px", marginTop: 6, boxSizing: "border-box" }}
+                />
+                {inviteLink && !inviteToken && (
+                  <span style={{ fontSize: 12, color: "#fca5a5", marginTop: 4, display: "block" }}>
+                    Ugyldig invitasjonslenke — kontroller at du limer inn hele lenken.
+                  </span>
+                )}
+                {inviteToken && (
+                  <span style={{ fontSize: 12, color: "#86efac", marginTop: 4, display: "block" }}>
+                    ✓ Invitasjonslenke gjenkjent
+                  </span>
+                )}
               </label>
             )}
 
