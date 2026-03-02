@@ -1,10 +1,8 @@
 // app/api/admin/invites/create/route.ts
-// app/api/admin/invites/create/route.ts
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@supabase/supabase-js";
 
 async function getOrigin(req: Request) {
   const h = await headers();
@@ -89,43 +87,20 @@ export async function POST(req: Request) {
 
     if (insErr) return NextResponse.json({ error: insErr.message }, { status: 400 });
 
-    // 2) Send magic link (OTP) via Supabase
+    // 2) Send invite-epost via Supabase admin API
     const origin = await getOrigin(req);
-    const next = `/accept-invite?token=${invite.token}`;
-    const emailRedirectTo = `${origin}/auth/callback?next=${encodeURIComponent(next)}`;
+    const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(`/set-password?token=${invite.token}`)}`;
 
-    // stateless client (ingen cookies/session lokalt)
-    // flowType: 'implicit' → sender token_hash i e-postlenken, ikke PKCE-kode.
-    // Uten dette vil PKCE-verifier ikke lagres noe sted (persistSession: false),
-    // og code-exchange i /auth/callback vil feile.
-    const authClient = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-          detectSessionInUrl: false,
-          flowType: "implicit",
-        },
-      }
-    );
-
-    const { error: otpErr } = await authClient.auth.signInWithOtp({
-      email: normEmail,
-      options: {
-        emailRedirectTo,
-        shouldCreateUser: true,
-      },
+    const { error: inviteErr } = await adminClient.auth.admin.inviteUserByEmail(normEmail, {
+      redirectTo: emailRedirectTo,
     });
 
-    if (otpErr) {
-      // rydde opp DB-invite hvis mail feiler
+    if (inviteErr) {
       await supabase.from("family_invites").delete().eq("id", invite.id);
-      return NextResponse.json({ error: otpErr.message, where: "signInWithOtp" }, { status: 400 });
+      return NextResponse.json({ error: inviteErr.message }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true, mailed: true, acceptUrl: next });
+    return NextResponse.json({ ok: true, mailed: true });
   } catch (e: any) {
     console.error("INVITE CREATE 500:", e);
     return NextResponse.json(

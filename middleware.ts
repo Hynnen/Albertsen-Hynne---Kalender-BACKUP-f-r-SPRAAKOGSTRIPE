@@ -24,7 +24,9 @@ export async function middleware(req: NextRequest) {
   const isPublicApi =
     pathname === "/api/auth/lookup-username" ||
     pathname.startsWith("/api/auth/") ||
-    pathname === "/api/feedback";
+    pathname === "/api/feedback" ||
+    pathname === "/api/invites/validate" ||
+    pathname === "/api/invites/claim";
 
   const isApiRoute = pathname.startsWith("/api") && !isPublicApi;
   const isAdminRoute = pathname.startsWith("/admin");
