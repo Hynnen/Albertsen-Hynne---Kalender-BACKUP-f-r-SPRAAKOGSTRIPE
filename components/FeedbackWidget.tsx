@@ -29,7 +29,8 @@ const FEEDBACK_TYPES: { type: FeedbackType; label: string; icon: string }[] = [
 ];
 
 export default function FeedbackWidget() {
-  const [open, setOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [feedbackType, setFeedbackType] = useState<FeedbackType>("bug");
   const [subject, setSubject] = useState("");
@@ -39,10 +40,11 @@ export default function FeedbackWidget() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
-  // MIDLERTIDIG: invitasjonsbug-advarsel — slett linje 42 og 130-160 når alt er ok
+  // MIDLERTIDIG: invitasjonsbug-advarsel — slett linje 43 og 138-172 når alt er ok
   const [showInviteBugWarning, setShowInviteBugWarning] = useState(true);
 
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   // Hent brukerens e-post for forhåndsutfylling + admin-sjekk
   // Admin-sjekk kjøres etter at getUser() bekrefter at sesjonen er klar
@@ -55,24 +57,37 @@ export default function FeedbackWidget() {
     });
   }, []);
 
-  // Lukk dropdown ved klikk utenfor
+  // Lukk nav-dropdown ved klikk utenfor
   useEffect(() => {
-    if (!open) return;
+    if (!navOpen) return;
     function handleClick(e: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setOpen(false);
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setNavOpen(false);
       }
     }
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
+  }, [navOpen]);
+
+  // Lukk feedback-dropdown ved klikk utenfor
+  useEffect(() => {
+    if (!feedbackOpen) return;
+    function handleClick(e: MouseEvent) {
+      if (feedbackRef.current && !feedbackRef.current.contains(e.target as Node)) {
+        setFeedbackOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [feedbackOpen]);
 
   // Lyt på event fra landingssiden / andre komponenter
   useEffect(() => {
     function handleOpenFeedback(e: Event) {
       const detail = (e as CustomEvent<{ type?: FeedbackType }>).detail;
       setFeedbackType(detail?.type ?? "contact");
-      setOpen(false);
+      setNavOpen(false);
+      setFeedbackOpen(false);
       openModal(detail?.type ?? "contact");
     }
     document.addEventListener("familio:open-feedback", handleOpenFeedback);
@@ -85,7 +100,8 @@ export default function FeedbackWidget() {
     setMessage("");
     setError(null);
     setSent(false);
-    setOpen(false);
+    setNavOpen(false);
+    setFeedbackOpen(false);
     setModalOpen(true);
   }
 
@@ -132,6 +148,13 @@ export default function FeedbackWidget() {
     fontFamily: "system-ui",
   };
 
+  const dropdownItemStyle: React.CSSProperties = {
+    display: "flex", alignItems: "center", gap: 10,
+    width: "100%", padding: "8px 14px",
+    background: "none", border: "none", color: TEXT,
+    fontSize: 14, cursor: "pointer", textAlign: "left",
+  };
+
   return (
     <>
       {/* MIDLERTIDIG: invitasjonsbug-advarsel for admins — slett denne blokken når alt er ok */}
@@ -174,9 +197,9 @@ export default function FeedbackWidget() {
         </div>
       )}
 
-      {/* ── Flytende knapp + dropdown ── */}
+      {/* ── Nav-knapp (nede til høyre) ── */}
       <div
-        ref={dropdownRef}
+        ref={navRef}
         style={{
           position: "fixed",
           bottom: 22,
@@ -188,8 +211,7 @@ export default function FeedbackWidget() {
           gap: 8,
         }}
       >
-        {/* Dropdown */}
-        {open && (
+        {navOpen && (
           <div
             style={{
               background: BG2,
@@ -201,7 +223,6 @@ export default function FeedbackWidget() {
               animation: "famFadeUp 0.15s ease-out",
             }}
           >
-            {/* Navigasjon */}
             <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
               Navigasjon
             </div>
@@ -209,7 +230,7 @@ export default function FeedbackWidget() {
               <Link
                 key={l.href}
                 href={l.href}
-                onClick={() => setOpen(false)}
+                onClick={() => setNavOpen(false)}
                 style={{
                   display: "flex",
                   alignItems: "center",
@@ -228,46 +249,79 @@ export default function FeedbackWidget() {
               </Link>
             ))}
 
-            {/* Skillelinje */}
             <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
 
-            {/* Hjelpevideoer */}
             <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
               Hjelp
             </div>
             <button
               onClick={() => {
-                setOpen(false);
+                setNavOpen(false);
                 document.dispatchEvent(new CustomEvent("familio:open-howto"));
               }}
-              style={{
-                display: "flex", alignItems: "center", gap: 10,
-                width: "100%", padding: "8px 14px",
-                background: "none", border: "none", color: TEXT,
-                fontSize: 14, cursor: "pointer", textAlign: "left",
-              }}
+              style={dropdownItemStyle}
               onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
               <span style={{ width: 20, textAlign: "center" }}>🎬</span>
               Kom-i-gang-videoer
             </button>
+          </div>
+        )}
 
-            {/* Skillelinje */}
-            <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
+        <button
+          onClick={() => { setNavOpen((v) => !v); setFeedbackOpen(false); }}
+          title="Navigasjon"
+          style={{
+            width: 46,
+            height: 46,
+            borderRadius: 999,
+            background: navOpen ? "#2d3748" : "#1a1f2b",
+            border: `1px solid ${BORDER}`,
+            color: TEXT,
+            fontSize: 20,
+            cursor: "pointer",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            transition: "background 0.15s, transform 0.15s",
+            transform: navOpen ? "rotate(90deg)" : "rotate(0deg)",
+          }}
+        >
+          {navOpen ? "×" : "☰"}
+        </button>
+      </div>
 
-            {/* Tilbakemelding */}
-            <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
-              Tilbakemelding
-            </div>
+      {/* ── Feedback-knapp (nede til venstre) ── */}
+      <div
+        ref={feedbackRef}
+        style={{
+          position: "fixed",
+          bottom: 22,
+          left: 18,
+          zIndex: 900,
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 8,
+        }}
+      >
+        {feedbackOpen && (
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 12,
+              padding: "6px 0",
+              minWidth: 200,
+              boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
+              animation: "famFadeUp 0.15s ease-out",
+            }}
+          >
             <button
               onClick={() => openModal("bug")}
-              style={{
-                display: "flex", alignItems: "center", gap: 10,
-                width: "100%", padding: "8px 14px",
-                background: "none", border: "none", color: TEXT,
-                fontSize: 14, cursor: "pointer", textAlign: "left",
-              }}
+              style={dropdownItemStyle}
               onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
@@ -276,12 +330,7 @@ export default function FeedbackWidget() {
             </button>
             <button
               onClick={() => openModal("suggestion")}
-              style={{
-                display: "flex", alignItems: "center", gap: 10,
-                width: "100%", padding: "8px 14px",
-                background: "none", border: "none", color: TEXT,
-                fontSize: 14, cursor: "pointer", textAlign: "left",
-              }}
+              style={dropdownItemStyle}
               onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
@@ -291,15 +340,14 @@ export default function FeedbackWidget() {
           </div>
         )}
 
-        {/* Knapp */}
         <button
-          onClick={() => setOpen((v) => !v)}
-          title="Meny, tilbakemelding og navigasjon"
+          onClick={() => { setFeedbackOpen((v) => !v); setNavOpen(false); }}
+          title="Tilbakemelding"
           style={{
             width: 46,
             height: 46,
             borderRadius: 999,
-            background: open ? "#3d8f5b" : ACCENT,
+            background: feedbackOpen ? "#3d8f5b" : ACCENT,
             border: "none",
             color: "#fff",
             fontSize: 20,
@@ -309,10 +357,10 @@ export default function FeedbackWidget() {
             alignItems: "center",
             justifyContent: "center",
             transition: "background 0.15s, transform 0.15s",
-            transform: open ? "rotate(45deg)" : "rotate(0deg)",
+            transform: feedbackOpen ? "rotate(45deg)" : "rotate(0deg)",
           }}
         >
-          {open ? "×" : "?"}
+          {feedbackOpen ? "×" : "?"}
         </button>
       </div>
 
