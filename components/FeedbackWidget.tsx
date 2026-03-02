@@ -181,9 +181,7 @@ export default function FeedbackWidget() {
           <span style={{ fontSize: 16, flexShrink: 0 }}>⚠️</span>
           <span style={{ flex: 1 }}>
             <strong>Handling kreves:</strong> En bugg i invitasjonsflyten kan ha ført til at inviterte brukere
-            har opprettet konto uten å bli koblet til familien. Sjekk invitasjonslisten på{" "}
-            <a href="/admin" style={{ color: "#fbbf24", textDecoration: "underline" }}>adminsiden</a>{" "}
-            og send ny invitasjon til berørte brukere. Buggen er nå fikset.
+            har opprettet konto uten å bli koblet til familien. Vi undersøker saken. Denne meldingen vises kun for admins.
           </span>
           <button
             type="button"
