@@ -46,15 +46,18 @@ export default function FeedbackWidget() {
   const navRef = useRef<HTMLDivElement>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
 
-  // Hent brukerens e-post for forhåndsutfylling + admin-sjekk
-  // Admin-sjekk kjøres etter at getUser() bekrefter at sesjonen er klar
+  // Hent brukerens e-post + admin-sjekk via onAuthStateChange
+  // INITIAL_SESSION-eventet fyrer etter at sesjonen er ferdig initiert — unngår race condition
   useEffect(() => {
-    supabaseBrowser.auth.getUser().then(({ data }) => {
-      if (data.user?.email) setEmail(data.user.email);
-      if (data.user) {
+    const { data: { subscription } } = supabaseBrowser.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.email) setEmail(session.user.email);
+      if (session?.user) {
         fetch("/api/admin/family").then((r) => { if (r.ok) setIsAdmin(true); }).catch(() => {});
+      } else {
+        setIsAdmin(false);
       }
     });
+    return () => subscription.unsubscribe();
   }, []);
 
   // Lukk nav-dropdown ved klikk utenfor
