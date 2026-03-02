@@ -618,6 +618,60 @@ async function saveCalendarName(calendarId: string) {
       <div style={{ margin: "12px 0", padding: 12, border: "1px solid #ef4444", borderRadius: 8 }}>{error}</div>
     )}
 
+    {/* CALENDARS */}
+      <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
+        <h2 style={{ marginTop: 0 }}>Kalendere</h2>
+        <button
+          type="button"
+          onClick={normalizeCalendarOrders}
+          disabled={calBusy}
+          style={{ padding: 10, marginBottom: 10 }}
+          title="Setter sort_order til 10,20,30... etter gjeldende rekkefølge"
+        >
+          Normaliser rekkefølge (10,20,30…)
+        </button>
+        <form
+          onSubmit={createCalendar}
+          style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}
+        >
+          <label style={{ display: "grid", gap: 6 }}>
+            Ny kalender (navn)
+            <input
+              value={calSummary}
+              onChange={(e) => setCalSummary(e.target.value)}
+              placeholder="F.eks. Martine / Diverse"
+              style={{ padding: 10, minWidth: 260 }}
+            />
+          </label>
+
+          <button type="submit" disabled={calBusy} style={{ padding: 10 }}>
+            {calBusy ? "Oppretter…" : "Opprett kalender"}
+          </button>
+        </form>
+
+        <h3 style={{ marginTop: 16 }}>Kalenderliste</h3>
+
+        <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
+          {calendars.map((c) => {
+            const name = String((c as any).summary ?? (c as any).title ?? "");
+            return (
+              <div
+                key={c.id}
+                onClick={() => setSelectedCalId(c.id)}
+                style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: "1px solid #222", cursor: "pointer" }}
+              >
+                <span style={{ flex: 1, fontSize: 14 }}>{name || <span style={{ opacity: 0.5 }}>—</span>}</span>
+                <span style={{ fontSize: 13, opacity: 0.6, flexShrink: 0 }}>#{(c as any).sort_order ?? "—"}</span>
+                <span style={{ opacity: 0.4, fontSize: 16 }}>›</span>
+              </div>
+            );
+          })}
+          {!calendars.length && (
+            <div style={{ padding: "10px 14px", opacity: 0.7, fontSize: 14 }}>Ingen kalendere ennå.</div>
+          )}
+        </div>
+      </div>
+
     {/* INVITES */}
     <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
       <h2 style={{ marginTop: 0 }}>Inviter medlem</h2>
@@ -791,60 +845,6 @@ async function saveCalendarName(calendarId: string) {
         <div style={{ marginTop: 8, color: "#86efac", fontSize: 14 }}>{createChildSuccess}</div>
       )}
     </div>
-
-    {/* CALENDARS */}
-      <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
-        <h2 style={{ marginTop: 0 }}>Kalendere</h2>
-        <button
-          type="button"
-          onClick={normalizeCalendarOrders}
-          disabled={calBusy}
-          style={{ padding: 10, marginBottom: 10 }}
-          title="Setter sort_order til 10,20,30... etter gjeldende rekkefølge"
-        >
-          Normaliser rekkefølge (10,20,30…)
-        </button>
-        <form
-          onSubmit={createCalendar}
-          style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "end" }}
-        >
-          <label style={{ display: "grid", gap: 6 }}>
-            Ny kalender (navn)
-            <input
-              value={calSummary}
-              onChange={(e) => setCalSummary(e.target.value)}
-              placeholder="F.eks. Martine / Diverse"
-              style={{ padding: 10, minWidth: 260 }}
-            />
-          </label>
-
-          <button type="submit" disabled={calBusy} style={{ padding: 10 }}>
-            {calBusy ? "Oppretter…" : "Opprett kalender"}
-          </button>
-        </form>
-
-        <h3 style={{ marginTop: 16 }}>Kalenderliste</h3>
-
-        <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
-          {calendars.map((c) => {
-            const name = String((c as any).summary ?? (c as any).title ?? "");
-            return (
-              <div
-                key={c.id}
-                onClick={() => setSelectedCalId(c.id)}
-                style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: "1px solid #222", cursor: "pointer" }}
-              >
-                <span style={{ flex: 1, fontSize: 14 }}>{name || <span style={{ opacity: 0.5 }}>—</span>}</span>
-                <span style={{ fontSize: 13, opacity: 0.6, flexShrink: 0 }}>#{(c as any).sort_order ?? "—"}</span>
-                <span style={{ opacity: 0.4, fontSize: 16 }}>›</span>
-              </div>
-            );
-          })}
-          {!calendars.length && (
-            <div style={{ padding: "10px 14px", opacity: 0.7, fontSize: 14 }}>Ingen kalendere ennå.</div>
-          )}
-        </div>
-      </div>
 
         {/* MEMBERS */}
     <div style={{ marginTop: 16 }}>
