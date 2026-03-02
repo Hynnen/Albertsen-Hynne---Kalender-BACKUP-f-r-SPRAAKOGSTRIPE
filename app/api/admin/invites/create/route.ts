@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@supabase/supabase-js";
 
 async function getOrigin(req: Request) {
   const h = await headers();
@@ -51,13 +52,15 @@ export async function POST(req: Request) {
     if (meErr) return NextResponse.json({ error: meErr.message }, { status: 400 });
     if (!me) return NextResponse.json({ error: "No family membership" }, { status: 403 });
     if (me.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    // Før: kanseller ev. gamle pending invites for samme e-post i samme familie
+
+    // Kanseller ev. gamle pending invites for samme e-post i samme familie
     await supabase
       .from("family_invites")
       .update({ status: "cancelled" })
       .eq("family_id", me.family_id)
-      .ilike("email", normEmail)      // mer robust enn eq() hvis casing varierer
+      .ilike("email", normEmail)
       .eq("status", "pending");
+
     // Håndter kalender-tilknytning (opprett eller finn eksisterende)
     let inviteCalendarId: string | null = null;
     const adminClient = createSupabaseAdminClient();
@@ -87,20 +90,42 @@ export async function POST(req: Request) {
 
     if (insErr) return NextResponse.json({ error: insErr.message }, { status: 400 });
 
-    // 2) Send invite-epost via Supabase admin API
+    // 2) Send magic link via Supabase (implicit flow — ingen PKCE-verifier nødvendig).
+    // Stateless klient med flowType: "implicit" sender #access_token i redirect-hashen,
+    // som /auth/confirm håndterer korrekt via detectSessionInUrl + INITIAL_SESSION.
+    // Fungerer for BÅDE nye og eksisterende Supabase-brukere.
     const origin = await getOrigin(req);
     const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(`/set-password?token=${invite.token}`)}`;
 
-    const { error: inviteErr } = await adminClient.auth.admin.inviteUserByEmail(normEmail, {
-      redirectTo: emailRedirectTo,
+    const authClient = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+          detectSessionInUrl: false,
+          flowType: "implicit",
+        },
+      }
+    );
+
+    const { error: otpErr } = await authClient.auth.signInWithOtp({
+      email: normEmail,
+      options: {
+        emailRedirectTo,
+        shouldCreateUser: true,
+      },
     });
 
-    if (inviteErr) {
+    if (otpErr) {
       await supabase.from("family_invites").delete().eq("id", invite.id);
-      return NextResponse.json({ error: inviteErr.message }, { status: 400 });
+      return NextResponse.json({ error: otpErr.message }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true, mailed: true });
+    // Returner signupUrl så admin kan dele den manuelt (SMS, chat, etc.)
+    const signupUrl = `${origin}/signup?inviteToken=${invite.token}`;
+    return NextResponse.json({ ok: true, mailed: true, signupUrl });
   } catch (e: any) {
     console.error("INVITE CREATE 500:", e);
     return NextResponse.json(

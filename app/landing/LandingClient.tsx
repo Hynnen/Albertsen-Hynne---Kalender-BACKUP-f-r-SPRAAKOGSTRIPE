@@ -197,7 +197,7 @@ export default function LandingClient() {
     const { error } = await supabaseBrowser.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     if (error) return setLoginError("Feil e-post eller passord.");
-    router.replace("/");
+    window.location.replace("/");
   }
 
   async function onLoginUsername(e: React.FormEvent) {
@@ -210,7 +210,7 @@ export default function LandingClient() {
     const { error } = await supabaseBrowser.auth.signInWithPassword({ email: internalEmail, password: usernamePassword });
     setBusy(false);
     if (error) return setLoginError("Feil brukernavn eller passord.");
-    router.replace("/");
+    window.location.replace("/");
   }
 
   async function onSendMagicLink(e: React.FormEvent) {

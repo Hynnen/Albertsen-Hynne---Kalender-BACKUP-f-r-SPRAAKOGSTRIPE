@@ -50,7 +50,6 @@ export default function AdminPanel() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<FamilyRole>("member");
   const [lastInviteUrl, setLastInviteUrl] = useState<string | null>(null);
-  const [origin, setOrigin] = useState("");
   const [familyName, setFamilyName] = useState<string>("");
   const [familyBusy, setFamilyBusy] = useState(false);
 
@@ -177,10 +176,7 @@ export default function AdminPanel() {
     if (!r.ok) return setError(j?.error ?? "Failed to update family name");
   }
 
-    useEffect(() => {
-    setOrigin(window.location.origin);
-    }, []);
-
+  
     function fmtIso(dt: string) {
     // Stabil på server/klient
     const iso = new Date(dt).toISOString(); // 2025-12-17T12:34:56.789Z
@@ -457,10 +453,9 @@ async function saveCalendarName(calendarId: string) {
       return;
     }
 
-    const acceptPath = j?.acceptUrl as string | undefined;
-    if (acceptPath) {
-      const abs = origin ? `${origin}${acceptPath}` : acceptPath;
-        setLastInviteUrl(abs);
+    const signupUrl = j?.signupUrl as string | undefined;
+    if (signupUrl) {
+      setLastInviteUrl(signupUrl);
     }
 
     setInviteEmail("");
@@ -729,18 +724,18 @@ async function saveCalendarName(calendarId: string) {
       </form>
 
       {lastInviteUrl && (
-        <div style={{ marginTop: 10, padding: 10, border: "1px solid #222", borderRadius: 10 }}>
-          <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>Invitasjonslenke</div>
+        <div style={{ marginTop: 10, padding: 10, border: "1px solid #3b6e52", borderRadius: 10, background: "rgba(82,179,117,0.05)" }}>
+          <div style={{ fontSize: 12, color: "#86efac", marginBottom: 6, fontWeight: 600 }}>✓ Invitasjon sendt!</div>
+          <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>
+            E-post er sendt. Du kan også dele denne lenken manuelt (SMS, WhatsApp e.l.) — den lar mottakeren opprette passord uten e-postlenken:
+          </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <code style={{ padding: 8, border: "1px solid #222", borderRadius: 8, overflowX: "auto" }}>
+            <code style={{ padding: 8, border: "1px solid #222", borderRadius: 8, overflowX: "auto", fontSize: 11, flex: 1, minWidth: 0, wordBreak: "break-all" }}>
               {lastInviteUrl}
             </code>
-            <button onClick={() => copy(lastInviteUrl)} style={{ padding: 8 }}>
+            <button onClick={() => copy(lastInviteUrl)} style={{ padding: 8, flexShrink: 0 }}>
               Kopier
             </button>
-          </div>
-          <div style={{ marginTop: 6, fontSize: 12, opacity: 0.75 }}>
-            (Hvis e-postinvitasjon er aktivert, trenger du vanligvis ikke denne lenken – den er mest for debugging.)
           </div>
         </div>
       )}

@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 type Mode = "invite" | "create_admin";
@@ -30,6 +30,7 @@ function extractToken(input: string): string {
 
 export default function SignupForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [mode, setMode] = useState<Mode>("create_admin");
   const [method, setMethod] = useState<Method>("password");
@@ -54,6 +55,15 @@ export default function SignupForm() {
   const [inviteValidating, setInviteValidating] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Auto-fill invite token from URL param ?inviteToken=UUID (shared by admin)
+  useEffect(() => {
+    const param = searchParams.get("inviteToken");
+    if (param) {
+      setMode("invite");
+      setInviteInput(param);
+    }
+  }, []);
 
   useEffect(() => {
     if (mode !== "invite") return;
@@ -345,7 +355,7 @@ export default function SignupForm() {
                   <input
                     value={inviteInput}
                     onChange={(e) => setInviteInput(e.target.value)}
-                    placeholder="Lim inn lenken eller koden fra e-posten"
+                    placeholder="Lim inn invitasjonslenken fra e-posten (eller koden admin delte)"
                     autoFocus
                     style={{ ...fieldStyle, marginTop: 6 }}
                   />

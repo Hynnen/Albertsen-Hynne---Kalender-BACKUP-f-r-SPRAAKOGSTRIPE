@@ -25,7 +25,7 @@ export default function SetPasswordClient() {
 
     setBusy(true);
 
-    const r = await fetch("/api/auth/set-password", {
+    const r = await fetch("/auth/set-password", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password: pw1, token }),
