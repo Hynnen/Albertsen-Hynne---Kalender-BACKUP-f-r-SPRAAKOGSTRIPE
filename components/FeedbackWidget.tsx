@@ -45,11 +45,14 @@ export default function FeedbackWidget() {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Hent brukerens e-post for forhåndsutfylling + admin-sjekk
+  // Admin-sjekk kjøres etter at getUser() bekrefter at sesjonen er klar
   useEffect(() => {
     supabaseBrowser.auth.getUser().then(({ data }) => {
       if (data.user?.email) setEmail(data.user.email);
+      if (data.user) {
+        fetch("/api/admin/family").then((r) => { if (r.ok) setIsAdmin(true); }).catch(() => {});
+      }
     });
-    fetch("/api/admin/family").then((r) => { if (r.ok) setIsAdmin(true); }).catch(() => {});
   }, []);
 
   // Lukk dropdown ved klikk utenfor
