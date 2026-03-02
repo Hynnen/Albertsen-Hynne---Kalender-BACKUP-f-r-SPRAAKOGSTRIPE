@@ -39,6 +39,8 @@ export default function FeedbackWidget() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  // MIDLERTIDIG: invitasjonsbug-advarsel — slett linje 42 og 130-160 når alt er ok
+  const [showInviteBugWarning, setShowInviteBugWarning] = useState(true);
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -129,6 +131,46 @@ export default function FeedbackWidget() {
 
   return (
     <>
+      {/* MIDLERTIDIG: invitasjonsbug-advarsel for admins — slett denne blokken når alt er ok */}
+      {isAdmin && showInviteBugWarning && (
+        <div style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 950,
+          background: "#422006",
+          borderBottom: "1px solid #854d0e",
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "10px 16px",
+          fontSize: 13,
+          lineHeight: 1.5,
+          color: "#fef3c7",
+        }}>
+          <span style={{ fontSize: 16, flexShrink: 0 }}>⚠️</span>
+          <span style={{ flex: 1 }}>
+            <strong>Handling kreves:</strong> En bugg i invitasjonsflyten kan ha ført til at inviterte brukere
+            har opprettet konto uten å bli koblet til familien. Sjekk invitasjonslisten på{" "}
+            <a href="/admin" style={{ color: "#fbbf24", textDecoration: "underline" }}>adminsiden</a>{" "}
+            og send ny invitasjon til berørte brukere. Buggen er nå fikset.
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowInviteBugWarning(false)}
+            style={{
+              background: "none", border: "none", color: "#fef3c7",
+              cursor: "pointer", fontSize: 18, lineHeight: 1,
+              opacity: 0.8, padding: "0 4px", flexShrink: 0,
+            }}
+            title="Lukk"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* ── Flytende knapp + dropdown ── */}
       <div
         ref={dropdownRef}
