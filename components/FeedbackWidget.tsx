@@ -164,7 +164,7 @@ export default function FeedbackWidget() {
           top: 0,
           left: 0,
           right: 0,
-          zIndex: 950,
+          zIndex: 999,
           background: "#422006",
           borderBottom: "1px solid #854d0e",
           display: "flex",
