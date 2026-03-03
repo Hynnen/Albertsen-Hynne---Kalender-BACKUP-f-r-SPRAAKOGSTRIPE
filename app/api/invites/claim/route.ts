@@ -30,10 +30,25 @@ export async function POST(req: NextRequest) {
   if (createErr) {
     const msg = createErr.message?.toLowerCase() ?? "";
     if (msg.includes("already") || msg.includes("registered") || (createErr as any).status === 422) {
-      return NextResponse.json(
-        { error: "En konto med denne e-posten finnes allerede. Bruk lenken i invitasjonse-posten, eller logg inn og aksepter invitasjonen." },
-        { status: 409 }
-      );
+      // User was pre-created by signInWithOtp — look up their ID and update password instead
+      const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
+        type: "magiclink",
+        email: invite.email,
+      });
+      if (linkErr || !linkData?.user?.id) {
+        return NextResponse.json(
+          { error: "Konto finnes men kan ikke oppdateres. Kontakt administrator." },
+          { status: 400 }
+        );
+      }
+      const { error: updateErr } = await adminClient.auth.admin.updateUserById(linkData.user.id, {
+        password,
+        email_confirm: true,
+      });
+      if (updateErr) {
+        return NextResponse.json({ error: "Kunne ikke sette passord: " + updateErr.message }, { status: 400 });
+      }
+      return NextResponse.json({ ok: true, email: invite.email });
     }
     return NextResponse.json({ error: createErr.message }, { status: 400 });
   }

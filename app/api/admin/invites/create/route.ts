@@ -91,11 +91,10 @@ export async function POST(req: Request) {
     if (insErr) return NextResponse.json({ error: insErr.message }, { status: 400 });
 
     // 2) Send magic link via Supabase (implicit flow — ingen PKCE-verifier nødvendig).
-    // Stateless klient med flowType: "implicit" sender #access_token i redirect-hashen,
-    // som /auth/confirm håndterer korrekt via detectSessionInUrl + INITIAL_SESSION.
-    // Fungerer for BÅDE nye og eksisterende Supabase-brukere.
+    // /set-password håndterer nå alt selv via /api/invites/claim (admin API) +
+    // signInWithPassword, så vi trenger ikke gå innom /auth/confirm lenger.
     const origin = await getOrigin(req);
-    const emailRedirectTo = `${origin}/auth/confirm?next=${encodeURIComponent(`/set-password?token=${invite.token}`)}`;
+    const emailRedirectTo = `${origin}/set-password?token=${invite.token}`;
 
     const authClient = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

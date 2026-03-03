@@ -2,11 +2,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 export default function SetPasswordClient() {
   const sp = useSearchParams();
-  const router = useRouter();
 
   const token = useMemo(() => (sp.get("token") ?? "").trim(), [sp]);
 
@@ -25,20 +25,40 @@ export default function SetPasswordClient() {
 
     setBusy(true);
 
-    const r = await fetch("/auth/set-password", {
+    // 1) Create/update user via admin API (no existing session required)
+    const claimRes = await fetch("/api/invites/claim", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password: pw1, token }),
+      body: JSON.stringify({ token, password: pw1 }),
     });
 
-    const j = await r.json().catch(() => ({}));
-    setBusy(false);
+    const claimJson = await claimRes.json().catch(() => ({}));
 
-    if (!r.ok) {
-      return setErr(j?.error ?? "Noe gikk galt. Åpne invitasjonslenken på nytt.");
+    if (!claimRes.ok) {
+      setBusy(false);
+      return setErr(claimJson?.error ?? "Noe gikk galt. Prøv igjen.");
     }
 
-    router.replace("/");
+    // 2) Sign in with the new password to establish a session
+    const { error: signInErr } = await supabaseBrowser.auth.signInWithPassword({
+      email: claimJson.email,
+      password: pw1,
+    });
+
+    if (signInErr) {
+      setBusy(false);
+      return setErr("Passord satt, men kunne ikke logge inn: " + signInErr.message);
+    }
+
+    // 3) Accept the family invite (uses the session we just created)
+    await fetch("/api/invites/accept", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+
+    // 4) Full reload so middleware sees the new session
+    window.location.replace("/");
   }
 
   return (
