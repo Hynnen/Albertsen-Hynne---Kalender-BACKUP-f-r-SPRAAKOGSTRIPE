@@ -172,6 +172,7 @@ type ListManyInput = {
   calendarIds: string[];
   timeMin: string; // ISO
   timeMax: string; // ISO
+  noCache?: boolean; // skip server cache (used by force-refresh after create/update/delete)
 };
 
 export async function POST(req: Request) {
@@ -188,21 +189,24 @@ export async function POST(req: Request) {
   if (!calendarIds.length) return NextResponse.json({ itemsByCal: {} });
   if (!timeMin || !timeMax) return NextResponse.json({ error: "Missing timeMin/timeMax" }, { status: 400 });
 
+  const noCache = !!body?.noCache;
   const key = makeCacheKey(user.id, calendarIds, timeMin, timeMax);
 
-  const cached = getCache(key);
-  if (cached) {
-    return NextResponse.json(cached, {
-      headers: { "Cache-Control": "private, max-age=15", "X-Cache": "HIT" },
-    });
-  }
+  if (!noCache) {
+    const cached = getCache(key);
+    if (cached) {
+      return NextResponse.json(cached, {
+        headers: { "Cache-Control": "private, max-age=15", "X-Cache": "HIT" },
+      });
+    }
 
-  const existing = getInflight(key);
-  if (existing) {
-    const payload = await existing;
-    return NextResponse.json(payload, {
-      headers: { "Cache-Control": "private, max-age=15", "X-Cache": "HIT" },
-    });
+    const existing = getInflight(key);
+    if (existing) {
+      const payload = await existing;
+      return NextResponse.json(payload, {
+        headers: { "Cache-Control": "private, max-age=15", "X-Cache": "HIT" },
+      });
+    }
   }
 
   const p = (async () => {

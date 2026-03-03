@@ -367,6 +367,9 @@ export default function Page() {
     new Map<string, { ts: number; data: Record<string, GEvent[]> }>()
   )
   const inflightRef = useRef(new Map<string, Promise<Record<string, GEvent[]>>>())
+  // Monotonic serial per cache-key: bumped by invalidateWeek so stale prefetch
+  // promises skip their cache write if a newer forced fetch has since run.
+  const cacheWriteSerialRef = useRef(new Map<string, number>())
 
   function weekKey(s: Date, e: Date, calendarIds: string[]) {
     return `${s.toISOString()}|${e.toISOString()}|${calendarIds.slice().sort().join(",")}`
@@ -580,6 +583,11 @@ export default function Page() {
     if (inflight && !opts?.forceNetwork) return inflight
 
 
+    // Capture the serial at the moment this fetch starts; bumped by invalidateWeek.
+    // If the serial changes before we finish, a newer forced fetch has taken over
+    // → skip the cache write so we don't overwrite fresher data with stale results.
+    const serialAtStart = cacheWriteSerialRef.current.get(key) ?? 0
+
     const p = (async () => {
       const res = await fetch("/api/events/listMany", {
         method: "POST",
@@ -588,6 +596,7 @@ export default function Page() {
           calendarIds,
           timeMin: s.toISOString(),
           timeMax: e.toISOString(),
+          ...(opts?.forceNetwork ? { noCache: true } : {}),
         }),
       })
 
@@ -600,7 +609,10 @@ export default function Page() {
         if (!Array.isArray(map[cid])) map[cid] = []
       }
 
-      weekCacheRef.current.set(key, { ts: Date.now(), data: map })
+      // Only write to cache if our serial is still current (no newer invalidation)
+      if ((cacheWriteSerialRef.current.get(key) ?? 0) === serialAtStart) {
+        weekCacheRef.current.set(key, { ts: Date.now(), data: map })
+      }
       return map
     })().finally(() => {
       inflightRef.current.delete(key)
@@ -646,6 +658,8 @@ export default function Page() {
 
     weekCacheRef.current.delete(key)
     inflightRef.current.delete(key)
+    // Bump serial so any still-running prefetch promise won't overwrite fresh data
+    cacheWriteSerialRef.current.set(key, (cacheWriteSerialRef.current.get(key) ?? 0) + 1)
   }
 
 
