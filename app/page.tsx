@@ -961,8 +961,8 @@ function getCalColor(calOrName: Cal | string) {
     (form.repeatUntil || '') !== (initialRepeatUntilRef.current || '');
 
 
-    // Hvis series/future og gjentakelse valgt → krev repeatUntil
-    if ((scope === 'series' || scope === 'future') && repeatDirty && form.repeat && !form.repeatUntil) {
+    // Krev repeatUntil hvis gjentakelse er valgt
+    if (form.repeat && !form.repeatUntil) {
       alert('Velg sluttdato for gjentakende aktivitet')
       return
     }
@@ -1018,6 +1018,11 @@ function getCalColor(calOrName: Cal | string) {
       payload.allDay = form.allDay;
       payload.startISO = isoLocal(startDay);
       payload.endISO = isoLocal(endDay);
+      // Støtt å gjøre en enkelt-hendelse gjentakende
+      if (form.repeat) {
+        payload.repeat = form.repeat;
+        payload.repeatUntil = form.repeatUntil || null;
+      }
     }
 
     setModalBusy(true)

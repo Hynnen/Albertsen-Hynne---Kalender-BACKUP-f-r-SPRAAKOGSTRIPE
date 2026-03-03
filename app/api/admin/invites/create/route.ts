@@ -53,6 +53,38 @@ export async function POST(req: Request) {
     if (!me) return NextResponse.json({ error: "No family membership" }, { status: 403 });
     if (me.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
+    const adminClient = createSupabaseAdminClient();
+
+    // Sjekk om e-posten allerede tilhører et aktivt familiemedlem
+    const { data: authUser } = await adminClient
+      .schema("auth")
+      .from("users")
+      .select("id")
+      .eq("email", normEmail)
+      .maybeSingle();
+
+    if (authUser?.id) {
+      const { data: existingMember } = await adminClient
+        .from("family_members")
+        .select("family_id")
+        .eq("user_id", authUser.id)
+        .maybeSingle();
+
+      if (existingMember) {
+        if (existingMember.family_id === me.family_id) {
+          return NextResponse.json(
+            { error: `${normEmail} er allerede familiemedlem. Ingen ny invitasjon nødvendig.` },
+            { status: 409 }
+          );
+        } else {
+          return NextResponse.json(
+            { error: `${normEmail} tilhører allerede en annen familie og kan ikke inviteres hit.` },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     // Kanseller ev. gamle pending invites for samme e-post i samme familie
     await supabase
       .from("family_invites")
@@ -63,7 +95,6 @@ export async function POST(req: Request) {
 
     // Håndter kalender-tilknytning (opprett eller finn eksisterende)
     let inviteCalendarId: string | null = null;
-    const adminClient = createSupabaseAdminClient();
     if (calendarOption === "new" && calendarName) {
       const { data: newCal } = await adminClient
         .from("calendars")

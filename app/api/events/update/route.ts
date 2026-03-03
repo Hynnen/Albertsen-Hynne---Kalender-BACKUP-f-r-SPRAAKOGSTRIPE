@@ -470,6 +470,27 @@ export async function POST(req: Request) {
       safeEndISO = `${nextDateStr}T00:00:00+01:00`;
     }
 
+    // Bygg repeat_rule hvis enkelt-hendelse skal gjøres gjentakende
+    let repeat_rule_update: RepeatRule | null | undefined = undefined;
+    if (repeat !== undefined) {
+      if (repeat === "") {
+        repeat_rule_update = null;
+      } else if (isRepeatFrequency(repeat)) {
+        if (!startISO || !safeEndISO) return apiError(400, "Missing startISO/endISO for repeat", requestId);
+        repeat_rule_update = buildRepeatRuleV2({
+          frequency: repeat,
+          until: ymd(repeatUntil),
+          exdates: [],
+          base: null,
+          allDay: !!allDay,
+          startISO,
+          endISO: safeEndISO,
+        });
+      } else {
+        return apiError(400, "Invalid repeat value", requestId, { repeat });
+      }
+    }
+
     const updates: Record<string, any> = {
       ...(summary !== undefined ? { title: summary } : {}),
       ...(description !== undefined ? { description } : {}),
@@ -477,6 +498,7 @@ export async function POST(req: Request) {
       ...(color !== undefined ? { color: color ?? null } : {}),
       ...(calendarId ? { calendar_id: calendarId } : {}),
       ...(startISO && safeEndISO ? { starts_at: startISO, ends_at: safeEndISO } : {}),
+      ...(repeat_rule_update !== undefined ? { repeat_rule: repeat_rule_update } : {}),
     };
 
     const { error } = await supabase.from("events").update(updates).eq("id", targetId);
