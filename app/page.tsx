@@ -514,7 +514,7 @@ export default function Page() {
     return x
   }
 
-  async function prefetchWeek(date: Date, calendars: Cal[]) {
+  async function prefetchWeek(date: Date, calendars: Cal[], forceNetwork?: boolean) {
     const s = startOfWeek(date)
     const e = new Date(s)
     e.setDate(s.getDate() + 7)
@@ -523,7 +523,7 @@ export default function Page() {
 
     try {
       // Viktig: fetchWeekMap cacher, men oppdaterer IKKE UI-state
-      await fetchWeekMap(s, e, calendarIds)
+      await fetchWeekMap(s, e, calendarIds, forceNetwork ? { forceNetwork: true } : undefined)
     } catch (err) {
       console.error('prefetchWeek feilet', err)
     }
@@ -638,7 +638,9 @@ export default function Page() {
     }
 
     loadEventsForCurrentWeek(center, cals, { force: true })
-    prefetchNeighbors(center, cals)
+    // Force-refresh neighbors too so adjacent weeks don't show stale server-cached data
+    prefetchWeek(addDays(center, -7), cals, true)
+    prefetchWeek(addDays(center, 7), cals, true)
   }
 
   // ✅ Dette beholder API-et ditt (create/update/delete kaller fortsatt refreshWeek())
