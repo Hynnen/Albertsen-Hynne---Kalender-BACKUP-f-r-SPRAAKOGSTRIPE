@@ -250,23 +250,6 @@ export default function FeedbackWidget() {
               </Link>
             ))}
 
-            <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
-
-            <div style={{ padding: "4px 12px 2px", fontSize: 11, color: MUTED, textTransform: "uppercase", letterSpacing: 1 }}>
-              Hjelp
-            </div>
-            <button
-              onClick={() => {
-                setNavOpen(false);
-                document.dispatchEvent(new CustomEvent("familio:open-howto"));
-              }}
-              style={dropdownItemStyle}
-              onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            >
-              <span style={{ width: 20, textAlign: "center" }}>🎬</span>
-              Kom-i-gang-videoer
-            </button>
           </div>
         )}
 
@@ -277,12 +260,12 @@ export default function FeedbackWidget() {
             width: 46,
             height: 46,
             borderRadius: 999,
-            background: navOpen ? "#2d3748" : "#1a1f2b",
-            border: `1px solid ${BORDER}`,
-            color: TEXT,
+            background: navOpen ? "#3d8f5b" : ACCENT,
+            border: "none",
+            color: "#fff",
             fontSize: 20,
             cursor: "pointer",
-            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
+            boxShadow: "0 4px 16px rgba(82,179,117,0.35)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
@@ -321,6 +304,19 @@ export default function FeedbackWidget() {
             }}
           >
             <button
+              onClick={() => {
+                setFeedbackOpen(false);
+                document.dispatchEvent(new CustomEvent("familio:open-howto"));
+              }}
+              style={dropdownItemStyle}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <span style={{ width: 20, textAlign: "center" }}>🎬</span>
+              Kom-i-gang-videoer
+            </button>
+            <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
+            <button
               onClick={() => openModal("bug")}
               style={dropdownItemStyle}
               onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
@@ -343,25 +339,24 @@ export default function FeedbackWidget() {
 
         <button
           onClick={() => { setFeedbackOpen((v) => !v); setNavOpen(false); }}
-          title="Tilbakemelding"
+          title="Hjelp"
           style={{
             width: 46,
             height: 46,
             borderRadius: 999,
-            background: feedbackOpen ? "#3d8f5b" : ACCENT,
-            border: "none",
-            color: "#fff",
+            background: feedbackOpen ? "#2d3748" : "#1a1f2b",
+            border: `1px solid ${BORDER}`,
+            color: TEXT,
             fontSize: 20,
             cursor: "pointer",
-            boxShadow: "0 4px 16px rgba(82,179,117,0.35)",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.3)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            transition: "background 0.15s, transform 0.15s",
-            transform: feedbackOpen ? "rotate(45deg)" : "rotate(0deg)",
+            transition: "background 0.15s",
           }}
         >
-          {feedbackOpen ? "×" : "?"}
+          ?
         </button>
       </div>
 

@@ -18,13 +18,16 @@ function safeFamilyName(v: string) {
   return s || "Familie";
 }
 
+const UUID_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
 function extractToken(input: string): string {
-  const m = input.match(/token=([0-9a-f-]{36})/i);
+  // Match inviteToken=UUID or token=UUID — requires strict UUID format (8-4-4-4-12)
+  // so Supabase hash-tokens (non-UUID format) are not accidentally matched
+  const m = input.match(/(?:inviteToken|token)=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
   if (m) return m[1];
+  // Bare UUID
   const trimmed = input.trim();
-  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
-    return trimmed;
-  }
+  if (trimmed.length === 36 && UUID_PATTERN.test(trimmed)) return trimmed;
   return "";
 }
 
@@ -351,11 +354,11 @@ export default function SignupForm() {
             {mode === "invite" ? (
               <>
                 <label style={{ display: "block", marginBottom: 10 }}>
-                  <span style={{ fontSize: 13, opacity: 0.7 }}>Invitasjonslenke eller kode</span>
+                  <span style={{ fontSize: 13, opacity: 0.7 }}>Invitasjonslenke fra administrator</span>
                   <input
                     value={inviteInput}
                     onChange={(e) => setInviteInput(e.target.value)}
-                    placeholder="Lim inn invitasjonslenken fra e-posten (eller koden admin delte)"
+                    placeholder="Lim inn lenken admin delte (ikke lenken fra e-posten)"
                     autoFocus
                     style={{ ...fieldStyle, marginTop: 6 }}
                   />
