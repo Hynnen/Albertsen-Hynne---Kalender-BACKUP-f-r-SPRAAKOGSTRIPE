@@ -170,7 +170,7 @@ export default function FeedbackWidget() {
           zIndex: 999,
           background: "#422006",
           borderBottom: "1px solid #854d0e",
-          display: "flex",
+          display: "none",
           alignItems: "center",
           gap: 10,
           padding: "10px 16px",
@@ -180,8 +180,7 @@ export default function FeedbackWidget() {
         }}>
           <span style={{ fontSize: 16, flexShrink: 0 }}>⚠️</span>
           <span style={{ flex: 1 }}>
-            <strong>Handling kreves:</strong> En bugg i invitasjonsflyten kan ha ført til at inviterte brukere
-            har opprettet konto uten å bli koblet til familien. Vi undersøker saken. Denne meldingen vises kun for admins.
+            <strong>Handling kreves:</strong> 
           </span>
           <button
             type="button"
