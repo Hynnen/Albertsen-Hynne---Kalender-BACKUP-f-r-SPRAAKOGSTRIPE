@@ -45,7 +45,8 @@ export async function POST(req: Request) {
   // Group by location
   const byLocation = new Map<string, { locationName: string; names: string[] }>();
   for (const item of items) {
-    const locName = (item.pantry_locations as { name: string } | null)?.name ?? "Ukjent";
+    const loc = (item.pantry_locations as unknown as { name: string } | null);
+    const locName = loc?.name ?? "Ukjent";
     if (!byLocation.has(item.location_id)) {
       byLocation.set(item.location_id, { locationName: locName, names: [] });
     }
@@ -69,7 +70,7 @@ export async function POST(req: Request) {
   for (const [, { locationName, names }] of byLocation) {
     const count = names.length;
     const expiredItems = items.filter(
-      (i) => (i.pantry_locations as { name: string } | null)?.name === locationName && i.expiry_date! <= todayStr
+      (i) => (i.pantry_locations as unknown as { name: string } | null)?.name === locationName && i.expiry_date! <= todayStr
     );
     const isExpired = expiredItems.length > 0;
 
