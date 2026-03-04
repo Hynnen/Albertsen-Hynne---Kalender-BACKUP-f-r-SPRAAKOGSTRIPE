@@ -176,12 +176,15 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Fire-and-forget push to assigned child
-  filterByPref(admin, [assignedTo], "task_assigned").then((targets) => {
+  // Push to assigned child (awaited so Vercel doesn't kill the function early)
+  try {
+    const targets = await filterByPref(admin, [assignedTo], "task_assigned");
     if (targets.length) {
-      sendPushToFamily(membership.family_id, { title: "Ny oppgave", body: title }, targets).catch(() => {});
+      await sendPushToFamily(membership.family_id, { title: "Ny oppgave", body: title }, targets);
     }
-  }).catch(() => {});
+  } catch {
+    // Non-critical
+  }
 
   return NextResponse.json({ ok: true, assignment: data });
 }

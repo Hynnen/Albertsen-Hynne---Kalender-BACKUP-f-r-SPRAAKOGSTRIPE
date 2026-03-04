@@ -81,20 +81,22 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Fire-and-forget push to parents/admins when a task is marked done
+  // Push to parents/admins when a task is marked done (awaited so Vercel doesn't kill the function early)
   if (done) {
-    const taskTitle = existing.title as string | undefined;
-    getParentAdminUserIds(admin, membership.family_id).then((parents) =>
-      filterByPref(admin, parents, "task_completed").then((targets) => {
-        if (targets.length) {
-          sendPushToFamily(
-            membership.family_id,
-            { title: "Oppgave utført", body: taskTitle ? `"${taskTitle}" er markert ferdig` : "En oppgave er markert ferdig" },
-            targets
-          ).catch(() => {});
-        }
-      })
-    ).catch(() => {});
+    try {
+      const taskTitle = existing.title as string | undefined;
+      const parents = await getParentAdminUserIds(admin, membership.family_id);
+      const targets = await filterByPref(admin, parents, "task_completed");
+      if (targets.length) {
+        await sendPushToFamily(
+          membership.family_id,
+          { title: "Oppgave utført", body: taskTitle ? `"${taskTitle}" er markert ferdig` : "En oppgave er markert ferdig" },
+          targets
+        );
+      }
+    } catch {
+      // Non-critical
+    }
   }
 
   return NextResponse.json({ ok: true, assignment: data });

@@ -51,22 +51,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  // Fire-and-forget push to superadmin
+  // Push to superadmin (awaited so Vercel doesn't kill the function before it completes)
   if (SUPERADMIN_EMAIL) {
-    (async () => {
-      try {
-        const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
-        const saUser = authList?.users.find((u) => u.email === SUPERADMIN_EMAIL);
-        if (!saUser) return;
+    try {
+      const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+      const saUser = authList?.users.find((u) => u.email === SUPERADMIN_EMAIL);
+      if (saUser) {
         const targets = await filterByPref(adminClient, [saUser.id], "feedback_received");
         if (targets.length) {
           const preview = message.length > 60 ? message.slice(0, 57) + "…" : message;
           await sendPushToUserIds(targets, { title: "Ny tilbakemelding", body: preview });
         }
-      } catch {
-        // Non-critical
       }
-    })();
+    } catch {
+      // Non-critical — ikke blokker respons ved push-feil
+    }
   }
 
   return NextResponse.json({ ok: true });

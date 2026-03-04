@@ -74,18 +74,16 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Fire-and-forget push to parents/admins
-  getParentAdminUserIds(admin, membership.family_id).then((parents) =>
-    filterByPref(admin, parents, "task_proposed").then((targets) => {
-      if (targets.length) {
-        sendPushToFamily(
-          membership.family_id,
-          { title: "Nytt oppgaveforslag", body: `"${title}"` },
-          targets
-        ).catch(() => {});
-      }
-    })
-  ).catch(() => {});
+  // Push to parents/admins (awaited so Vercel doesn't kill the function early)
+  try {
+    const parents = await getParentAdminUserIds(admin, membership.family_id);
+    const targets = await filterByPref(admin, parents, "task_proposed");
+    if (targets.length) {
+      await sendPushToFamily(membership.family_id, { title: "Nytt oppgaveforslag", body: `"${title}"` }, targets);
+    }
+  } catch {
+    // Non-critical
+  }
 
   return NextResponse.json({ ok: true, proposal: data });
 }

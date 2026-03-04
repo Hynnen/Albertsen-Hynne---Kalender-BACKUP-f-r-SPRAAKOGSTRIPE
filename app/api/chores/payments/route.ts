@@ -88,17 +88,20 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Fire-and-forget push to child
-  filterByPref(admin, [childId], "payment_received").then((targets) => {
+  // Push to child (awaited so Vercel doesn't kill the function early)
+  try {
+    const targets = await filterByPref(admin, [childId], "payment_received");
     if (targets.length) {
       const amountStr = amount.toLocaleString("nb-NO", { minimumFractionDigits: 0 }) + " kr";
-      sendPushToFamily(
+      await sendPushToFamily(
         membership.family_id,
         { title: "Utbetaling mottatt", body: `Du har mottatt ${amountStr}` },
         targets
-      ).catch(() => {});
+      );
     }
-  }).catch(() => {});
+  } catch {
+    // Non-critical
+  }
 
   return NextResponse.json({ ok: true, payment });
 }
