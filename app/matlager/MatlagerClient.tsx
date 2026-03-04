@@ -103,7 +103,7 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
   const [scanning, setScanning] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const readerRef = useRef<{ reset: () => void } | null>(null);
+  const controlsRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -112,13 +112,12 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
       try {
         const { BrowserMultiFormatReader } = await import("@zxing/browser");
         const reader = new BrowserMultiFormatReader();
-        readerRef.current = reader as unknown as { reset: () => void };
 
         if (!videoRef.current || cancelled) return;
 
-        await reader.decodeFromVideoDevice(undefined, videoRef.current, async (result, err) => {
+        const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, async (result, err) => {
           if (cancelled || !result) return;
-          reader.reset();
+          controlsRef.current?.stop();
           setScanning(false);
           setLoading(true);
           setError(null);
@@ -152,6 +151,7 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
             setLoading(false);
           }
         });
+        controlsRef.current = controls;
       } catch (e: unknown) {
         if (!cancelled) setError("Kunne ikke starte kamera");
       }
@@ -161,7 +161,7 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
 
     return () => {
       cancelled = true;
-      readerRef.current?.reset();
+      controlsRef.current?.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source]);
