@@ -104,8 +104,36 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
+  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string | undefined>(undefined);
+
+  // Enumerate cameras on mount
+  useEffect(() => {
+    async function listCameras() {
+      try {
+        // Request permission first so labels are populated
+        await navigator.mediaDevices.getUserMedia({ video: true }).then((s) => s.getTracks().forEach((t) => t.stop()));
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter((d) => d.kind === "videoinput");
+        setCameras(videoDevices);
+        // Default: prefer device labelled with "back" / "bak" / "environment", not "ultra" / "wide"
+        const preferred = videoDevices.find((d) => {
+          const l = d.label.toLowerCase();
+          return (l.includes("back") || l.includes("bak") || l.includes("rear")) && !l.includes("ultra") && !l.includes("wide");
+        }) ?? videoDevices.find((d) => {
+          const l = d.label.toLowerCase();
+          return l.includes("back") || l.includes("bak") || l.includes("rear") || l.includes("environment");
+        });
+        setSelectedCameraId(preferred?.deviceId);
+      } catch {
+        // Ignore — will use default
+      }
+    }
+    listCameras();
+  }, []);
 
   useEffect(() => {
+    if (!scanning) return;
     let cancelled = false;
 
     async function start() {
@@ -115,7 +143,7 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
 
         if (!videoRef.current || cancelled) return;
 
-        const controls = await reader.decodeFromVideoDevice(undefined, videoRef.current, async (result, err) => {
+        const controls = await reader.decodeFromVideoDevice(selectedCameraId ?? undefined, videoRef.current, async (result, err) => {
           if (cancelled || !result) return;
           controlsRef.current?.stop();
           setScanning(false);
@@ -164,7 +192,12 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
       controlsRef.current?.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source]);
+  }, [source, scanning, selectedCameraId]);
+
+  function shortLabel(cam: MediaDeviceInfo, idx: number) {
+    const l = cam.label.trim();
+    return l || `Kamera ${idx + 1}`;
+  }
 
   return (
     <div
@@ -195,6 +228,28 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
             </button>
           ))}
         </div>
+
+        {/* Camera selector */}
+        {cameras.length > 1 && (
+          <div style={{ marginBottom: 10 }}>
+            <select
+              style={{ ...select, fontSize: 13 }}
+              value={selectedCameraId ?? ""}
+              onChange={(e) => {
+                controlsRef.current?.stop();
+                setSelectedCameraId(e.target.value || undefined);
+                setScanning(true);
+                setError(null);
+              }}
+            >
+              {cameras.map((cam, idx) => (
+                <option key={cam.deviceId} value={cam.deviceId}>
+                  {shortLabel(cam, idx)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {scanning && (
           <video
@@ -767,7 +822,7 @@ export default function MatlagerClient() {
 
       {/* Add button */}
       {activeLocId && (
-        <div style={{ position: "fixed", bottom: 24, right: 20, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+        <div style={{ position: "fixed", bottom: 80, right: 20, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
           {showAddMenu && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
               <button style={btnAccent} onClick={openAddManual}>Manuelt</button>
