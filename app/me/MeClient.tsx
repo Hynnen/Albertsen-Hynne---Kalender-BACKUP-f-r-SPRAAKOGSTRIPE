@@ -40,6 +40,7 @@ type NotifPrefs = {
   task_completed?: boolean;
   task_proposed?: boolean;
   proposal_reviewed?: boolean;
+  pantry_expiry?: boolean;
 };
 
 function NotifToggle({
@@ -316,6 +317,9 @@ export default function MeClient() {
           <Link href="/ukepenger" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
             💰 Ukepenger
           </Link>
+          <Link href="/matlager" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
+            🥫 Matlager
+          </Link>
           {isAdmin && (
             <Link href="/admin" style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", textDecoration: "none", fontSize: 14 }}>
               Admin
@@ -557,6 +561,15 @@ export default function MeClient() {
                   />
                 </>
               )}
+
+              {/* pantry_expiry — alle roller */}
+              <NotifToggle
+                label="Varer nær utløpsdato (matlager)"
+                prefKey="pantry_expiry"
+                prefs={notifPrefs}
+                saving={savingNotif}
+                onChange={saveNotifPref}
+              />
             </div>
           )}
 

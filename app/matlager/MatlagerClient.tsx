@@ -1,0 +1,833 @@
+"use client";
+// app/matlager/MatlagerClient.tsx
+
+import React, { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+
+// -------- TYPER --------
+type Category = { id: string; name: string; sort_order: number };
+type Location = { id: string; name: string; is_default: boolean; sort_order: number };
+type PantryItem = {
+  id: string;
+  name: string;
+  quantity: string | null;
+  expiry_date: string | null;
+  added_date: string;
+  notes: string | null;
+  barcode: string | null;
+  product_image_url: string | null;
+  category_id: string | null;
+  location_id: string;
+  shopping_categories: { name: string } | null;
+};
+
+// -------- COLOURS --------
+const BG = "#010409";
+const BG2 = "#0d1117";
+const BG3 = "#161b22";
+const BORDER = "#30363d";
+const TEXT = "#e6edf3";
+const MUTED = "#8b949e";
+const ACCENT = "#52b375";
+
+const btn: CSSProperties = {
+  padding: "7px 14px",
+  borderRadius: 999,
+  border: `1px solid #4b5563`,
+  background: "#1a1f2b",
+  color: TEXT,
+  cursor: "pointer",
+  fontSize: 14,
+};
+const btnAccent: CSSProperties = { ...btn, background: ACCENT, border: `1px solid ${ACCENT}`, color: "#fff", fontWeight: 600 };
+const btnDanger: CSSProperties = { ...btn, border: "1px solid #b91c1c", color: "#fee2e2" };
+const btnSm: CSSProperties = { ...btn, padding: "4px 10px", fontSize: 13 };
+const input: CSSProperties = {
+  width: "100%",
+  background: BG2,
+  color: TEXT,
+  border: `1px solid ${BORDER}`,
+  padding: "8px 10px",
+  borderRadius: 8,
+  fontSize: 14,
+  outline: "none",
+  boxSizing: "border-box",
+};
+const select: CSSProperties = { ...input };
+const label: CSSProperties = { fontSize: 13, color: MUTED, marginBottom: 3, display: "block" };
+
+// -------- UTLØPSFARGE --------
+function expiryColor(expiry: string | null): string {
+  if (!expiry) return MUTED;
+  const today = new Date().toISOString().slice(0, 10);
+  if (expiry < today) return "#ef4444";
+  const diff = (new Date(expiry).getTime() - new Date(today).getTime()) / 86400000;
+  if (diff <= 3) return "#f59e0b";
+  return ACCENT;
+}
+
+function formatDate(d: string | null) {
+  if (!d) return null;
+  const [y, m, day] = d.split("-");
+  return `${day}.${m}.${y}`;
+}
+
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+// -------- ITEM-FORM (brukt for både add og edit) --------
+type ItemFormValues = {
+  name: string;
+  quantity: string;
+  expiry_date: string;
+  notes: string;
+  category_id: string;
+};
+
+function emptyForm(): ItemFormValues {
+  return { name: "", quantity: "", expiry_date: "", notes: "", category_id: "" };
+}
+
+// -------- SCAN MODAL --------
+type ScanSource = "kassal" | "openfoodfacts";
+
+interface ScanModalProps {
+  onClose: () => void;
+  onResult: (values: Partial<ItemFormValues> & { product_image_url?: string }) => void;
+}
+
+function ScanModal({ onClose, onResult }: ScanModalProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [source, setSource] = useState<ScanSource>("kassal");
+  const [scanning, setScanning] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const readerRef = useRef<{ reset: () => void } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function start() {
+      try {
+        const { BrowserMultiFormatReader } = await import("@zxing/browser");
+        const reader = new BrowserMultiFormatReader();
+        readerRef.current = reader as unknown as { reset: () => void };
+
+        if (!videoRef.current || cancelled) return;
+
+        await reader.decodeFromVideoDevice(undefined, videoRef.current, async (result, err) => {
+          if (cancelled || !result) return;
+          reader.reset();
+          setScanning(false);
+          setLoading(true);
+          setError(null);
+
+          try {
+            const res = await fetch("/api/pantry/barcode", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ code: result.getText(), source }),
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+              setError(data.error ?? "Feil ved oppslag");
+              setLoading(false);
+              return;
+            }
+
+            if (!data.found) {
+              setError("Ingen treff for denne strekkoden");
+              setLoading(false);
+              return;
+            }
+
+            onResult({
+              name: data.name ?? "",
+              product_image_url: data.image_url ?? undefined,
+            });
+          } catch {
+            setError("Nettverksfeil");
+            setLoading(false);
+          }
+        });
+      } catch (e: unknown) {
+        if (!cancelled) setError("Kunne ikke starte kamera");
+      }
+    }
+
+    start();
+
+    return () => {
+      cancelled = true;
+      readerRef.current?.reset();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source]);
+
+  return (
+    <div
+      style={{
+        position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", zIndex: 200,
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 16,
+      }}
+      onClick={onClose}
+    >
+      <div
+        style={{ background: BG3, borderRadius: 12, padding: 20, width: "100%", maxWidth: 420, border: `1px solid ${BORDER}` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <span style={{ fontWeight: 600, fontSize: 16 }}>Scan strekkode</span>
+          <button style={btn} onClick={onClose}>✕</button>
+        </div>
+
+        {/* Source selector */}
+        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+          {(["kassal", "openfoodfacts"] as ScanSource[]).map((s) => (
+            <button
+              key={s}
+              style={source === s ? btnAccent : btn}
+              onClick={() => { setSource(s); setScanning(true); setError(null); }}
+            >
+              {s === "kassal" ? "Kassal.app" : "OpenFoodFacts"}
+            </button>
+          ))}
+        </div>
+
+        {scanning && (
+          <video
+            ref={videoRef}
+            style={{ width: "100%", borderRadius: 8, background: "#000", maxHeight: 280 }}
+            muted
+            playsInline
+          />
+        )}
+
+        {loading && (
+          <div style={{ textAlign: "center", padding: 24, color: MUTED }}>Søker opp produkt…</div>
+        )}
+
+        {error && (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ color: "#ef4444", marginBottom: 12 }}>{error}</div>
+            <button style={btnAccent} onClick={() => { setScanning(true); setError(null); }}>
+              Prøv igjen
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// -------- ITEM FORM MODAL --------
+interface ItemFormModalProps {
+  title: string;
+  initial: ItemFormValues & { product_image_url?: string };
+  categories: Category[];
+  saving: boolean;
+  onSave: (v: ItemFormValues) => void;
+  onClose: () => void;
+}
+
+function ItemFormModal({ title, initial, categories, saving, onSave, onClose }: ItemFormModalProps) {
+  const [v, setV] = useState<ItemFormValues>({
+    name: initial.name,
+    quantity: initial.quantity,
+    expiry_date: initial.expiry_date,
+    notes: initial.notes,
+    category_id: initial.category_id,
+  });
+
+  const field = (key: keyof ItemFormValues, val: string) => setV((p) => ({ ...p, [key]: val }));
+
+  return (
+    <div
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+      onClick={onClose}
+    >
+      <div
+        style={{ background: BG3, borderRadius: "12px 12px 0 0", padding: 20, width: "100%", maxWidth: 480, border: `1px solid ${BORDER}`, paddingBottom: 32 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <span style={{ fontWeight: 600, fontSize: 16 }}>{title}</span>
+          <button style={btn} onClick={onClose}>✕</button>
+        </div>
+
+        {initial.product_image_url && (
+          <img src={initial.product_image_url} alt="" style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, marginBottom: 12 }} />
+        )}
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div>
+            <span style={label}>Navn *</span>
+            <input style={input} value={v.name} onChange={(e) => field("name", e.target.value)} placeholder="Produktnavn" autoFocus />
+          </div>
+          <div>
+            <span style={label}>Mengde</span>
+            <input style={input} value={v.quantity} onChange={(e) => field("quantity", e.target.value)} placeholder="f.eks. 1 liter" />
+          </div>
+          <div>
+            <span style={label}>Utløpsdato</span>
+            <input style={input} type="date" value={v.expiry_date} onChange={(e) => field("expiry_date", e.target.value)} />
+          </div>
+          <div>
+            <span style={label}>Kategori</span>
+            <select style={select} value={v.category_id} onChange={(e) => field("category_id", e.target.value)}>
+              <option value="">Ingen kategori</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <span style={label}>Notater</span>
+            <textarea
+              style={{ ...input, minHeight: 60, resize: "vertical" }}
+              value={v.notes}
+              onChange={(e) => field("notes", e.target.value)}
+              placeholder="Valgfrie notater"
+            />
+          </div>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+          <button style={btn} onClick={onClose}>Avbryt</button>
+          <button
+            style={{ ...btnAccent, opacity: saving || !v.name.trim() ? 0.6 : 1 }}
+            disabled={saving || !v.name.trim()}
+            onClick={() => onSave(v)}
+          >
+            {saving ? "Lagrer…" : "Lagre"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------- USE CONFIRM DIALOG --------
+interface UseDialogProps {
+  itemName: string;
+  onUse: (addToShopping: boolean) => void;
+  onClose: () => void;
+}
+
+function UseDialog({ itemName, onUse, onClose }: UseDialogProps) {
+  return (
+    <div
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
+      onClick={onClose}
+    >
+      <div
+        style={{ background: BG3, borderRadius: 12, padding: 20, maxWidth: 360, width: "100%", border: `1px solid ${BORDER}` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ fontWeight: 600, marginBottom: 8 }}>Bruk vare</div>
+        <div style={{ color: MUTED, marginBottom: 16, fontSize: 14 }}>"{itemName}" fjernes fra lageret.</div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <button style={btnAccent} onClick={() => onUse(false)}>Bruk (fjern fra lager)</button>
+          <button style={btn} onClick={() => onUse(true)}>Bruk + legg til handleliste</button>
+          <button style={btnSm} onClick={onClose}>Avbryt</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------- LOCATION MANAGER --------
+interface LocationManagerProps {
+  locations: Location[];
+  onAdd: (name: string) => Promise<void>;
+  onSetDefault: (id: string) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+  onClose: () => void;
+}
+
+function LocationManager({ locations, onAdd, onSetDefault, onDelete, onClose }: LocationManagerProps) {
+  const [newName, setNewName] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleAdd() {
+    const name = newName.trim();
+    if (!name) return;
+    setSaving(true);
+    await onAdd(name);
+    setNewName("");
+    setSaving(false);
+  }
+
+  return (
+    <div
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+      onClick={onClose}
+    >
+      <div
+        style={{ background: BG3, borderRadius: "12px 12px 0 0", padding: 20, width: "100%", maxWidth: 480, border: `1px solid ${BORDER}`, paddingBottom: 32 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <span style={{ fontWeight: 600, fontSize: 16 }}>Administrer lagersteder</span>
+          <button style={btn} onClick={onClose}>✕</button>
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
+          {locations.map((loc) => (
+            <div key={loc.id} style={{ display: "flex", alignItems: "center", gap: 8, background: BG2, borderRadius: 8, padding: "8px 12px" }}>
+              <span style={{ flex: 1 }}>{loc.name}</span>
+              {loc.is_default && <span style={{ fontSize: 12, color: ACCENT }}>★ Standard</span>}
+              {!loc.is_default && (
+                <button style={btnSm} onClick={() => onSetDefault(loc.id)}>Sett standard</button>
+              )}
+              <button style={{ ...btnSm, ...btnDanger }} onClick={() => onDelete(loc.id)}>Slett</button>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ display: "flex", gap: 8 }}>
+          <input
+            style={{ ...input }}
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            placeholder="Nytt lagersted"
+            onKeyDown={(e) => e.key === "Enter" && handleAdd()}
+          />
+          <button style={{ ...btnAccent, whiteSpace: "nowrap" }} onClick={handleAdd} disabled={saving || !newName.trim()}>
+            {saving ? "…" : "Legg til"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// -------- MAIN COMPONENT --------
+export default function MatlagerClient() {
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [activeLocId, setActiveLocId] = useState<string | null>(null);
+  const [items, setItems] = useState<PantryItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isSuperadminFamily, setIsSuperadminFamily] = useState(false);
+
+  // UI state
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showLocManager, setShowLocManager] = useState(false);
+  const [showAddMenu, setShowAddMenu] = useState(false);
+  const [showScan, setShowScan] = useState(false);
+  const [showItemForm, setShowItemForm] = useState(false);
+  const [editItem, setEditItem] = useState<PantryItem | null>(null);
+  const [useItem, setUseItem] = useState<PantryItem | null>(null);
+  const [formInitial, setFormInitial] = useState<ItemFormValues & { product_image_url?: string }>(emptyForm());
+  const [saving, setSaving] = useState(false);
+  const [checkingExpiry, setCheckingExpiry] = useState(false);
+  const [expiryMsg, setExpiryMsg] = useState<string | null>(null);
+
+  // Load locations + categories
+  useEffect(() => {
+    async function load() {
+      const [locRes, catRes, prefRes] = await Promise.all([
+        fetch("/api/pantry/locations"),
+        fetch("/api/shopping/categories"),
+        fetch("/api/me/notification-prefs"),
+      ]);
+
+      const locs: Location[] = locRes.ok ? await locRes.json() : [];
+      const cats: Category[] = catRes.ok ? await catRes.json() : [];
+      const prefData = prefRes.ok ? await prefRes.json() : {};
+
+      setLocations(locs);
+      setCategories(cats);
+      setIsSuperadminFamily(!!prefData.isSuperadmin);
+
+      if (locs.length > 0) {
+        const def = locs.find((l) => l.is_default) ?? locs[0];
+        setActiveLocId(def.id);
+      }
+      setLoading(false);
+    }
+    load();
+  }, []);
+
+  // Load items when active location changes
+  const loadItems = useCallback(async (locId: string) => {
+    const res = await fetch(`/api/pantry/items?location_id=${locId}`);
+    if (res.ok) setItems(await res.json());
+  }, []);
+
+  useEffect(() => {
+    if (activeLocId) loadItems(activeLocId);
+  }, [activeLocId, loadItems]);
+
+  // ---- Location actions ----
+  async function addLocation(name: string) {
+    const res = await fetch("/api/pantry/locations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) {
+      const { location } = await res.json();
+      setLocations((prev) => [...prev, location]);
+      if (!activeLocId) setActiveLocId(location.id);
+    }
+  }
+
+  async function setDefaultLocation(id: string) {
+    await fetch("/api/pantry/locations/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, is_default: true }),
+    });
+    setLocations((prev) => prev.map((l) => ({ ...l, is_default: l.id === id })));
+  }
+
+  async function deleteLocation(id: string) {
+    if (!confirm("Slette dette lagerstedet og alle varene der?")) return;
+    const res = await fetch("/api/pantry/locations/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) {
+      const next = locations.filter((l) => l.id !== id);
+      setLocations(next);
+      if (activeLocId === id) setActiveLocId(next[0]?.id ?? null);
+    }
+  }
+
+  // ---- Item actions ----
+  function openAddManual() {
+    setFormInitial(emptyForm());
+    setEditItem(null);
+    setShowAddMenu(false);
+    setShowItemForm(true);
+  }
+
+  function openEdit(item: PantryItem) {
+    setFormInitial({
+      name: item.name,
+      quantity: item.quantity ?? "",
+      expiry_date: item.expiry_date ?? "",
+      notes: item.notes ?? "",
+      category_id: item.category_id ?? "",
+      product_image_url: item.product_image_url ?? undefined,
+    });
+    setEditItem(item);
+    setShowItemForm(true);
+  }
+
+  async function saveItem(v: ItemFormValues) {
+    if (!activeLocId) return;
+    setSaving(true);
+
+    if (editItem) {
+      const res = await fetch("/api/pantry/items/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editItem.id,
+          name: v.name.trim(),
+          quantity: v.quantity.trim() || null,
+          expiry_date: v.expiry_date || null,
+          notes: v.notes.trim() || null,
+          category_id: v.category_id || null,
+        }),
+      });
+      if (res.ok) {
+        const { item } = await res.json();
+        setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
+        setShowItemForm(false);
+        setEditItem(null);
+      }
+    } else {
+      const res = await fetch("/api/pantry/items", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          location_id: activeLocId,
+          name: v.name.trim(),
+          quantity: v.quantity.trim() || null,
+          expiry_date: v.expiry_date || null,
+          notes: v.notes.trim() || null,
+          category_id: v.category_id || null,
+          product_image_url: formInitial.product_image_url ?? null,
+        }),
+      });
+      if (res.ok) {
+        const { item } = await res.json();
+        setItems((prev) => [...prev, item]);
+        setShowItemForm(false);
+      }
+    }
+    setSaving(false);
+  }
+
+  async function handleUse(item: PantryItem, addToShopping: boolean) {
+    setUseItem(null);
+    const res = await fetch("/api/pantry/items/use", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, add_to_shopping: addToShopping }),
+    });
+    if (res.ok) setItems((prev) => prev.filter((i) => i.id !== item.id));
+  }
+
+  async function deleteItem(id: string) {
+    const res = await fetch("/api/pantry/items/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (res.ok) setItems((prev) => prev.filter((i) => i.id !== id));
+  }
+
+  async function checkExpiry() {
+    setCheckingExpiry(true);
+    setExpiryMsg(null);
+    const res = await fetch("/api/pantry/check-expiry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ days: 3 }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setExpiryMsg(
+        data.items === 0
+          ? "Ingen varer utløper snart"
+          : `Sendte varsel for ${data.items} vare${data.items !== 1 ? "r" : ""}`
+      );
+    } else {
+      setExpiryMsg(data.error ?? "Feil ved utløpssjekk");
+    }
+    setCheckingExpiry(false);
+    setTimeout(() => setExpiryMsg(null), 4000);
+  }
+
+  // ---- Group items by category ----
+  const grouped = (() => {
+    const map = new Map<string, { label: string; items: PantryItem[] }>();
+    map.set("__none", { label: "Ukategorisert", items: [] });
+    for (const cat of categories) map.set(cat.id, { label: cat.name, items: [] });
+    for (const item of items) {
+      const key = item.category_id ?? "__none";
+      if (!map.has(key)) map.set(key, { label: "Ukategorisert", items: [] });
+      map.get(key)!.items.push(item);
+    }
+    // Only show groups with items
+    return [...map.entries()]
+      .filter(([, g]) => g.items.length > 0)
+      .sort(([a], [b]) => {
+        if (a === "__none") return 1;
+        if (b === "__none") return -1;
+        const ia = categories.findIndex((c) => c.id === a);
+        const ib = categories.findIndex((c) => c.id === b);
+        return ia - ib;
+      });
+  })();
+
+  if (loading) {
+    return (
+      <div style={{ background: BG, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", color: MUTED }}>
+        Laster matlager…
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ background: BG, minHeight: "100dvh", color: TEXT, fontFamily: "system-ui, sans-serif", paddingBottom: 80 }}>
+      {/* Header */}
+      <div style={{ background: BG2, borderBottom: `1px solid ${BORDER}`, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
+        <Link href="/shopping" style={{ color: MUTED, textDecoration: "none", fontSize: 20 }}>←</Link>
+        <span style={{ fontWeight: 700, fontSize: 18, flex: 1 }}>Matlager</span>
+        <button style={btnSm} onClick={checkExpiry} disabled={checkingExpiry}>
+          {checkingExpiry ? "…" : "Sjekk utløp"}
+        </button>
+      </div>
+
+      {expiryMsg && (
+        <div style={{ background: BG3, borderBottom: `1px solid ${BORDER}`, padding: "8px 16px", fontSize: 14, color: ACCENT, textAlign: "center" }}>
+          {expiryMsg}
+        </div>
+      )}
+
+      {/* Location tabs */}
+      <div style={{ display: "flex", gap: 0, overflowX: "auto", borderBottom: `1px solid ${BORDER}`, background: BG2 }}>
+        {locations.map((loc) => (
+          <button
+            key={loc.id}
+            style={{
+              padding: "10px 16px",
+              background: "transparent",
+              border: "none",
+              borderBottom: activeLocId === loc.id ? `2px solid ${ACCENT}` : "2px solid transparent",
+              color: activeLocId === loc.id ? TEXT : MUTED,
+              cursor: "pointer",
+              fontSize: 14,
+              whiteSpace: "nowrap",
+              fontWeight: activeLocId === loc.id ? 600 : 400,
+            }}
+            onClick={() => setActiveLocId(loc.id)}
+          >
+            {loc.name}{loc.is_default ? " ★" : ""}
+          </button>
+        ))}
+        <button
+          style={{ padding: "10px 16px", background: "transparent", border: "none", color: MUTED, cursor: "pointer", fontSize: 18, flexShrink: 0 }}
+          onClick={() => setShowLocManager(true)}
+          title="Administrer lagersteder"
+        >
+          ⚙
+        </button>
+      </div>
+
+      {/* Item list */}
+      <div style={{ padding: "12px 16px", maxWidth: 600, margin: "0 auto" }}>
+        {!activeLocId ? (
+          <div style={{ color: MUTED, textAlign: "center", paddingTop: 40 }}>
+            <div style={{ marginBottom: 12 }}>Ingen lagersteder opprettet</div>
+            <button style={btnAccent} onClick={() => setShowLocManager(true)}>Opprett lagersted</button>
+          </div>
+        ) : items.length === 0 ? (
+          <div style={{ color: MUTED, textAlign: "center", paddingTop: 40 }}>Ingen varer på dette lagerstedet</div>
+        ) : (
+          grouped.map(([key, group]) => (
+            <div key={key} style={{ marginBottom: 16 }}>
+              <div style={{ fontSize: 12, color: MUTED, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const ec = expiryColor(item.expiry_date);
+                const expanded = expandedId === item.id;
+                return (
+                  <div key={item.id} style={{ background: BG3, borderRadius: 10, marginBottom: 6, border: `1px solid ${BORDER}`, overflow: "hidden" }}>
+                    {/* Main row */}
+                    <div
+                      style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", cursor: "pointer" }}
+                      onClick={() => setExpandedId(expanded ? null : item.id)}
+                    >
+                      {item.product_image_url && (
+                        <img src={item.product_image_url} alt="" style={{ width: 36, height: 36, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
+                      )}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 500, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {item.name}
+                        </div>
+                        <div style={{ fontSize: 13, color: MUTED }}>
+                          {item.quantity && <span>{item.quantity}</span>}
+                          {item.expiry_date && (
+                            <span style={{ color: ec, marginLeft: item.quantity ? 8 : 0 }}>
+                              Utløper {formatDate(item.expiry_date)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button
+                          style={btnSm}
+                          onClick={(e) => { e.stopPropagation(); setUseItem(item); }}
+                        >
+                          Bruk
+                        </button>
+                        <button
+                          style={btnSm}
+                          onClick={(e) => { e.stopPropagation(); openEdit(item); }}
+                        >
+                          ✎
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Expanded details */}
+                    {expanded && (
+                      <div style={{ padding: "0 12px 12px", borderTop: `1px solid ${BORDER}`, paddingTop: 10 }}>
+                        {item.notes && <div style={{ color: MUTED, fontSize: 14, marginBottom: 6 }}>{item.notes}</div>}
+                        <div style={{ fontSize: 12, color: MUTED }}>
+                          Lagt til: {formatDate(item.added_date)}
+                          {item.barcode && <span style={{ marginLeft: 12 }}>EAN: {item.barcode}</span>}
+                        </div>
+                        <button
+                          style={{ ...btnSm, ...btnDanger, marginTop: 8 }}
+                          onClick={() => { if (confirm("Slette varen?")) deleteItem(item.id); }}
+                        >
+                          Slett
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Add button */}
+      {activeLocId && (
+        <div style={{ position: "fixed", bottom: 24, right: 20, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+          {showAddMenu && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
+              <button style={btnAccent} onClick={openAddManual}>Manuelt</button>
+              {isSuperadminFamily && (
+                <button style={btn} onClick={() => { setShowAddMenu(false); setShowScan(true); }}>
+                  Scan ▼
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            style={{ ...btnAccent, width: 52, height: 52, borderRadius: "50%", fontSize: 28, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 16px rgba(0,0,0,0.5)" }}
+            onClick={() => setShowAddMenu((p) => !p)}
+          >
+            {showAddMenu ? "✕" : "+"}
+          </button>
+        </div>
+      )}
+
+      {/* Modals */}
+      {showLocManager && (
+        <LocationManager
+          locations={locations}
+          onAdd={addLocation}
+          onSetDefault={setDefaultLocation}
+          onDelete={deleteLocation}
+          onClose={() => setShowLocManager(false)}
+        />
+      )}
+
+      {showScan && (
+        <ScanModal
+          onClose={() => setShowScan(false)}
+          onResult={(vals) => {
+            setShowScan(false);
+            setFormInitial({ ...emptyForm(), ...vals });
+            setEditItem(null);
+            setShowItemForm(true);
+          }}
+        />
+      )}
+
+      {showItemForm && (
+        <ItemFormModal
+          title={editItem ? "Rediger vare" : "Legg til vare"}
+          initial={formInitial}
+          categories={categories}
+          saving={saving}
+          onSave={saveItem}
+          onClose={() => { setShowItemForm(false); setEditItem(null); }}
+        />
+      )}
+
+      {useItem && (
+        <UseDialog
+          itemName={useItem.name}
+          onUse={(addToShopping) => handleUse(useItem, addToShopping)}
+          onClose={() => setUseItem(null)}
+        />
+      )}
+    </div>
+  );
+}

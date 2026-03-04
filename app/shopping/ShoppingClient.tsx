@@ -618,6 +618,9 @@ export default function ShoppingClient() {
           />
           Live
         </span>
+        <Link href="/matlager" style={{ color: TEXT, textDecoration: "none", fontSize: 13, padding: "4px 10px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", whiteSpace: "nowrap" }}>
+          🥫 Matlager
+        </Link>
       </div>
 
       {/* FANER */}
