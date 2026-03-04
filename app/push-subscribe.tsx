@@ -20,9 +20,17 @@ export default function PushSubscribe() {
       return;
     }
     const perm = Notification.permission;
-    if (perm === "granted") setStatus("granted");
-    else if (perm === "denied") setStatus("denied");
-    else setStatus("default");
+    if (perm === "denied") { setStatus("denied"); return; }
+    if (perm !== "granted") { setStatus("default"); return; }
+
+    // Permission is granted — also check if there's an actual active subscription
+    navigator.serviceWorker.ready.then((reg) =>
+      reg.pushManager.getSubscription()
+    ).then((sub) => {
+      setStatus(sub ? "granted" : "default");
+    }).catch(() => {
+      setStatus("granted"); // fallback: assume active
+    });
   }, []);
 
   async function subscribe() {
