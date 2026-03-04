@@ -85,12 +85,18 @@ export async function POST(req: Request) {
   if (done) {
     try {
       const taskTitle = existing.title as string | undefined;
+      const { data: profile } = await admin.from("profiles").select("display_name").eq("id", existing.assigned_to).maybeSingle();
+      const name = (profile?.display_name as string | null) || "Barnet";
       const parents = await getParentAdminUserIds(admin, membership.family_id);
       const targets = await filterByPref(admin, parents, "task_completed");
       if (targets.length) {
         await sendPushToFamily(
           membership.family_id,
-          { title: "Oppgave utført", body: taskTitle ? `"${taskTitle}" er markert ferdig` : "En oppgave er markert ferdig" },
+          {
+            title: "Oppgave utført",
+            body: taskTitle ? `${name}: "${taskTitle}"` : `${name} har utført en oppgave`,
+            url: "/ukepenger",
+          },
           targets
         );
       }

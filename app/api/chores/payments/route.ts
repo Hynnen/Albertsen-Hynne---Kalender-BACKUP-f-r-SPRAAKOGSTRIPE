@@ -95,7 +95,7 @@ export async function POST(req: Request) {
       const amountStr = amount.toLocaleString("nb-NO", { minimumFractionDigits: 0 }) + " kr";
       await sendPushToFamily(
         membership.family_id,
-        { title: "Utbetaling mottatt", body: `Du har mottatt ${amountStr}` },
+        { title: "Utbetaling mottatt", body: `Du har mottatt ${amountStr}`, url: "/ukepenger" },
         targets
       );
     }

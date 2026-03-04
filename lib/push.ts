@@ -11,7 +11,7 @@ function initVapid() {
 
 export async function sendPushToFamily(
   familyId: string,
-  payload: { title: string; body: string },
+  payload: { title: string; body: string; url?: string },
   targetUserIds?: string[]
 ): Promise<number> {
   initVapid();
@@ -50,7 +50,7 @@ export async function sendPushToFamily(
 // Send push to specific user_ids across all families (used for superadmin notifications)
 export async function sendPushToUserIds(
   userIds: string[],
-  payload: { title: string; body: string }
+  payload: { title: string; body: string; url?: string }
 ): Promise<number> {
   if (!userIds.length) return 0;
   initVapid();

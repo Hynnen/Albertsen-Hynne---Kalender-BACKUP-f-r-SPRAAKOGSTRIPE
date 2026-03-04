@@ -180,7 +180,7 @@ export async function POST(req: Request) {
   try {
     const targets = await filterByPref(admin, [assignedTo], "task_assigned");
     if (targets.length) {
-      await sendPushToFamily(membership.family_id, { title: "Ny oppgave", body: title }, targets);
+      await sendPushToFamily(membership.family_id, { title: "Ny oppgave", body: title, url: "/ukepenger" }, targets);
     }
   } catch {
     // Non-critical

@@ -60,7 +60,7 @@ export async function POST(req: Request) {
         const targets = await filterByPref(adminClient, [saUser.id], "feedback_received");
         if (targets.length) {
           const preview = message.length > 60 ? message.slice(0, 57) + "…" : message;
-          await sendPushToUserIds(targets, { title: "Ny tilbakemelding", body: preview });
+          await sendPushToUserIds(targets, { title: "Ny tilbakemelding", body: preview, url: "/admin" });
         }
       }
     } catch {
