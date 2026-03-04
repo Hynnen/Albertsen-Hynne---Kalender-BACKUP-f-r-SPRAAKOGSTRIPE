@@ -6,6 +6,7 @@ export type NotifPrefs = {
   payment_received?: boolean;
   task_completed?: boolean;
   task_proposed?: boolean;
+  proposal_reviewed?: boolean;
 };
 
 export type NotifPrefKey = keyof NotifPrefs;

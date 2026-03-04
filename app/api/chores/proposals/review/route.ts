@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendPushToFamily } from "@/lib/push";
+import { filterByPref } from "@/lib/notificationPrefs";
 
 export const runtime = "nodejs";
 
@@ -98,6 +100,27 @@ export async function POST(req: Request) {
 
     if (assignError) return NextResponse.json({ error: assignError.message }, { status: 400 });
     assignment = newAssignment;
+  }
+
+  // Push to the child who proposed (awaited so Vercel doesn't kill the function early)
+  try {
+    const proposedBy = proposal.proposed_by as string;
+    const targets = await filterByPref(admin, [proposedBy], "proposal_reviewed");
+    if (targets.length) {
+      const taskTitle = (body?.final_title?.toString().trim() || proposal.title) as string;
+      const isApproved = status === "approved";
+      await sendPushToFamily(
+        membership.family_id,
+        {
+          title: isApproved ? "Oppgaveforslag godkjent" : "Oppgaveforslag avslått",
+          body: `"${taskTitle}"${reviewNote ? `: ${reviewNote}` : ""}`,
+          url: "/ukepenger",
+        },
+        targets
+      );
+    }
+  } catch {
+    // Non-critical
   }
 
   return NextResponse.json({ ok: true, assignment });

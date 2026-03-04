@@ -39,6 +39,7 @@ type NotifPrefs = {
   payment_received?: boolean;
   task_completed?: boolean;
   task_proposed?: boolean;
+  proposal_reviewed?: boolean;
 };
 
 function NotifToggle({
@@ -524,6 +525,13 @@ export default function MeClient() {
                   <NotifToggle
                     label="Utbetaling mottatt"
                     prefKey="payment_received"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                  <NotifToggle
+                    label="Oppgaveforslag godkjent eller avslått"
+                    prefKey="proposal_reviewed"
                     prefs={notifPrefs}
                     saving={savingNotif}
                     onChange={saveNotifPref}
