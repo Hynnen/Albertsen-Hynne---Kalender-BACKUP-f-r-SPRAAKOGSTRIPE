@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendPushToFamily } from "@/lib/push";
+import { filterByPref } from "@/lib/notificationPrefs";
 
 export const runtime = "nodejs";
 
@@ -173,5 +175,13 @@ export async function POST(req: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  // Fire-and-forget push to assigned child
+  filterByPref(admin, [assignedTo], "task_assigned").then((targets) => {
+    if (targets.length) {
+      sendPushToFamily(membership.family_id, { title: "Ny oppgave", body: title }, targets).catch(() => {});
+    }
+  }).catch(() => {});
+
   return NextResponse.json({ ok: true, assignment: data });
 }

@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendPushToFamily } from "@/lib/push";
+import { filterByPref, getParentAdminUserIds } from "@/lib/notificationPrefs";
 
 export const runtime = "nodejs";
 
@@ -71,6 +73,20 @@ export async function POST(req: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  // Fire-and-forget push to parents/admins
+  getParentAdminUserIds(admin, membership.family_id).then((parents) =>
+    filterByPref(admin, parents, "task_proposed").then((targets) => {
+      if (targets.length) {
+        sendPushToFamily(
+          membership.family_id,
+          { title: "Nytt oppgaveforslag", body: `"${title}"` },
+          targets
+        ).catch(() => {});
+      }
+    })
+  ).catch(() => {});
+
   return NextResponse.json({ ok: true, proposal: data });
 }
 

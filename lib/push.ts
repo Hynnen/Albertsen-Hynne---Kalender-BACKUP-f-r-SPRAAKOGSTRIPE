@@ -46,3 +46,36 @@ export async function sendPushToFamily(
 
   return results.filter((r) => r.status === "fulfilled").length;
 }
+
+// Send push to specific user_ids across all families (used for superadmin notifications)
+export async function sendPushToUserIds(
+  userIds: string[],
+  payload: { title: string; body: string }
+): Promise<number> {
+  if (!userIds.length) return 0;
+  initVapid();
+  const admin = createSupabaseAdminClient();
+
+  const { data: subs } = await admin
+    .from("push_subscriptions")
+    .select("endpoint, subscription, user_id")
+    .in("user_id", userIds);
+
+  if (!subs?.length) return 0;
+
+  const message = JSON.stringify(payload);
+  const results = await Promise.allSettled(
+    subs.map((row) =>
+      webpush
+        .sendNotification(row.subscription as webpush.PushSubscription, message)
+        .catch(async (err) => {
+          if (err?.statusCode === 410) {
+            await admin.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
+          }
+          throw err;
+        })
+    )
+  );
+
+  return results.filter((r) => r.status === "fulfilled").length;
+}

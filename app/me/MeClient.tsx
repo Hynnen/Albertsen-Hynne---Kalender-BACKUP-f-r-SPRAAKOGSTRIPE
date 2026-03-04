@@ -33,6 +33,43 @@ function Spinner() {
   );
 }
 
+type NotifPrefs = {
+  feedback_received?: boolean;
+  task_assigned?: boolean;
+  payment_received?: boolean;
+  task_completed?: boolean;
+  task_proposed?: boolean;
+};
+
+function NotifToggle({
+  label,
+  prefKey,
+  prefs,
+  saving,
+  onChange,
+}: {
+  label: string;
+  prefKey: keyof NotifPrefs;
+  prefs: NotifPrefs;
+  saving: string | null;
+  onChange: (key: keyof NotifPrefs, value: boolean) => void;
+}) {
+  const enabled = prefs[prefKey] !== false;
+  const isSaving = saving === prefKey;
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", opacity: isSaving ? 0.6 : 1 }}>
+      <input
+        type="checkbox"
+        checked={enabled}
+        disabled={isSaving}
+        onChange={(e) => onChange(prefKey, e.target.checked)}
+        style={{ width: 16, height: 16, accentColor: "#52b375", cursor: "pointer" }}
+      />
+      <span style={{ fontSize: 14 }}>{label}</span>
+    </label>
+  );
+}
+
 export default function MeClient() {
   const [cals, setCals] = useState<Cal[]>([]);
   const [email, setEmail] = useState<string>("");
@@ -58,6 +95,11 @@ export default function MeClient() {
   const [calColorDraft, setCalColorDraft] = useState<Record<string, string>>({});
   const [refreshing, setRefreshing] = useState(false);
 
+  const [notifPrefs, setNotifPrefs] = useState<NotifPrefs>({});
+  const [notifRole, setNotifRole] = useState<string | null>(null);
+  const [isSuperadmin, setIsSuperadmin] = useState(false);
+  const [savingNotif, setSavingNotif] = useState<string | null>(null);
+
   async function loadAll() {
     setRefreshing(true);
     const sb = supabaseBrowser;
@@ -82,6 +124,12 @@ export default function MeClient() {
         .maybeSingle();
       setDisplayName((prof?.display_name ?? "").toString());
       setVippsNumber((prof?.vipps_number ?? "").toString());
+
+      const nr = await fetch("/api/me/notification-prefs", { credentials: "include" });
+      const nj = await nr.json().catch(() => ({}));
+      setNotifPrefs(nj.prefs ?? {});
+      setNotifRole(nj.role ?? null);
+      setIsSuperadmin(nj.isSuperadmin ?? false);
     } else {
       setCals([]);
       setDisplayName("");
@@ -224,6 +272,24 @@ export default function MeClient() {
       setErr(e.message);
     } finally {
       setMoveBusyCalId(null);
+    }
+  }
+
+  async function saveNotifPref(key: keyof NotifPrefs, value: boolean) {
+    setSavingNotif(key);
+    const optimistic = { ...notifPrefs, [key]: value };
+    setNotifPrefs(optimistic);
+    try {
+      await fetch("/api/me/notification-prefs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ [key]: value }),
+      });
+    } catch {
+      setNotifPrefs(notifPrefs); // revert on error
+    } finally {
+      setSavingNotif(null);
     }
   }
 
@@ -430,6 +496,61 @@ export default function MeClient() {
           {/* Varsler */}
           <h2 style={{ margin: "16px 0 0" }}>Varsler</h2>
           <PushSubscribe />
+
+          {/* Varselpreferanser — vises kun for relevante roller */}
+          {(isSuperadmin || notifRole === "child" || notifRole === "admin" || notifRole === "parent") && (
+            <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+              <p style={{ margin: 0, fontSize: 13, opacity: 0.7 }}>Motta push-varsel for:</p>
+
+              {isSuperadmin && (
+                <NotifToggle
+                  label="Ny tilbakemelding mottatt"
+                  prefKey="feedback_received"
+                  prefs={notifPrefs}
+                  saving={savingNotif}
+                  onChange={saveNotifPref}
+                />
+              )}
+
+              {notifRole === "child" && (
+                <>
+                  <NotifToggle
+                    label="Oppgave tildelt meg"
+                    prefKey="task_assigned"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                  <NotifToggle
+                    label="Utbetaling mottatt"
+                    prefKey="payment_received"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                </>
+              )}
+
+              {(notifRole === "admin" || notifRole === "parent") && (
+                <>
+                  <NotifToggle
+                    label="Barn har utført en oppgave"
+                    prefKey="task_completed"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                  <NotifToggle
+                    label="Barn har foreslått en oppgave"
+                    prefKey="task_proposed"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                </>
+              )}
+            </div>
+          )}
 
           {/* Utseende */}
           <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>

@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sendPushToFamily } from "@/lib/push";
+import { filterByPref, getParentAdminUserIds } from "@/lib/notificationPrefs";
 
 export const runtime = "nodejs";
 
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
   // Verify the assignment belongs to this family
   const { data: existing } = await admin
     .from("chore_assignments")
-    .select("id, assigned_to, family_id")
+    .select("id, title, assigned_to, family_id")
     .eq("id", id)
     .eq("family_id", membership.family_id)
     .single();
@@ -78,5 +80,22 @@ export async function POST(req: Request) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  // Fire-and-forget push to parents/admins when a task is marked done
+  if (done) {
+    const taskTitle = existing.title as string | undefined;
+    getParentAdminUserIds(admin, membership.family_id).then((parents) =>
+      filterByPref(admin, parents, "task_completed").then((targets) => {
+        if (targets.length) {
+          sendPushToFamily(
+            membership.family_id,
+            { title: "Oppgave utført", body: taskTitle ? `"${taskTitle}" er markert ferdig` : "En oppgave er markert ferdig" },
+            targets
+          ).catch(() => {});
+        }
+      })
+    ).catch(() => {});
+  }
+
   return NextResponse.json({ ok: true, assignment: data });
 }

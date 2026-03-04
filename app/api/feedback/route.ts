@@ -2,8 +2,12 @@
 import { NextResponse } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { sendPushToUserIds } from "@/lib/push";
+import { filterByPref } from "@/lib/notificationPrefs";
 
 export const runtime = "nodejs";
+
+const SUPERADMIN_EMAIL = process.env.SUPERADMIN_EMAIL ?? "";
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
@@ -45,6 +49,24 @@ export async function POST(req: Request) {
   if (error) {
     console.error("Feedback insert error:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  // Fire-and-forget push to superadmin
+  if (SUPERADMIN_EMAIL) {
+    (async () => {
+      try {
+        const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+        const saUser = authList?.users.find((u) => u.email === SUPERADMIN_EMAIL);
+        if (!saUser) return;
+        const targets = await filterByPref(adminClient, [saUser.id], "feedback_received");
+        if (targets.length) {
+          const preview = message.length > 60 ? message.slice(0, 57) + "…" : message;
+          await sendPushToUserIds(targets, { title: "Ny tilbakemelding", body: preview });
+        }
+      } catch {
+        // Non-critical
+      }
+    })();
   }
 
   return NextResponse.json({ ok: true });
