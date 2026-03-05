@@ -95,6 +95,8 @@ export default function MeClient() {
   const [fullHeaderBgDraft, setFullHeaderBgDraft] = useState("#17211d");
   const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
   const [calColorDraft, setCalColorDraft] = useState<Record<string, string>>({});
+  const [calOrderDraft, setCalOrderDraft] = useState<Cal[] | null>(null);
+  const [savingCalOrder, setSavingCalOrder] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const [notifPrefs, setNotifPrefs] = useState<NotifPrefs>({});
@@ -256,24 +258,28 @@ export default function MeClient() {
     }
   }
 
-  async function moveCalendar(idx: number, direction: "up" | "down") {
-    const c = cals[idx];
-    setMoveBusyCalId(c.id);
+  function moveCalendar(idx: number, direction: "up" | "down") {
+    const base = calOrderDraft ?? cals;
+    const next = [...base];
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+    setCalOrderDraft(next);
+  }
+
+  async function saveCalOrder() {
+    if (!calOrderDraft) return;
+    setSavingCalOrder(true);
     setErr(null);
     try {
-      await ensureUserHasUniqueSortOrders();
-      const freshCals = cals; // ensureUserHasUniqueSortOrders reloader
-      const curr = freshCals[idx];
-      const other = direction === "up" ? freshCals[idx - 1] : freshCals[idx + 1];
-      const currOrder = curr.sort_order ?? (idx + 1) * 10;
-      const otherOrder = other.sort_order ?? (direction === "up" ? idx * 10 : (idx + 2) * 10);
-      await savePref(curr.id, { sortOrder: otherOrder }, { reload: false });
-      await savePref(other.id, { sortOrder: currOrder }, { reload: false });
+      for (let i = 0; i < calOrderDraft.length; i++) {
+        await savePref(calOrderDraft[i].id, { sortOrder: (i + 1) * 10 }, { reload: false });
+      }
       await loadCalendars();
+      setCalOrderDraft(null);
     } catch (e: any) {
       setErr(e.message);
     } finally {
-      setMoveBusyCalId(null);
+      setSavingCalOrder(false);
     }
   }
 
@@ -332,6 +338,12 @@ export default function MeClient() {
             style={{ display: "inline-flex", alignItems: "center", padding: "7px 12px", borderRadius: 999, border: "1px solid #4b5563", background: "#1a1f2b", color: "#e6edf3", cursor: "pointer", fontSize: 16, opacity: refreshing ? 0.5 : 1 }}
           >
             {refreshing ? "…" : "↻"}
+          </button>
+          <button
+            onClick={async () => { await supabaseBrowser.auth.signOut(); window.location.replace("/landing"); }}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 999, border: "1px solid #7f1d1d", background: "#1a1f2b", color: "#fca5a5", cursor: "pointer", fontSize: 14, marginLeft: "auto" }}
+          >
+            Logg ut
           </button>
         </div>
 
@@ -407,12 +419,31 @@ export default function MeClient() {
           {/* Kalenderinnstillinger */}
           <h2 style={{ margin: "16px 0 0" }}>Kalenderinnstillinger</h2>
 
-          <div style={{ display: "grid", gap: 10 }}>
+          {calOrderDraft && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "8px 0 0" }}>
+              <button
+                onClick={saveCalOrder}
+                disabled={savingCalOrder}
+                style={{ padding: "7px 16px", borderRadius: 999, border: "1px solid #52b375", background: "#52b375", color: "#fff", fontWeight: 600, cursor: "pointer", fontSize: 14, opacity: savingCalOrder ? 0.6 : 1 }}
+              >
+                {savingCalOrder ? <><Spinner /> Lagrer…</> : "Lagre rekkefølge"}
+              </button>
+              <button
+                onClick={() => setCalOrderDraft(null)}
+                disabled={savingCalOrder}
+                style={{ padding: "7px 14px", borderRadius: 999, border: "1px solid #4b5563", background: "transparent", color: "#9ea89f", cursor: "pointer", fontSize: 14 }}
+              >
+                Avbryt
+              </button>
+            </div>
+          )}
+
+          <div style={{ display: "grid", gap: 10, marginTop: calOrderDraft ? 8 : 0 }}>
             {cals.length === 0 ? (
               <p style={{ opacity: 0.8, margin: 0 }}>Ingen kalendere funnet.</p>
             ) : (
-              cals.map((c, idx) => {
-                const isMoving = moveBusyCalId === c.id;
+              (calOrderDraft ?? cals).map((c, idx) => {
+                const displayList = calOrderDraft ?? cals;
                 const isSavingColor = colorBusyCalId === c.id;
                 const isResetting = resetBusyCalId === c.id;
 
@@ -439,22 +470,22 @@ export default function MeClient() {
                       <div style={{ display: "flex", gap: 8 }}>
                         <button
                           type="button"
-                          disabled={isMoving || idx === 0}
+                          disabled={idx === 0}
                           style={{ padding: 8, display: "inline-flex", gap: 6, alignItems: "center", justifyContent: "center", minWidth: 36 }}
                           onClick={() => moveCalendar(idx, "up")}
                           title="Flytt opp"
                         >
-                          {isMoving ? <Spinner /> : "↑"}
+                          ↑
                         </button>
 
                         <button
                           type="button"
-                          disabled={isMoving || idx === cals.length - 1}
+                          disabled={idx === displayList.length - 1}
                           style={{ padding: 8, display: "inline-flex", gap: 6, alignItems: "center", justifyContent: "center", minWidth: 36 }}
                           onClick={() => moveCalendar(idx, "down")}
                           title="Flytt ned"
                         >
-                          {isMoving ? <Spinner /> : "↓"}
+                          ↓
                         </button>
                       </div>
                     </div>

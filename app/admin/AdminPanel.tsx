@@ -43,6 +43,8 @@ export default function AdminPanel() {
   const [error, setError] = useState<string | null>(null);
   const [calendars, setCalendars] = useState<CalendarRow[]>([]);
   const [calBusy, setCalBusy] = useState(false);
+  const [calOrderDraft, setCalOrderDraft] = useState<CalendarRow[] | null>(null);
+  const [savingCalOrder, setSavingCalOrder] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [inviteBusy, setInviteBusy] = useState(false);
   const [calSummary, setCalSummary] = useState("");
@@ -158,6 +160,27 @@ export default function AdminPanel() {
       }
   }
 
+
+  function moveCalendarDraft(idx: number, direction: "up" | "down") {
+    const base = calOrderDraft ?? calendars;
+    const next = [...base];
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    [next[idx], next[swapIdx]] = [next[swapIdx], next[idx]];
+    setCalOrderDraft(next);
+  }
+
+  async function saveCalOrder() {
+    if (!calOrderDraft) return;
+    setSavingCalOrder(true);
+    setError(null);
+    try {
+      for (let i = 0; i < calOrderDraft.length; i++) {
+        await updateCalendarOrder(calOrderDraft[i].id, (i + 1) * 10);
+      }
+      await loadCalendars();
+      setCalOrderDraft(null);
+    } catch (e: any) { setError(e?.message ?? "Feil"); } finally { setSavingCalOrder(false); }
+  }
 
   async function saveFamilyName() {
     const name = familyName.trim();
@@ -647,18 +670,45 @@ async function saveCalendarName(calendarId: string) {
 
         <h3 style={{ marginTop: 16 }}>Kalenderliste</h3>
 
+        {calOrderDraft && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+            <button onClick={saveCalOrder} disabled={savingCalOrder} style={{ padding: "7px 14px" }}>
+              {savingCalOrder ? "Lagrer…" : "Lagre rekkefølge"}
+            </button>
+            <button onClick={() => setCalOrderDraft(null)} disabled={savingCalOrder} style={{ padding: "7px 14px" }}>
+              Avbryt
+            </button>
+          </div>
+        )}
+
         <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
-          {calendars.map((c) => {
+          {(calOrderDraft ?? calendars).map((c, idx, displayList) => {
             const name = String((c as any).summary ?? (c as any).title ?? "");
             return (
               <div
                 key={c.id}
-                onClick={() => setSelectedCalId(c.id)}
-                style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 14px", borderBottom: "1px solid #222", cursor: "pointer" }}
+                style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderBottom: "1px solid #222" }}
               >
-                <span style={{ flex: 1, fontSize: 14 }}>{name || <span style={{ opacity: 0.5 }}>—</span>}</span>
-                <span style={{ fontSize: 13, opacity: 0.6, flexShrink: 0 }}>#{(c as any).sort_order ?? "—"}</span>
-                <span style={{ opacity: 0.4, fontSize: 16 }}>›</span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                  <button
+                    type="button"
+                    disabled={idx === 0}
+                    onClick={() => moveCalendarDraft(idx, "up")}
+                    style={{ padding: "2px 6px", fontSize: 11, lineHeight: 1, opacity: idx === 0 ? 0.3 : 1 }}
+                  >↑</button>
+                  <button
+                    type="button"
+                    disabled={idx === displayList.length - 1}
+                    onClick={() => moveCalendarDraft(idx, "down")}
+                    style={{ padding: "2px 6px", fontSize: 11, lineHeight: 1, opacity: idx === displayList.length - 1 ? 0.3 : 1 }}
+                  >↓</button>
+                </div>
+                <span
+                  style={{ flex: 1, fontSize: 14, cursor: "pointer" }}
+                  onClick={() => setSelectedCalId(c.id)}
+                >{name || <span style={{ opacity: 0.5 }}>—</span>}</span>
+                <span style={{ fontSize: 13, opacity: 0.6, flexShrink: 0 }}>#{calOrderDraft ? idx + 1 : ((c as any).sort_order ?? "—")}</span>
+                <span style={{ opacity: 0.4, fontSize: 16, cursor: "pointer" }} onClick={() => setSelectedCalId(c.id)}>›</span>
               </div>
             );
           })}
@@ -1013,7 +1063,8 @@ async function saveCalendarName(calendarId: string) {
       const c = calendars.find((x) => x.id === selectedCalId);
       if (!c) return null;
       const name = String((c as any).summary ?? (c as any).title ?? "");
-      const idx = calendars.findIndex((x) => x.id === selectedCalId);
+      const displayList = calOrderDraft ?? calendars;
+      const idx = displayList.findIndex((x) => x.id === selectedCalId);
       return (
         <div
           style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 150 }}
@@ -1028,41 +1079,18 @@ async function saveCalendarName(calendarId: string) {
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                   <button
                     type="button"
-                    disabled={calBusy || idx <= 0}
-                    style={{ padding: "6px 12px", opacity: calBusy ? 0.4 : 1 }}
+                    disabled={idx <= 0}
+                    style={{ padding: "6px 12px", opacity: idx <= 0 ? 0.4 : 1 }}
                     title="Flytt opp"
-                    onClick={async () => {
-                      setCalBusy(true); setError(null);
-                      try {
-                        await normalizeCalendarOrders();
-                        const freshIdx = calendars.findIndex((x) => x.id === c.id);
-                        if (freshIdx <= 0) return;
-                        const prev2 = calendars[freshIdx - 1];
-                        await updateCalendarOrder(c.id, prev2.sort_order ?? freshIdx * 10);
-                        await updateCalendarOrder(prev2.id, c.sort_order ?? (freshIdx + 1) * 10);
-                        await loadCalendars();
-                      } catch (e: any) { setError(e?.message ?? "Feil"); } finally { setCalBusy(false); }
-                    }}
+                    onClick={() => moveCalendarDraft(idx, "up")}
                   >↑</button>
                   <button
                     type="button"
-                    disabled={calBusy || idx >= calendars.length - 1}
-                    style={{ padding: "6px 12px", opacity: calBusy ? 0.4 : 1 }}
+                    disabled={idx >= displayList.length - 1}
+                    style={{ padding: "6px 12px", opacity: idx >= displayList.length - 1 ? 0.4 : 1 }}
                     title="Flytt ned"
-                    onClick={async () => {
-                      setCalBusy(true); setError(null);
-                      try {
-                        await normalizeCalendarOrders();
-                        const freshIdx = calendars.findIndex((x) => x.id === c.id);
-                        if (freshIdx < 0 || freshIdx >= calendars.length - 1) return;
-                        const next2 = calendars[freshIdx + 1];
-                        await updateCalendarOrder(c.id, next2.sort_order ?? (freshIdx + 2) * 10);
-                        await updateCalendarOrder(next2.id, c.sort_order ?? (freshIdx + 1) * 10);
-                        await loadCalendars();
-                      } catch (e: any) { setError(e?.message ?? "Feil"); } finally { setCalBusy(false); }
-                    }}
+                    onClick={() => moveCalendarDraft(idx, "down")}
                   >↓</button>
-                  {calBusy && <span style={{ fontSize: 12, opacity: 0.6 }}>Oppdaterer…</span>}
                 </div>
               </div>
               {/* Eier */}

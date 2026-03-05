@@ -26,6 +26,7 @@ export default function OmPage() {
     { icon: "👶", title: "Barn-kontoer", short: "Enkle brukerprofiler for barn uten e-post" },
     { icon: "📲", title: "PWA & push-varsler", short: "Fungerer som native app på mobil med push-varsler" },
     { icon: "🔐", title: "Sikker innlogging", short: "E-post, brukernavn eller magic link – flere innloggingsmåter" },
+    { icon: "🥫", title: "Matlager", short: "Hold oversikt over matvarer hjemme med utløpsdato og strekkodeskanning" },
     { icon: "⚙️", title: "Adminpanel", short: "Administrer familiemedlemmer, kalendere og invitasjoner" },
   ];
 
@@ -170,7 +171,6 @@ export default function OmPage() {
             "Fargekoding per kalender – enkel visuell oversikt over hvem som har hva",
             "Hendelser vises i dag-, uke- og månedsvisning",
             "Middagsplaner kan synkroniseres direkte inn i kalenderen",
-            "Integrasjon med Google Calendar via API",
           ])}
           {divider}
         </div>
@@ -213,7 +213,7 @@ export default function OmPage() {
         {/* ── 4. Middagsplanlegging ── */}
         <div style={{ marginBottom: 48 }}>
           {sectionTitle("🍽️ Middagsplanlegging")}
-          {p("Aldri lurt på \"hva er det til middag?\" igjen. Familio lar dere planlegge ukens middager og lagre favorittoppskriftene på ett sted.")}
+          {p("Slipp å lure på \"hva er det til middag?\" igjen. Familio lar dere planlegge ukens middager og lagre favorittoppskriftene på ett sted.")}
           {ul([
             "Planlegg middag for hver dag i uken",
             "Lagre oppskrifter med navn, ingredienser og fremgangsmåte",
@@ -266,7 +266,23 @@ export default function OmPage() {
           {divider}
         </div>
 
-        {/* ── 8. PWA & push-varsler ── */}
+        {/* ── 8. Matlager ── */}
+        <div style={{ marginBottom: 48 }}>
+          {sectionTitle("🥫 Matlager")}
+          {p("Familio lar deg holde oversikt over hva dere faktisk har hjemme av matvarer – fordelt på ulike lagersteder som hjemme, hytta eller beredskapslager.")}
+          <div style={{ fontWeight: 600, color: "#e6edf3", fontSize: 14, marginBottom: 8 }}>Funksjoner:</div>
+          {ul([
+            "Legg til varer manuelt eller ved å scanne strekkode med kameraet",
+            "Registrer utløpsdato og få push-varsel før varer går ut på dato",
+            "Organiser varer i kategorier (samme som handlelisten)",
+            "Flere lagersteder – f.eks. Hjemme, Hytta og Beredskapslager",
+            "Bruk en vare og legg den automatisk til på handlelisten",
+            "Strekkodeskanning via OpenFoodFacts (internasjonal database)",
+          ])}
+          {divider}
+        </div>
+
+        {/* ── 9. PWA & push-varsler ── */}
         <div style={{ marginBottom: 48 }}>
           {sectionTitle("📲 PWA & push-varsler")}
           {p("Familio er en Progressive Web App (PWA) – det betyr at den fungerer som en ekte app på mobil og nettbrett, uten App Store eller Google Play.")}

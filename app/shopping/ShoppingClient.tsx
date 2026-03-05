@@ -624,18 +624,21 @@ export default function ShoppingClient() {
       </div>
 
       {/* FANER */}
-      <div style={{ display: "flex", gap: 8, marginBottom: 20 }}>
+      <div style={{ display: "flex", borderBottom: `1px solid ${BORDER}`, marginBottom: 20 }}>
         {(["shopping", "dinner", "recipes"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
             style={{
-              ...btn,
-              background: tab === t ? ACCENT : "#1a1f2b",
-              border: `1px solid ${tab === t ? ACCENT : "#4b5563"}`,
-              fontWeight: tab === t ? 700 : 400,
-              fontSize: 13,
-              padding: "7px 12px",
+              padding: "10px 16px",
+              background: "transparent",
+              border: "none",
+              borderBottom: tab === t ? `2px solid ${ACCENT}` : "2px solid transparent",
+              color: tab === t ? TEXT : "#8b949e",
+              cursor: "pointer",
+              fontSize: 14,
+              fontWeight: tab === t ? 600 : 400,
+              whiteSpace: "nowrap",
             }}
           >
             {t === "shopping" ? "🛒 Handleliste" : t === "dinner" ? "🍽️ Middagsplan" : "💡 Middagstips"}

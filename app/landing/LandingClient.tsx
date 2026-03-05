@@ -34,6 +34,11 @@ const FEATURES = [
     desc: "Egne kontoer for barna med enkelt brukernavn og passord. Ingen e-postadresse nødvendig for barna.",
   },
   {
+    icon: "🥫",
+    title: "Matlager",
+    desc: "Hold oversikt over hva dere har hjemme. Registrer varer med utløpsdato, scan strekkoder og få varsler før varer går ut på dato.",
+  },
+  {
     icon: "📲",
     title: "App på alle enheter",
     desc: "Installer Familio som app på mobil og nettbrett. Fungerer offline og sender push-varsler til hele familien.",
@@ -340,11 +345,11 @@ export default function LandingClient() {
             fontSize: 17, color: "#9ea89f", lineHeight: 1.7,
             margin: "0 0 32px", maxWidth: 460,
           }}>
-            Familio samler familiekalender, oppgaver, ukepenger, handleliste og middagsplanlegging
+            Familio samler familiekalender, oppgaver, ukepenger, handleliste, middagsplanlegging og matlager
             – alt på ett sted, for hele familien.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 32 }}>
-            {["📅 Kalender", "✅ Ukepenger", "🛒 Handleliste", "🍽️ Middag"].map((t) => (
+            {["📅 Kalender", "✅ Ukepenger", "🛒 Handleliste", "🍽️ Middag", "🥫 Matlager"].map((t) => (
               <span key={t} style={{
                 background: "#1a1f2b", border: "1px solid #30363d",
                 borderRadius: 999, padding: "5px 14px", fontSize: 13, color: "#9ea89f",

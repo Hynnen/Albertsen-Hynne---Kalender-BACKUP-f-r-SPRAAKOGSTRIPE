@@ -95,11 +95,12 @@ type ScanSource = "kassal" | "openfoodfacts";
 interface ScanModalProps {
   onClose: () => void;
   onResult: (values: Partial<ItemFormValues> & { product_image_url?: string }) => void;
+  showKassal: boolean;
 }
 
-function ScanModal({ onClose, onResult }: ScanModalProps) {
+function ScanModal({ onClose, onResult, showKassal }: ScanModalProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [source, setSource] = useState<ScanSource>("kassal");
+  const [source, setSource] = useState<ScanSource>(showKassal ? "kassal" : "openfoodfacts");
   const [scanning, setScanning] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,17 +218,19 @@ function ScanModal({ onClose, onResult }: ScanModalProps) {
         </div>
 
         {/* Source selector */}
-        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-          {(["kassal", "openfoodfacts"] as ScanSource[]).map((s) => (
-            <button
-              key={s}
-              style={source === s ? btnAccent : btn}
-              onClick={() => { setSource(s); setScanning(true); setError(null); }}
-            >
-              {s === "kassal" ? "Kassal.app" : "OpenFoodFacts"}
-            </button>
-          ))}
-        </div>
+        {showKassal && (
+          <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+            {(["kassal", "openfoodfacts"] as ScanSource[]).map((s) => (
+              <button
+                key={s}
+                style={source === s ? btnAccent : btn}
+                onClick={() => { setSource(s); setScanning(true); setError(null); }}
+              >
+                {s === "kassal" ? "Kassal.app" : "OpenFoodFacts"}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Camera selector */}
         {cameras.length > 1 && (
@@ -826,11 +829,9 @@ export default function MatlagerClient() {
           {showAddMenu && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: "flex-end" }}>
               <button style={btnAccent} onClick={openAddManual}>Manuelt</button>
-              {isSuperadminFamily && (
-                <button style={btn} onClick={() => { setShowAddMenu(false); setShowScan(true); }}>
-                  Scan ▼
-                </button>
-              )}
+              <button style={btn} onClick={() => { setShowAddMenu(false); setShowScan(true); }}>
+                Scan ▼
+              </button>
             </div>
           )}
           <button
@@ -856,6 +857,7 @@ export default function MatlagerClient() {
       {showScan && (
         <ScanModal
           onClose={() => setShowScan(false)}
+          showKassal={isSuperadminFamily}
           onResult={(vals) => {
             setShowScan(false);
             setFormInitial({ ...emptyForm(), ...vals });

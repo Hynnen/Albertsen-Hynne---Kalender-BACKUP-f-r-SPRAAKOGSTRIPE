@@ -38,13 +38,6 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
 
-  // Restrict to superadmin's family
-  const admin = createSupabaseAdminClient();
-  const superadminFamilyId = await getSuperadminFamilyId(admin);
-  if (!superadminFamilyId || membership.family_id !== superadminFamilyId) {
-    return NextResponse.json({ error: "Strekkodeskanning er kun tilgjengelig for testfamilien" }, { status: 403 });
-  }
-
   const body = await req.json().catch(() => null);
   const code = (body?.code ?? "").toString().trim();
   const source: string = (body?.source ?? "kassal").toString().trim();
@@ -55,6 +48,13 @@ export async function POST(req: Request) {
   }
 
   if (source === "kassal") {
+    // Kassal.app er kun tilgjengelig for superadmin-familien
+    const admin = createSupabaseAdminClient();
+    const superadminFamilyId = await getSuperadminFamilyId(admin);
+    if (!superadminFamilyId || membership.family_id !== superadminFamilyId) {
+      return NextResponse.json({ error: "Kassal.app er kun tilgjengelig for testfamilien" }, { status: 403 });
+    }
+
     if (!KASSAL_API_KEY) {
       return NextResponse.json({ error: "KASSAL_API_KEY ikke konfigurert" }, { status: 500 });
     }
