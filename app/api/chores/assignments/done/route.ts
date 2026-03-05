@@ -82,7 +82,7 @@ export async function POST(req: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Push to parents/admins when a task is marked done (awaited so Vercel doesn't kill the function early)
+  // Push to parents/admins when a task is marked done
   if (done) {
     try {
       const taskTitle = existing.title as string | undefined;
@@ -91,17 +91,35 @@ export async function POST(req: Request) {
         getParentAdminUserIds(admin, membership.family_id),
       ]);
       const name = (profile?.display_name as string | null) || "Barnet";
-      const targets = await filterByPref(admin, parents, "task_completed");
-      if (targets.length) {
-        await sendPushToFamily(
-          membership.family_id,
-          {
-            title: "Oppgave utført",
-            body: taskTitle ? `${name}: "${taskTitle}"` : `${name} har utført en oppgave`,
-            url: "/ukepenger",
-          },
-          targets
-        );
+
+      if (requireVerification) {
+        // Task needs parent approval — use task_needs_verification pref
+        const targets = await filterByPref(admin, parents, "task_needs_verification");
+        if (targets.length) {
+          await sendPushToFamily(
+            membership.family_id,
+            {
+              title: "Oppgave venter på godkjenning",
+              body: taskTitle ? `${name}: "${taskTitle}"` : `${name} har utført en oppgave`,
+              url: "/ukepenger",
+            },
+            targets
+          );
+        }
+      } else {
+        // Task auto-verified — use task_completed pref
+        const targets = await filterByPref(admin, parents, "task_completed");
+        if (targets.length) {
+          await sendPushToFamily(
+            membership.family_id,
+            {
+              title: "Oppgave utført",
+              body: taskTitle ? `${name}: "${taskTitle}"` : `${name} har utført en oppgave`,
+              url: "/ukepenger",
+            },
+            targets
+          );
+        }
       }
     } catch {
       // Non-critical

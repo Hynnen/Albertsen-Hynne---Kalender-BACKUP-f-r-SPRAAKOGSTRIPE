@@ -303,11 +303,11 @@ function ItemFormModal({ title, initial, categories, saving, onSave, onClose }: 
 
   return (
     <div
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 90 }}
       onClick={onClose}
     >
       <div
-        style={{ background: BG3, borderRadius: "12px 12px 0 0", padding: 20, width: "100%", maxWidth: 480, border: `1px solid ${BORDER}`, paddingBottom: 32 }}
+        style={{ background: BG3, borderRadius: 12, padding: 20, width: "100%", maxWidth: 480, border: `1px solid ${BORDER}`, paddingBottom: 24, maxHeight: "80vh", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
@@ -420,11 +420,11 @@ function LocationManager({ locations, onAdd, onSetDefault, onDelete, onClose }: 
 
   return (
     <div
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "flex-end", justifyContent: "center" }}
+      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "flex-end", justifyContent: "center", paddingBottom: 90 }}
       onClick={onClose}
     >
       <div
-        style={{ background: BG3, borderRadius: "12px 12px 0 0", padding: 20, width: "100%", maxWidth: 480, border: `1px solid ${BORDER}`, paddingBottom: 32 }}
+        style={{ background: BG3, borderRadius: 12, padding: 20, width: "100%", maxWidth: 480, border: `1px solid ${BORDER}`, paddingBottom: 24, maxHeight: "80vh", overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>

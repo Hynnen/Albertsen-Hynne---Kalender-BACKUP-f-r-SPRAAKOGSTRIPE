@@ -13,6 +13,7 @@ const ALLOWED_KEYS: (keyof NotifPrefs)[] = [
   "task_assigned",
   "payment_received",
   "task_completed",
+  "task_needs_verification",
   "task_proposed",
   "proposal_reviewed",
   "pantry_expiry",

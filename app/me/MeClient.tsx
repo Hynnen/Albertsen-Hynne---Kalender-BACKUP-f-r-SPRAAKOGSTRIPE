@@ -38,6 +38,7 @@ type NotifPrefs = {
   task_assigned?: boolean;
   payment_received?: boolean;
   task_completed?: boolean;
+  task_needs_verification?: boolean;
   task_proposed?: boolean;
   proposal_reviewed?: boolean;
   pantry_expiry?: boolean;
@@ -577,8 +578,15 @@ export default function MeClient() {
               {(notifRole === "admin" || notifRole === "parent") && (
                 <>
                   <NotifToggle
-                    label="Barn har utført en oppgave"
+                    label="Barn har utført en oppgave (automatisk godkjent)"
                     prefKey="task_completed"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                  <NotifToggle
+                    label="Oppgave venter på din godkjenning"
+                    prefKey="task_needs_verification"
                     prefs={notifPrefs}
                     saving={savingNotif}
                     onChange={saveNotifPref}

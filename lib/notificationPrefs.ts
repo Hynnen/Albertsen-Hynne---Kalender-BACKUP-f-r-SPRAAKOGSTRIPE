@@ -5,6 +5,7 @@ export type NotifPrefs = {
   task_assigned?: boolean;
   payment_received?: boolean;
   task_completed?: boolean;
+  task_needs_verification?: boolean;
   task_proposed?: boolean;
   proposal_reviewed?: boolean;
   pantry_expiry?: boolean;
