@@ -42,18 +42,19 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   if (!items?.length) return NextResponse.json({ ok: true, sent: 0, items: 0 });
 
-  // Group by location
-  const byLocation = new Map<string, { locationName: string; names: string[] }>();
+  // Group by location, tracking expired status during grouping
+  const byLocation = new Map<string, { locationName: string; names: string[]; hasExpired: boolean }>();
   for (const item of items) {
-    const loc = (item.pantry_locations as unknown as { name: string } | null);
-    const locName = loc?.name ?? "Ukjent";
+    const locName = (item.pantry_locations as unknown as { name: string } | null)?.name ?? "Ukjent";
     if (!byLocation.has(item.location_id)) {
-      byLocation.set(item.location_id, { locationName: locName, names: [] });
+      byLocation.set(item.location_id, { locationName: locName, names: [], hasExpired: false });
     }
-    byLocation.get(item.location_id)!.names.push(item.name);
+    const entry = byLocation.get(item.location_id)!;
+    entry.names.push(item.name);
+    if (item.expiry_date! <= todayStr) entry.hasExpired = true;
   }
 
-  // Get all family members for push (filtered by pantry_expiry pref)
+  // Fetch members and filter by pref
   const { data: allMembers } = await admin
     .from("family_members")
     .select("user_id")
@@ -67,14 +68,9 @@ export async function POST(req: Request) {
   let totalSent = 0;
 
   // Send one push per location
-  for (const [, { locationName, names }] of byLocation) {
+  for (const [, { locationName, names, hasExpired }] of byLocation) {
     const count = names.length;
-    const expiredItems = items.filter(
-      (i) => (i.pantry_locations as unknown as { name: string } | null)?.name === locationName && i.expiry_date! <= todayStr
-    );
-    const isExpired = expiredItems.length > 0;
-
-    const title = isExpired ? "Varer er utløpt" : "Varer utløper snart";
+    const title = hasExpired ? "Varer er utløpt" : "Varer utløper snart";
     const body =
       count === 1
         ? `${names[0]} på ${locationName}`

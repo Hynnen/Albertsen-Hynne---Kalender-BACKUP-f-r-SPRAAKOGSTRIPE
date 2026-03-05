@@ -76,9 +76,11 @@ export async function POST(req: Request) {
 
   // Push to parents/admins (awaited so Vercel doesn't kill the function early)
   try {
-    const { data: profile } = await admin.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+    const [{ data: profile }, parents] = await Promise.all([
+      admin.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+      getParentAdminUserIds(admin, membership.family_id),
+    ]);
     const name = (profile?.display_name as string | null) || "Noen";
-    const parents = await getParentAdminUserIds(admin, membership.family_id);
     const targets = await filterByPref(admin, parents, "task_proposed");
     if (targets.length) {
       await sendPushToFamily(

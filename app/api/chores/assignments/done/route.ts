@@ -33,13 +33,20 @@ export async function POST(req: Request) {
 
   const admin = createSupabaseAdminClient();
 
-  // Verify the assignment belongs to this family
-  const { data: existing } = await admin
-    .from("chore_assignments")
-    .select("id, title, assigned_to, family_id")
-    .eq("id", id)
-    .eq("family_id", membership.family_id)
-    .single();
+  // Fetch assignment and family settings in parallel
+  const [{ data: existing }, { data: settings }] = await Promise.all([
+    admin
+      .from("chore_assignments")
+      .select("id, title, assigned_to, family_id")
+      .eq("id", id)
+      .eq("family_id", membership.family_id)
+      .single(),
+    admin
+      .from("chore_settings")
+      .select("require_verification")
+      .eq("family_id", membership.family_id)
+      .maybeSingle(),
+  ]);
 
   if (!existing) return NextResponse.json({ error: "Ikke funnet" }, { status: 404 });
 
@@ -48,12 +55,6 @@ export async function POST(req: Request) {
   const isParentOrAdmin = ["admin", "parent"].includes(membership.role);
   if (!isOwner && !isParentOrAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  // Sjekk om familien krever godkjenning
-  const { data: settings } = await admin
-    .from("chore_settings")
-    .select("require_verification")
-    .eq("family_id", membership.family_id)
-    .maybeSingle();
   const requireVerification = settings?.require_verification ?? true;
 
   // Bygg oppdatering
@@ -85,9 +86,11 @@ export async function POST(req: Request) {
   if (done) {
     try {
       const taskTitle = existing.title as string | undefined;
-      const { data: profile } = await admin.from("profiles").select("display_name").eq("id", existing.assigned_to).maybeSingle();
+      const [{ data: profile }, parents] = await Promise.all([
+        admin.from("profiles").select("display_name").eq("id", existing.assigned_to).maybeSingle(),
+        getParentAdminUserIds(admin, membership.family_id),
+      ]);
       const name = (profile?.display_name as string | null) || "Barnet";
-      const parents = await getParentAdminUserIds(admin, membership.family_id);
       const targets = await filterByPref(admin, parents, "task_completed");
       if (targets.length) {
         await sendPushToFamily(

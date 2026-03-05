@@ -1,12 +1,37 @@
 import webpush from "web-push";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
-function initVapid() {
-  webpush.setVapidDetails(
-    process.env.VAPID_EMAIL!,
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-    process.env.VAPID_PRIVATE_KEY!
+// Initialize VAPID once at module load — not on every request
+webpush.setVapidDetails(
+  process.env.VAPID_EMAIL!,
+  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+  process.env.VAPID_PRIVATE_KEY!
+);
+
+async function sendAll(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  subs: { endpoint: string; subscription: unknown }[],
+  message: string
+): Promise<number> {
+  const expiredEndpoints: string[] = [];
+
+  const results = await Promise.allSettled(
+    subs.map((row) =>
+      webpush
+        .sendNotification(row.subscription as webpush.PushSubscription, message)
+        .catch((err) => {
+          if (err?.statusCode === 410) expiredEndpoints.push(row.endpoint);
+          throw err;
+        })
+    )
   );
+
+  // Batch-delete all expired subscriptions in one query
+  if (expiredEndpoints.length) {
+    await admin.from("push_subscriptions").delete().in("endpoint", expiredEndpoints);
+  }
+
+  return results.filter((r) => r.status === "fulfilled").length;
 }
 
 export async function sendPushToFamily(
@@ -14,7 +39,6 @@ export async function sendPushToFamily(
   payload: { title: string; body: string; url?: string },
   targetUserIds?: string[]
 ): Promise<number> {
-  initVapid();
   const admin = createSupabaseAdminClient();
 
   let query = admin
@@ -29,22 +53,7 @@ export async function sendPushToFamily(
   const { data: subs } = await query;
   if (!subs?.length) return 0;
 
-  const message = JSON.stringify(payload);
-  const results = await Promise.allSettled(
-    subs.map((row) =>
-      webpush
-        .sendNotification(row.subscription as webpush.PushSubscription, message)
-        .catch(async (err) => {
-          // Remove expired/invalid subscriptions (HTTP 410 Gone)
-          if (err?.statusCode === 410) {
-            await admin.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
-          }
-          throw err;
-        })
-    )
-  );
-
-  return results.filter((r) => r.status === "fulfilled").length;
+  return sendAll(admin, subs, JSON.stringify(payload));
 }
 
 // Send push to specific user_ids across all families (used for superadmin notifications)
@@ -53,7 +62,6 @@ export async function sendPushToUserIds(
   payload: { title: string; body: string; url?: string }
 ): Promise<number> {
   if (!userIds.length) return 0;
-  initVapid();
   const admin = createSupabaseAdminClient();
 
   const { data: subs } = await admin
@@ -63,19 +71,5 @@ export async function sendPushToUserIds(
 
   if (!subs?.length) return 0;
 
-  const message = JSON.stringify(payload);
-  const results = await Promise.allSettled(
-    subs.map((row) =>
-      webpush
-        .sendNotification(row.subscription as webpush.PushSubscription, message)
-        .catch(async (err) => {
-          if (err?.statusCode === 410) {
-            await admin.from("push_subscriptions").delete().eq("endpoint", row.endpoint);
-          }
-          throw err;
-        })
-    )
-  );
-
-  return results.filter((r) => r.status === "fulfilled").length;
+  return sendAll(admin, subs, JSON.stringify(payload));
 }

@@ -63,14 +63,8 @@ export async function POST(req: Request) {
   // Alle kalendere
   await adminClient.from("calendars").delete().eq("family_id", familyId);
 
-  // Handleliste
-  const { data: shopCats } = await adminClient
-    .from("shopping_categories")
-    .select("id")
-    .eq("family_id", familyId);
-  if (shopCats?.length) {
-    await adminClient.from("shopping_items").delete().in("category_id", shopCats.map((c) => c.id));
-  }
+  // Handleliste — slett alle varer direkte på family_id (inkl. varer uten kategori)
+  await adminClient.from("shopping_items").delete().eq("family_id", familyId);
   await adminClient.from("shopping_categories").delete().eq("family_id", familyId);
 
   // Invitasjoner
@@ -82,13 +76,12 @@ export async function POST(req: Request) {
   // Slett selve familien
   await adminClient.from("families").delete().eq("id", familyId);
 
-  // Slett barnekonto-brukere (de har .intern e-post og kan ikke logge inn igjen uansett)
+  // Slett barnekonto-brukere parallelt
   const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
-  for (const u of authList?.users ?? []) {
-    if (memberIds.includes(u.id) && u.email?.endsWith(".intern")) {
-      await adminClient.auth.admin.deleteUser(u.id);
-    }
-  }
+  const childUserIds = (authList?.users ?? [])
+    .filter((u) => memberIds.includes(u.id) && u.email?.endsWith(".intern"))
+    .map((u) => u.id);
+  await Promise.all(childUserIds.map((uid) => adminClient.auth.admin.deleteUser(uid)));
 
   return NextResponse.json({ ok: true });
 }
