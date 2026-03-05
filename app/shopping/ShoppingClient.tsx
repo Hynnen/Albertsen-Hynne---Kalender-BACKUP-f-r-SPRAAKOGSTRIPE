@@ -894,9 +894,9 @@ export default function ShoppingClient() {
                             <button
                               onClick={() => openDinnerEdit(dateStr, plan)}
                               title={plan ? "Endre middag" : "Legg til middag"}
-                              style={btnIcon}
+                              style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
                             >
-                              {plan ? "✏️" : "+"}
+                              {plan ? "✎" : "+"}
                             </button>
 
                             {plan && (() => {
@@ -932,9 +932,9 @@ export default function ShoppingClient() {
                               <button
                                 onClick={() => deleteDinner(plan.id, dateStr)}
                                 title="Slett middag"
-                                style={{ ...btnIcon, border: "1px solid #7f1d1d", color: "#fca5a5" }}
+                                style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
                               >
-                                🗑️
+                                ×
                               </button>
                             )}
                           </div>
@@ -1189,16 +1189,16 @@ export default function ShoppingClient() {
                               setEditIngCatId("");
                             }}
                             title="Rediger"
-                            style={btnIcon}
+                            style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 15, padding: "2px 4px", lineHeight: 1 }}
                           >
-                            ✏️
+                            ✎
                           </button>
                           <button
                             onClick={() => deleteRecipe(r.id)}
                             title="Slett"
-                            style={{ ...btnIcon, border: "1px solid #7f1d1d", color: "#fca5a5" }}
+                            style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }}
                           >
-                            🗑️
+                            ×
                           </button>
                         </div>
                       </div>

@@ -1,7 +1,7 @@
 "use client";
 // app/matlager/MatlagerClient.tsx
 
-import React, { CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import React, { CSSProperties, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 // -------- TYPER --------
@@ -440,7 +440,7 @@ function LocationManager({ locations, onAdd, onSetDefault, onDelete, onClose }: 
               {!loc.is_default && (
                 <button style={btnSm} onClick={() => onSetDefault(loc.id)}>Sett standard</button>
               )}
-              <button style={{ ...btnSm, ...btnDanger }} onClick={() => onDelete(loc.id)}>Slett</button>
+              <button style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }} title="Slett lagersted" onClick={() => onDelete(loc.id)}>×</button>
             </div>
           ))}
         </div>
@@ -457,6 +457,191 @@ function LocationManager({ locations, onAdd, onSetDefault, onDelete, onClose }: 
             {saving ? "…" : "Legg til"}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// -------- LOCATION TABS WITH OVERFLOW DROPDOWN --------
+function LocationTabs({
+  locations,
+  activeLocId,
+  onSelect,
+  onManage,
+}: {
+  locations: Location[];
+  activeLocId: string | null;
+  onSelect: (id: string) => void;
+  onManage: () => void;
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const phantomRef = useRef<HTMLDivElement>(null);
+  const dropRef = useRef<HTMLDivElement>(null);
+  const [cutoff, setCutoff] = useState(locations.length);
+  const [dropOpen, setDropOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const phantom = phantomRef.current;
+    if (!wrap || !phantom) return;
+
+    const compute = () => {
+      const spans = phantom.querySelectorAll<HTMLElement>("[data-ph]");
+      if (!spans.length) return;
+      const GEAR = 44;
+      const MORE = 76;
+      const widths = Array.from(spans).map((s) => s.offsetWidth);
+      const total = widths.reduce((a, b) => a + b, 0);
+
+      // All fit without needing a "Mer" button
+      if (total <= wrap.clientWidth - GEAR) {
+        setCutoff(spans.length);
+        return;
+      }
+
+      // Find cutoff reserving space for "Mer" button
+      const available = wrap.clientWidth - GEAR - MORE;
+      let sum = 0;
+      let cut = 0;
+      for (const w of widths) {
+        if (sum + w > available) break;
+        sum += w;
+        cut++;
+      }
+      setCutoff(Math.max(1, cut));
+    };
+
+    const ro = new ResizeObserver(compute);
+    ro.observe(wrap);
+    compute();
+    return () => ro.disconnect();
+  }, [locations]);
+
+  useEffect(() => {
+    if (!dropOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (!dropRef.current?.contains(e.target as Node)) setDropOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [dropOpen]);
+
+  const visibleLocs = locations.slice(0, cutoff);
+  const hiddenLocs = locations.slice(cutoff);
+  const activeIsHidden = hiddenLocs.some((l) => l.id === activeLocId);
+  const activeName = locations.find((l) => l.id === activeLocId)?.name;
+
+  return (
+    <div ref={wrapRef} style={{ position: "relative", borderBottom: `1px solid ${BORDER}`, background: BG2 }}>
+      {/* Phantom row — invisible, used only for width measurement */}
+      <div
+        ref={phantomRef}
+        aria-hidden
+        style={{ position: "absolute", top: 0, left: 0, right: 0, visibility: "hidden", height: 0, display: "flex", pointerEvents: "none", overflow: "hidden" }}
+      >
+        {locations.map((loc) => (
+          <span
+            key={loc.id}
+            data-ph
+            style={{ padding: "10px 16px", fontSize: 14, whiteSpace: "nowrap", flexShrink: 0, fontWeight: 600 }}
+          >
+            {loc.name}{loc.is_default ? " ★" : ""}
+          </span>
+        ))}
+      </div>
+
+      {/* Display row */}
+      <div style={{ display: "flex" }}>
+        {visibleLocs.map((loc) => (
+          <button
+            key={loc.id}
+            style={{
+              padding: "10px 16px",
+              background: "transparent",
+              border: "none",
+              borderBottom: activeLocId === loc.id ? `2px solid ${ACCENT}` : "2px solid transparent",
+              color: activeLocId === loc.id ? TEXT : MUTED,
+              cursor: "pointer",
+              fontSize: 14,
+              whiteSpace: "nowrap",
+              fontWeight: activeLocId === loc.id ? 600 : 400,
+            }}
+            onClick={() => onSelect(loc.id)}
+          >
+            {loc.name}{loc.is_default ? " ★" : ""}
+          </button>
+        ))}
+
+        <div style={{ flex: 1 }} />
+
+        {/* "Mer ▾" dropdown for overflow locations */}
+        {hiddenLocs.length > 0 && (
+          <div ref={dropRef} style={{ position: "relative", flexShrink: 0 }}>
+            <button
+              style={{
+                padding: "10px 14px",
+                background: "transparent",
+                border: "none",
+                borderBottom: activeIsHidden ? `2px solid ${ACCENT}` : "2px solid transparent",
+                color: activeIsHidden ? TEXT : MUTED,
+                cursor: "pointer",
+                fontSize: 14,
+                whiteSpace: "nowrap",
+                fontWeight: activeIsHidden ? 600 : 400,
+              }}
+              onClick={() => setDropOpen((v) => !v)}
+            >
+              {activeIsHidden ? `${activeName ?? "Mer"} ▾` : "Mer ▾"}
+            </button>
+            {dropOpen && (
+              <div
+                style={{
+                  position: "absolute",
+                  top: "100%",
+                  right: 0,
+                  background: BG2,
+                  border: `1px solid ${BORDER}`,
+                  borderRadius: 8,
+                  zIndex: 100,
+                  minWidth: 160,
+                  boxShadow: "0 4px 20px rgba(0,0,0,0.5)",
+                  overflow: "hidden",
+                }}
+              >
+                {hiddenLocs.map((loc, i) => (
+                  <button
+                    key={loc.id}
+                    style={{
+                      display: "block",
+                      width: "100%",
+                      padding: "11px 16px",
+                      background: activeLocId === loc.id ? BG3 : "transparent",
+                      border: "none",
+                      borderBottom: i < hiddenLocs.length - 1 ? `1px solid ${BORDER}` : "none",
+                      color: activeLocId === loc.id ? ACCENT : TEXT,
+                      cursor: "pointer",
+                      fontSize: 14,
+                      textAlign: "left",
+                      fontWeight: activeLocId === loc.id ? 600 : 400,
+                    }}
+                    onClick={() => { onSelect(loc.id); setDropOpen(false); }}
+                  >
+                    {loc.name}{loc.is_default ? " ★" : ""}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Gear button */}
+        <button
+          style={{ padding: "10px 14px", background: "transparent", border: "none", color: MUTED, cursor: "pointer", fontSize: 18, flexShrink: 0 }}
+          onClick={onManage}
+          title="Administrer lagersteder"
+        >
+          ⚙
+        </button>
       </div>
     </div>
   );
@@ -712,35 +897,13 @@ export default function MatlagerClient() {
         </div>
       )}
 
-      {/* Location tabs */}
-      <div style={{ display: "flex", gap: 0, overflowX: "auto", borderBottom: `1px solid ${BORDER}`, background: BG2 }}>
-        {locations.map((loc) => (
-          <button
-            key={loc.id}
-            style={{
-              padding: "10px 16px",
-              background: "transparent",
-              border: "none",
-              borderBottom: activeLocId === loc.id ? `2px solid ${ACCENT}` : "2px solid transparent",
-              color: activeLocId === loc.id ? TEXT : MUTED,
-              cursor: "pointer",
-              fontSize: 14,
-              whiteSpace: "nowrap",
-              fontWeight: activeLocId === loc.id ? 600 : 400,
-            }}
-            onClick={() => setActiveLocId(loc.id)}
-          >
-            {loc.name}{loc.is_default ? " ★" : ""}
-          </button>
-        ))}
-        <button
-          style={{ padding: "10px 16px", background: "transparent", border: "none", color: MUTED, cursor: "pointer", fontSize: 18, flexShrink: 0 }}
-          onClick={() => setShowLocManager(true)}
-          title="Administrer lagersteder"
-        >
-          ⚙
-        </button>
-      </div>
+      {/* Location tabs with overflow dropdown */}
+      <LocationTabs
+        locations={locations}
+        activeLocId={activeLocId}
+        onSelect={setActiveLocId}
+        onManage={() => setShowLocManager(true)}
+      />
 
       {/* Item list */}
       <div style={{ padding: "12px 16px", maxWidth: 600, margin: "0 auto" }}>
@@ -791,7 +954,8 @@ export default function MatlagerClient() {
                           Bruk
                         </button>
                         <button
-                          style={btnSm}
+                          style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 15, padding: "2px 4px", lineHeight: 1 }}
+                          title="Rediger"
                           onClick={(e) => { e.stopPropagation(); openEdit(item); }}
                         >
                           ✎
@@ -808,10 +972,11 @@ export default function MatlagerClient() {
                           {item.barcode && <span style={{ marginLeft: 12 }}>EAN: {item.barcode}</span>}
                         </div>
                         <button
-                          style={{ ...btnSm, ...btnDanger, marginTop: 8 }}
+                          style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1, marginTop: 8 }}
+                          title="Slett"
                           onClick={() => { if (confirm("Slette varen?")) deleteItem(item.id); }}
                         >
-                          Slett
+                          ×
                         </button>
                       </div>
                     )}
@@ -835,7 +1000,7 @@ export default function MatlagerClient() {
             </div>
           )}
           <button
-            style={{ ...btnAccent, width: 52, height: 52, borderRadius: "50%", fontSize: 28, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 16px rgba(0,0,0,0.5)" }}
+            style={{ ...btnAccent, width: 40, height: 40, borderRadius: "50%", fontSize: 20, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 4px 16px rgba(0,0,0,0.5)" }}
             onClick={() => setShowAddMenu((p) => !p)}
           >
             {showAddMenu ? "✕" : "+"}
