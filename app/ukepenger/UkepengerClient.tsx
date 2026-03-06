@@ -45,6 +45,7 @@ type ChoreProposal = {
   proposed_by: string;
   title: string;
   suggested_value: number;
+  required_completions?: number;
   status: "pending" | "approved" | "rejected";
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -218,6 +219,7 @@ export default function UkepengerClient() {
   const [showProposeModal, setShowProposeModal] = useState(false);
   const [proposeTitle, setProposeTitle] = useState("");
   const [proposeValue, setProposeValue] = useState("");
+  const [proposeRequiredCompletions, setProposeRequiredCompletions] = useState("1");
   const [proposeBusy, setProposeBusy] = useState(false);
   // Barn: tøm gjennomgåtte forslag
   const [clearProposalsBusy, setClearProposalsBusy] = useState(false);
@@ -613,17 +615,19 @@ export default function UkepengerClient() {
     const title = proposeTitle.trim();
     if (!title) return;
     const value = parseFloat(proposeValue) || 0;
+    const reqComp = Math.max(1, parseInt(proposeRequiredCompletions) || 1);
     setProposeBusy(true);
     const res = await fetch("/api/chores/proposals", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, suggested_value: value }),
+      body: JSON.stringify({ title, suggested_value: value, required_completions: reqComp }),
     });
     if (res.ok) {
       const j = await res.json();
       setProposals((prev) => [j.proposal, ...prev]);
       setProposeTitle("");
       setProposeValue("");
+      setProposeRequiredCompletions("1");
       setShowProposeModal(false);
     }
     setProposeBusy(false);
@@ -669,6 +673,7 @@ export default function UkepengerClient() {
           final_title: reviewTitle.trim() || reviewProposal.title,
           review_note: reviewNote.trim() || null,
           repeat_weekly: reviewRepeat,
+          required_completions: reviewProposal.required_completions ?? 1,
         }),
       });
       if (res.ok) {
@@ -1545,6 +1550,11 @@ export default function UkepengerClient() {
                   autoFocus
                 />
               </label>
+              {(reviewProposal.required_completions ?? 1) > 1 && (
+                <div style={{ fontSize: 13, opacity: 0.7, padding: "6px 10px", background: BG3, borderRadius: 6, border: `1px solid ${BORDER}` }}>
+                  Barnet foreslår at oppgaven skal utføres <strong>{reviewProposal.required_completions} ganger</strong>
+                </div>
+              )}
               <label style={{ display: "grid", gap: 4 }}>
                 <span style={{ fontSize: 13, opacity: 0.7 }}>Verdi (kr) — foreslått: {reviewProposal.suggested_value.toFixed(0)} kr</span>
                 <input
@@ -1633,6 +1643,18 @@ export default function UkepengerClient() {
                   value={proposeValue}
                   onChange={(e) => setProposeValue(e.target.value)}
                   placeholder="0"
+                  style={inputStyle}
+                />
+              </label>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Antall ganger som må utføres</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={proposeRequiredCompletions}
+                  onChange={(e) => setProposeRequiredCompletions(e.target.value)}
+                  placeholder="1"
                   style={inputStyle}
                 />
               </label>

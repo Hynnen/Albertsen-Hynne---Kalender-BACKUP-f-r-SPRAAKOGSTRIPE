@@ -29,7 +29,7 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   const { data: proposals, error } = await admin
     .from("chore_proposals")
-    .select("id, family_id, proposed_by, title, suggested_value, status, reviewed_by, reviewed_at, final_value, review_note, created_at")
+    .select("id, family_id, proposed_by, title, suggested_value, required_completions, status, reviewed_by, reviewed_at, final_value, review_note, created_at")
     .eq("family_id", membership.family_id)
     .order("created_at", { ascending: false });
 
@@ -56,6 +56,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const title = (body?.title ?? "").toString().trim();
   const suggestedValue = parseFloat(body?.suggested_value ?? "0") || 0;
+  const requiredCompletions = Math.max(1, parseInt(body?.required_completions ?? "1") || 1);
 
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
   if (title.length > 120) return NextResponse.json({ error: "Tittel er for lang" }, { status: 400 });
@@ -68,8 +69,9 @@ export async function POST(req: Request) {
       proposed_by: user.id,
       title,
       suggested_value: suggestedValue,
+      required_completions: requiredCompletions,
     })
-    .select("id, family_id, proposed_by, title, suggested_value, status, reviewed_by, reviewed_at, final_value, review_note, created_at")
+    .select("id, family_id, proposed_by, title, suggested_value, required_completions, status, reviewed_by, reviewed_at, final_value, review_note, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

@@ -5,11 +5,15 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 // ── Konfigurer videoer her ─────────────────────────────────────────────────
-// Erstatt "LEGG_INN_VIDEO_ID" med riktig YouTube-video-ID.
-// Video-ID er den 11-tegns koden etter "v=" i YouTube-URLen,
-// f.eks. https://www.youtube.com/watch?v=dQw4w9WgXcQ → "dQw4w9WgXcQ"
-const VIDEOS: { title: string; videoId: string }[] = [
-  // { title: "Kom i gang", videoId: "LEGG_INN_VIDEO_ID" },
+// Legg inn tittel og URL til selvhostet video.
+// Støttede formater: .mp4, .webm, .mov
+const VIDEOS: { title: string; src: string }[] = [
+  { title: "Kom i gang", src: "https://hynnen.com/familio/howto/Kom%20i%20gang.mp4" },
+  { title: "Overblikk", src: "https://hynnen.com/familio/howto/Overblikk.mp4" },
+  { title: "Kalender", src: "https://hynnen.com/familio/howto/Kalender.mp4" },
+  { title: "Handleliste og middag", src: "https://hynnen.com/familio/howto/Handleliste%20og%20middag.mp4" },
+  { title: "Ukepenger", src: "https://hynnen.com/familio/howto/Ukepenger.mp4" },
+  { title: "Min sider", src: "https://hynnen.com/familio/howto/Min%20side.mp4" },
 ];
 // ──────────────────────────────────────────────────────────────────────────
 
@@ -86,7 +90,7 @@ export default function HowtoModal() {
     setOpen(false);
   }
 
-  const validVideos = VIDEOS.filter((v) => v.videoId !== "LEGG_INN_VIDEO_ID");
+  const validVideos = VIDEOS.filter((v) => v.src);
   const hasVideos = validVideos.length > 0;
   const activeVideo = validVideos[activeIdx] ?? null;
 
@@ -181,27 +185,20 @@ export default function HowtoModal() {
                 </div>
               )}
 
-              {/* YouTube embed – 16:9 */}
+              {/* Selvhostet video */}
               {activeVideo && (
-                <div
+                <video
+                  key={activeVideo.src}
+                  src={activeVideo.src}
+                  controls
+                  playsInline
                   style={{
-                    position: "relative",
-                    paddingBottom: "56.25%",
-                    height: 0,
+                    width: "100%",
                     borderRadius: 10,
-                    overflow: "hidden",
                     background: "#000",
+                    display: "block",
                   }}
-                >
-                  <iframe
-                    key={activeVideo.videoId}
-                    src={`https://www.youtube-nocookie.com/embed/${activeVideo.videoId}`}
-                    title={activeVideo.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", border: 0 }}
-                  />
-                </div>
+                />
               )}
             </>
           )}
