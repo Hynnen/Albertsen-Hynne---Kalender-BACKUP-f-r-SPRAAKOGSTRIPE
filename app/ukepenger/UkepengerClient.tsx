@@ -1200,8 +1200,8 @@ export default function UkepengerClient() {
                         {a.title}
                       </span>
                       {isMulti && (
-                        <div style={{ fontSize: 13, marginTop: 4, color: a.done_at ? ACCENT : curCount > 0 ? WARN : "#9ca3af" }}>
-                          Utført {curCount} av {reqComp} ganger
+                        <div style={{ fontSize: 12, marginTop: 4, opacity: 0.7 }}>
+                          Utført {curCount}/{reqComp} ganger
                         </div>
                       )}
                     </div>
