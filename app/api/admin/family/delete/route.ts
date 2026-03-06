@@ -37,50 +37,68 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Familienavn stemmer ikke" }, { status: 400 });
   }
 
-  // Hent alle brukere i familien
-  const { data: allMembers } = await adminClient
-    .from("family_members")
-    .select("user_id")
-    .eq("family_id", familyId);
+  // Hent alle brukere og kalendere i familien parallelt
+  const [{ data: allMembers }, { data: allCalendars }] = await Promise.all([
+    adminClient.from("family_members").select("user_id").eq("family_id", familyId),
+    adminClient.from("calendars").select("id").eq("family_id", familyId),
+  ]);
 
   const memberIds = (allMembers ?? []).map((m) => m.user_id);
-
-  // Hent alle kalendere i familien
-  const { data: allCalendars } = await adminClient
-    .from("calendars")
-    .select("id")
-    .eq("family_id", familyId);
-
   const calendarIds = (allCalendars ?? []).map((c) => c.id);
 
   // Slett i riktig rekkefølge (barn før foreldre)
 
-  // Hendelser i alle familiekalendrene
+  // Kalenderpreferanser og hendelser
   if (calendarIds.length) {
+    await adminClient.from("calendar_user_prefs").delete().in("calendar_id", calendarIds);
     await adminClient.from("events").delete().in("calendar_id", calendarIds);
   }
-
-  // Alle kalendere
   await adminClient.from("calendars").delete().eq("family_id", familyId);
 
-  // Handleliste — slett alle varer direkte på family_id (inkl. varer uten kategori)
+  // Handleliste
   await adminClient.from("shopping_items").delete().eq("family_id", familyId);
   await adminClient.from("shopping_categories").delete().eq("family_id", familyId);
+
+  // Ukepenger og oppgaver
+  await adminClient.from("pocket_money_payments").delete().eq("family_id", familyId);
+  await adminClient.from("chore_assignments").delete().eq("family_id", familyId);
+  await adminClient.from("chore_proposals").delete().eq("family_id", familyId);
+  await adminClient.from("chore_templates").delete().eq("family_id", familyId);
+  await adminClient.from("chore_settings").delete().eq("family_id", familyId);
+
+  // Middag
+  await adminClient.from("dinner_plans").delete().eq("family_id", familyId);
+  await adminClient.from("dinner_recipes").delete().eq("family_id", familyId);
+
+  // Matlager (pantry_items cascade fra pantry_locations)
+  await adminClient.from("pantry_locations").delete().eq("family_id", familyId);
+
+  // Push-abonnementer
+  await adminClient.from("push_subscriptions").delete().eq("family_id", familyId);
 
   // Invitasjoner
   await adminClient.from("family_invites").delete().eq("family_id", familyId);
 
-  // Fjern alle familiemedlemmer
+  // Fjern alle familiemedlemmer og familien
   await adminClient.from("family_members").delete().eq("family_id", familyId);
-
-  // Slett selve familien
   await adminClient.from("families").delete().eq("id", familyId);
 
-  // Slett barnekonto-brukere parallelt
+  // Finn barnekonto-brukere (auth-brukere med .intern-epost)
   const { data: authList } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
-  const childUserIds = (authList?.users ?? [])
-    .filter((u) => memberIds.includes(u.id) && u.email?.endsWith(".intern"))
-    .map((u) => u.id);
+  const childUsers = (authList?.users ?? []).filter(
+    (u) => memberIds.includes(u.id) && u.email?.endsWith(".intern")
+  );
+  const childUserIds = childUsers.map((u) => u.id);
+
+  // Slett profiler og ui-prefs for barn (disse har ingen auth-konto lenger)
+  if (childUserIds.length) {
+    await Promise.all([
+      adminClient.from("profiles").delete().in("id", childUserIds),
+      adminClient.from("user_ui_prefs").delete().in("user_id", childUserIds),
+    ]);
+  }
+
+  // Slett auth-brukere for barn parallelt
   await Promise.all(childUserIds.map((uid) => adminClient.auth.admin.deleteUser(uid)));
 
   return NextResponse.json({ ok: true });

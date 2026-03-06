@@ -40,6 +40,7 @@ export default function FeedbackWidget() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   // MIDLERTIDIG: invitasjonsbug-advarsel — slett linje 43 og 138-172 når alt er ok
   const [showInviteBugWarning, setShowInviteBugWarning] = useState(true);
 
@@ -314,6 +315,15 @@ export default function FeedbackWidget() {
               <span style={{ width: 20, textAlign: "center" }}>🎬</span>
               Kom-i-gang-videoer
             </button>
+            <button
+              onClick={() => { setFeedbackOpen(false); setAboutOpen(true); }}
+              style={dropdownItemStyle}
+              onMouseEnter={(e) => (e.currentTarget.style.background = "#21262d")}
+              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+            >
+              <span style={{ width: 20, textAlign: "center" }}>ℹ️</span>
+              Om appen
+            </button>
             <div style={{ borderTop: `1px solid ${BORDER}`, margin: "6px 0" }} />
             <button
               onClick={() => openModal("bug")}
@@ -525,6 +535,79 @@ export default function FeedbackWidget() {
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Om appen-modal ── */}
+      {aboutOpen && (
+        <div
+          style={{
+            position: "fixed", inset: 0,
+            background: "rgba(0,0,0,0.7)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            zIndex: 1000, padding: 16,
+            animation: "famFadeIn 0.15s ease-out",
+          }}
+          onClick={(e) => { if (e.target === e.currentTarget) setAboutOpen(false); }}
+        >
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 14,
+              padding: "28px 24px",
+              width: "100%",
+              maxWidth: 380,
+              boxSizing: "border-box",
+              animation: "famScaleIn 0.18s ease-out",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: 48, marginBottom: 12 }}>👨‍👩‍👧‍👦</div>
+            <h2 style={{ margin: "0 0 4px", fontSize: 22, fontWeight: 700, color: TEXT }}>Familio</h2>
+            <p style={{ margin: "0 0 20px", fontSize: 13, color: MUTED }}>Familieplanlegger for hverdagen</p>
+            <div style={{
+              background: BG,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 10,
+              padding: "14px 16px",
+              textAlign: "left",
+              marginBottom: 20,
+              fontSize: 13,
+              lineHeight: 1.7,
+              color: MUTED,
+            }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Kalender</span>
+                <span style={{ color: TEXT }}>📅</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Handleliste & Middag</span>
+                <span style={{ color: TEXT }}>🛒</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Ukepenger & oppgaver</span>
+                <span style={{ color: TEXT }}>💰</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span>Matlager</span>
+                <span style={{ color: TEXT }}>📦</span>
+              </div>
+            </div>
+            <p style={{ margin: "0 0 20px", fontSize: 12, color: MUTED, lineHeight: 1.6 }}>
+              Laget med ❤️ for norske familier.
+            </p>
+            <button
+              onClick={() => setAboutOpen(false)}
+              style={{
+                background: ACCENT, color: "#fff", border: "none",
+                borderRadius: 8, padding: "10px 28px", fontSize: 14,
+                fontWeight: 600, cursor: "pointer",
+              }}
+            >
+              Lukk
+            </button>
           </div>
         </div>
       )}

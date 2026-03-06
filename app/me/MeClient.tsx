@@ -105,6 +105,11 @@ export default function MeClient() {
   const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [savingNotif, setSavingNotif] = useState<string | null>(null);
 
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   async function loadAll() {
     setRefreshing(true);
     const sb = supabaseBrowser;
@@ -612,6 +617,21 @@ export default function MeClient() {
             </div>
           )}
 
+          {/* Slett konto */}
+          <h2 style={{ margin: "16px 0 0", color: "#fca5a5" }}>Faresone</h2>
+          <div style={{ border: "1px solid #7f1d1d", borderRadius: 10, padding: "16px", background: "rgba(127,29,29,0.08)" }}>
+            <p style={{ margin: "0 0 12px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
+              Sletter kontoen din permanent. Dersom du er eneste admin og det er andre familiemedlemmer, må du gi adminrollen videre først.
+              Er du siste medlem vil hele familien og alt innhold slettes.
+            </p>
+            <button
+              onClick={() => { setDeleteOpen(true); setDeleteConfirm(""); setDeleteError(null); }}
+              style={{ background: "none", border: "1px solid #7f1d1d", borderRadius: 8, padding: "8px 16px", fontSize: 14, color: "#fca5a5", cursor: "pointer" }}
+            >
+              Slett konto
+            </button>
+          </div>
+
           {/* Utseende */}
           <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>
 
@@ -639,6 +659,64 @@ export default function MeClient() {
           </label>
         </div>
       </div>
+
+      {/* ── Slett konto-modal ── */}
+      {deleteOpen && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setDeleteOpen(false); }}
+        >
+          <div style={{ background: "#161b22", border: "1px solid #7f1d1d", borderRadius: 14, padding: "28px 24px", width: "100%", maxWidth: 420, boxSizing: "border-box" }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 700, color: "#fca5a5" }}>Slett konto</h2>
+            <p style={{ margin: "0 0 16px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
+              Dette kan ikke angres. All data knyttet til kontoen din slettes permanent.
+              {isAdmin && " Er du siste admin med andre familiemedlemmer, vil du få en feilmelding — gi adminrollen videre først."}
+            </p>
+            <p style={{ margin: "0 0 8px", fontSize: 13, color: "#e6edf3" }}>
+              Skriv <strong>SLETT</strong> for å bekrefte:
+            </p>
+            <input
+              type="text"
+              value={deleteConfirm}
+              onChange={(e) => { setDeleteConfirm(e.target.value); setDeleteError(null); }}
+              placeholder="SLETT"
+              style={{ width: "100%", boxSizing: "border-box", padding: "9px 12px", borderRadius: 8, border: "1px solid #30363d", background: "#0d1117", color: "#e6edf3", fontSize: 14, marginBottom: 12 }}
+            />
+            {deleteError && (
+              <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", fontSize: 13 }}>
+                {deleteError}
+              </div>
+            )}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                disabled={deleteBusy || deleteConfirm !== "SLETT"}
+                onClick={async () => {
+                  setDeleteBusy(true);
+                  setDeleteError(null);
+                  const res = await fetch("/api/me/delete-account", { method: "POST" });
+                  if (!res.ok) {
+                    const j = await res.json().catch(() => ({}));
+                    setDeleteError(j?.error ?? "Noe gikk galt. Prøv igjen.");
+                    setDeleteBusy(false);
+                    return;
+                  }
+                  await supabaseBrowser.auth.signOut();
+                  window.location.replace("/landing");
+                }}
+                style={{ flex: 1, background: deleteConfirm === "SLETT" ? "#991b1b" : "#374151", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: deleteBusy || deleteConfirm !== "SLETT" ? "not-allowed" : "pointer", opacity: deleteBusy ? 0.7 : 1 }}
+              >
+                {deleteBusy ? "Sletter…" : "Slett konto permanent"}
+              </button>
+              <button
+                onClick={() => setDeleteOpen(false)}
+                style={{ background: "none", border: "1px solid #30363d", borderRadius: 8, padding: "10px 16px", fontSize: 14, color: "#9ea89f", cursor: "pointer" }}
+              >
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

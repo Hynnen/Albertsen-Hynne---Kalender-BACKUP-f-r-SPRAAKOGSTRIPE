@@ -142,6 +142,7 @@ export default function LandingClient() {
   const router = useRouter();
   const [authChecking, setAuthChecking] = useState(true);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [hasFamily, setHasFamily] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   // Login state
@@ -166,13 +167,28 @@ export default function LandingClient() {
       window.matchMedia("(display-mode: fullscreen)").matches ||
       (navigator as any).standalone === true; // iOS Safari
 
+    async function checkFamilyMembership(userId: string): Promise<boolean> {
+      const { data } = await supabaseBrowser
+        .from("family_members")
+        .select("family_id")
+        .eq("user_id", userId)
+        .limit(1)
+        .maybeSingle();
+      return !!data;
+    }
+
     if (isStandalone) {
-      // Sjekk sesjon FØR redirect — unngår uendelig loop når sesjon er utløpt
-      supabaseBrowser.auth.getSession().then(({ data }) => {
+      supabaseBrowser.auth.getSession().then(async ({ data }) => {
         if (data.session) {
-          router.replace("/");
+          const memberOfFamily = await checkFamilyMembership(data.session.user.id);
+          if (memberOfFamily) {
+            router.replace("/");
+          } else {
+            setIsLoggedIn(true);
+            setHasFamily(false);
+            setAuthChecking(false);
+          }
         } else {
-          // Ikke innlogget: vis landingssiden med innloggingsskjema
           setIsLoggedIn(false);
           setAuthChecking(false);
         }
@@ -180,8 +196,14 @@ export default function LandingClient() {
       return;
     }
 
-    supabaseBrowser.auth.getSession().then(({ data }) => {
-      setIsLoggedIn(!!data.session);
+    supabaseBrowser.auth.getSession().then(async ({ data }) => {
+      if (data.session) {
+        const memberOfFamily = await checkFamilyMembership(data.session.user.id);
+        setIsLoggedIn(true);
+        setHasFamily(memberOfFamily);
+      } else {
+        setIsLoggedIn(false);
+      }
       setAuthChecking(false);
     });
   }, []);
@@ -297,7 +319,7 @@ export default function LandingClient() {
           }}>
             Om appen
           </Link>
-          {isLoggedIn ? (
+          {isLoggedIn && hasFamily ? (
             <Link href="/" style={{
               background: "#52b375", color: "#fff",
               textDecoration: "none", fontSize: 14,
@@ -365,7 +387,7 @@ export default function LandingClient() {
         </div>
 
         {/* ── Login card / Logged-in card ── */}
-        {isLoggedIn ? (
+        {isLoggedIn && hasFamily ? (
           <div className="fade-up fade-up-d2" style={{
             flex: "1 1 320px", background: "#161b22",
             border: "1px solid #30363d", borderRadius: 16,
@@ -387,6 +409,43 @@ export default function LandingClient() {
             }}>
               Gå til appen →
             </Link>
+          </div>
+        ) : isLoggedIn && !hasFamily ? (
+          <div className="fade-up fade-up-d2" style={{
+            flex: "1 1 320px", background: "#161b22",
+            border: "1px solid #30363d", borderRadius: 16,
+            padding: "28px 24px", scrollMarginTop: 72,
+            boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
+            display: "flex", flexDirection: "column", alignItems: "center",
+            textAlign: "center", gap: 16,
+          }}>
+            <div style={{ fontSize: 44 }}>🏠</div>
+            <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Ingen familie funnet</h2>
+            <p style={{ color: "#9ea89f", fontSize: 14, margin: 0, lineHeight: 1.6 }}>
+              Du er logget inn, men er ikke koblet til noen familie. Opprett en ny familie eller logg ut.
+            </p>
+            <Link href="/signup" style={{
+              display: "block", width: "100%", boxSizing: "border-box",
+              background: "#52b375", color: "#fff", textDecoration: "none",
+              borderRadius: 8, padding: "12px 16px", fontSize: 15,
+              fontWeight: 600, textAlign: "center",
+            }}>
+              Opprett ny familie →
+            </Link>
+            <button
+              onClick={async () => {
+                await supabaseBrowser.auth.signOut();
+                setIsLoggedIn(false);
+                setHasFamily(false);
+              }}
+              style={{
+                width: "100%", background: "none", border: "1px solid #30363d",
+                borderRadius: 8, padding: "10px 16px", fontSize: 14,
+                color: "#9ea89f", cursor: "pointer",
+              }}
+            >
+              Logg ut
+            </button>
           </div>
         ) : (
           <div id="login" className="fade-up fade-up-d2" style={{
