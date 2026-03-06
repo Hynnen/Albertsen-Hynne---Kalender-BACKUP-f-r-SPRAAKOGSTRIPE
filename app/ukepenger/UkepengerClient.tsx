@@ -28,6 +28,8 @@ type ChoreAssignment = {
   created_at: string;
   repeat_weekly?: boolean;
   recurring_source_id?: string | null;
+  required_completions?: number;
+  completion_count?: number;
 };
 
 type Child = {
@@ -202,6 +204,9 @@ export default function UkepengerClient() {
   const [vippsHint, setVippsHint] = useState<{ childId: string; name: string; number: string; amount: number } | null>(null);
   const [vippsConfirmBusy, setVippsConfirmBusy] = useState(false);
 
+  // --- Antall ganger ---
+  const [assignRequiredCompletions, setAssignRequiredCompletions] = useState("1");
+
   // --- Gjentagelse ---
   const [assignRepeat, setAssignRepeat] = useState(false);
   const [reviewRepeat, setReviewRepeat] = useState(false);
@@ -365,6 +370,7 @@ export default function UkepengerClient() {
     setAssignTo(childId ?? children[0]?.user_id ?? "");
     setAssignFromTemplate(templateId ?? "");
     setAssignRepeat(false);
+    setAssignRequiredCompletions("1");
     setShowAssignModal(true);
   }
 
@@ -382,6 +388,7 @@ export default function UkepengerClient() {
         week_start: weekStartStr,
         template_id: assignFromTemplate || null,
         repeat_weekly: assignRepeat,
+        required_completions: Math.max(1, parseInt(assignRequiredCompletions) || 1),
       }),
     });
     if (res.ok) {
@@ -940,7 +947,10 @@ export default function UkepengerClient() {
                     <p style={{ opacity: 0.5, fontSize: 13, margin: 0 }}>Ingen oppgaver denne uken.</p>
                   ) : (
                     <div style={{ display: "grid", gap: 6 }}>
-                      {childAssignments.map((a) => (
+                      {childAssignments.map((a) => {
+                        const reqComp = a.required_completions ?? 1;
+                        const curCount = a.completion_count ?? 0;
+                        return (
                         <div
                           key={a.id}
                           style={{
@@ -958,9 +968,16 @@ export default function UkepengerClient() {
                           <span style={{ fontSize: 16, flexShrink: 0 }}>
                             {a.verified_at ? "✅" : a.done_at ? "⏳" : "⬜"}
                           </span>
-                          <span style={{ flex: 1, fontSize: 14, textDecoration: a.verified_at ? "line-through" : "none", opacity: a.verified_at ? 0.6 : 1 }}>
-                            {a.title}
-                          </span>
+                          <div style={{ flex: 1 }}>
+                            <span style={{ fontSize: 14, textDecoration: a.verified_at ? "line-through" : "none", opacity: a.verified_at ? 0.6 : 1 }}>
+                              {a.title}
+                            </span>
+                            {reqComp > 1 && (
+                              <div style={{ fontSize: 12, opacity: 0.7, marginTop: 2 }}>
+                                Utført {curCount}/{reqComp} ganger
+                              </div>
+                            )}
+                          </div>
                           <span style={{ fontSize: 13, fontWeight: 600, color: a.verified_at ? ACCENT : TEXT }}>
                             {a.value.toFixed(0)} kr
                           </span>
@@ -1004,7 +1021,8 @@ export default function UkepengerClient() {
                             ×
                           </button>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -1151,7 +1169,11 @@ export default function UkepengerClient() {
             <div style={{ display: "grid", gap: 8 }}>
               {assignments
                 .filter((a) => a.assigned_to === userId)
-                .map((a) => (
+                .map((a) => {
+                  const reqComp = a.required_completions ?? 1;
+                  const curCount = a.completion_count ?? 0;
+                  const isMulti = reqComp > 1;
+                  return (
                   <div
                     key={a.id}
                     style={{
@@ -1164,27 +1186,54 @@ export default function UkepengerClient() {
                       opacity: busyId === a.id ? 0.6 : 1,
                     }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={!!a.done_at}
-                      disabled={!!a.verified_at || busyId === a.id}
-                      onChange={() => toggleDone(a)}
-                      style={{ width: 20, height: 20, accentColor: ACCENT, flexShrink: 0, cursor: a.verified_at ? "default" : "pointer" }}
-                    />
-                    <span style={{ flex: 1, fontSize: 15, textDecoration: a.verified_at ? "line-through" : "none", opacity: a.verified_at ? 0.6 : 1 }}>
-                      {a.title}
-                    </span>
-                    <div style={{ textAlign: "right", flexShrink: 0 }}>
+                    {!isMulti && (
+                      <input
+                        type="checkbox"
+                        checked={!!a.done_at}
+                        disabled={!!a.verified_at || busyId === a.id}
+                        onChange={() => toggleDone(a)}
+                        style={{ width: 20, height: 20, accentColor: ACCENT, flexShrink: 0, cursor: a.verified_at ? "default" : "pointer" }}
+                      />
+                    )}
+                    <div style={{ flex: 1 }}>
+                      <span style={{ fontSize: 15, textDecoration: a.verified_at ? "line-through" : "none", opacity: a.verified_at ? 0.6 : 1 }}>
+                        {a.title}
+                      </span>
+                      {isMulti && (
+                        <div style={{ fontSize: 13, marginTop: 4, color: a.done_at ? ACCENT : curCount > 0 ? WARN : "#9ca3af" }}>
+                          Utført {curCount} av {reqComp} ganger
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ textAlign: "right", flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4 }}>
                       <div style={{ fontWeight: 700, color: a.verified_at ? ACCENT : TEXT }}>
                         {a.value.toFixed(0)} kr
                       </div>
-                      <div style={{ fontSize: 11, opacity: 0.6 }}>
-                        {a.verified_at ? "✅ Godkjent" : a.done_at ? "⏳ Venter" : "⬜ Ikke gjort"}
-                      </div>
-                      {/* Angre-knapp: barn kan angre ferdigmarkering hvis ikke godkjent ennå */}
-                      {a.done_at && !a.verified_at && (
+                      {!isMulti && (
+                        <div style={{ fontSize: 11, opacity: 0.6 }}>
+                          {a.verified_at ? "✅ Godkjent" : a.done_at ? "⏳ Venter" : "⬜ Ikke gjort"}
+                        </div>
+                      )}
+                      {/* Multi-completion: Utfør-knapp */}
+                      {isMulti && !a.verified_at && !a.done_at && (
                         <button
                           onClick={() => toggleDone(a)}
+                          disabled={busyId === a.id}
+                          style={{ ...btnAccent, fontSize: 13, padding: "5px 12px" }}
+                        >
+                          {busyId === a.id ? "…" : "Utfør"}
+                        </button>
+                      )}
+                      {isMulti && a.done_at && !a.verified_at && (
+                        <div style={{ fontSize: 11, opacity: 0.6 }}>⏳ Venter godkjenning</div>
+                      )}
+                      {isMulti && a.verified_at && (
+                        <div style={{ fontSize: 11, opacity: 0.6 }}>✅ Godkjent</div>
+                      )}
+                      {/* Angre-knapp: for enkelt-oppgaver via toggleDone, for fler-ganger via rejectAssignment */}
+                      {!a.verified_at && (a.done_at || (!isMulti ? false : curCount > 0)) && (
+                        <button
+                          onClick={() => isMulti ? rejectAssignment(a) : toggleDone(a)}
                           disabled={busyId === a.id}
                           style={{ fontSize: 11, background: "none", border: "none", color: "#9ca3af", cursor: "pointer", padding: "2px 0", textDecoration: "underline" }}
                         >
@@ -1193,7 +1242,8 @@ export default function UkepengerClient() {
                       )}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
             </div>
           )}
 
@@ -1445,6 +1495,24 @@ export default function UkepengerClient() {
                   style={{ width: 16, height: 16, accentColor: ACCENT }}
                 />
                 🔁 Gjenta ukentlig
+              </label>
+
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Antall ganger som må utføres</span>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={assignRequiredCompletions}
+                  onChange={(e) => setAssignRequiredCompletions(e.target.value)}
+                  placeholder="1"
+                  style={{ ...inputStyle, width: 100 }}
+                />
+                {parseInt(assignRequiredCompletions) > 1 && (
+                  <span style={{ fontSize: 12, opacity: 0.6 }}>
+                    Barnet må trykke «Utfør» {assignRequiredCompletions} ganger for å fullføre oppgaven
+                  </span>
+                )}
               </label>
 
               <div style={{ display: "flex", gap: 8, marginTop: 4 }}>

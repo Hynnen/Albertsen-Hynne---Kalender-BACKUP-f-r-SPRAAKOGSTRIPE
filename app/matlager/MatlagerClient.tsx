@@ -369,26 +369,65 @@ function ItemFormModal({ title, initial, categories, saving, onSave, onClose }: 
 
 // -------- USE CONFIRM DIALOG --------
 interface UseDialogProps {
-  itemName: string;
-  onUse: (addToShopping: boolean) => void;
+  item: PantryItem;
+  onPartialUse: (newQuantity: string) => void;
+  onFullUse: (addToShopping: boolean) => void;
   onClose: () => void;
 }
 
-function UseDialog({ itemName, onUse, onClose }: UseDialogProps) {
+function UseDialog({ item, onPartialUse, onFullUse, onClose }: UseDialogProps) {
+  const [remaining, setRemaining] = useState(item.quantity ?? "");
+  const [step, setStep] = useState<"quantity" | "shopping">(
+    item.quantity ? "quantity" : "shopping"
+  );
+
+  const overlay: React.CSSProperties = { position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 };
+  const panel: React.CSSProperties = { background: BG3, borderRadius: 12, padding: 20, maxWidth: 360, width: "100%", border: `1px solid ${BORDER}` };
+
+  if (step === "quantity") {
+    return (
+      <div style={overlay} onClick={onClose}>
+        <div style={panel} onClick={(e) => e.stopPropagation()}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Bruk: {item.name}</div>
+          <div style={{ color: MUTED, fontSize: 13, marginBottom: 16 }}>Nåværende mengde: <strong style={{ color: TEXT }}>{item.quantity}</strong></div>
+          <label style={{ display: "block", marginBottom: 16 }}>
+            <div style={{ fontSize: 13, color: MUTED, marginBottom: 6 }}>Gjenstående mengde etter bruk:</div>
+            <input
+              type="text"
+              value={remaining}
+              onChange={(e) => setRemaining(e.target.value)}
+              placeholder="f.eks. 1, 0.5, tom = brukte alt"
+              style={{ width: "100%", boxSizing: "border-box", padding: "8px 10px", borderRadius: 8, border: `1px solid ${BORDER}`, background: BG2, color: TEXT, fontSize: 14 }}
+              autoFocus
+            />
+          </label>
+          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            {remaining.trim() ? (
+              <button style={btnAccent} onClick={() => onPartialUse(remaining.trim())}>
+                Oppdater mengde
+              </button>
+            ) : null}
+            <button style={btn} onClick={() => setStep("shopping")}>
+              Brukte alt
+            </button>
+            <button style={btnSm} onClick={onClose}>Avbryt</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div
-      style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.8)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}
-      onClick={onClose}
-    >
-      <div
-        style={{ background: BG3, borderRadius: 12, padding: 20, maxWidth: 360, width: "100%", border: `1px solid ${BORDER}` }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div style={overlay} onClick={onClose}>
+      <div style={panel} onClick={(e) => e.stopPropagation()}>
         <div style={{ fontWeight: 600, marginBottom: 8 }}>Bruk vare</div>
-        <div style={{ color: MUTED, marginBottom: 16, fontSize: 14 }}>"{itemName}" fjernes fra lageret.</div>
+        <div style={{ color: MUTED, marginBottom: 16, fontSize: 14 }}>"{item.name}" fjernes fra lageret.</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <button style={btnAccent} onClick={() => onUse(false)}>Bruk (fjern fra lager)</button>
-          <button style={btn} onClick={() => onUse(true)}>Bruk + legg til handleliste</button>
+          <button style={btnAccent} onClick={() => onFullUse(false)}>Bruk (fjern fra lager)</button>
+          <button style={btn} onClick={() => onFullUse(true)}>Bruk + legg til handleliste</button>
+          {item.quantity && (
+            <button style={btnSm} onClick={() => setStep("quantity")}>← Tilbake</button>
+          )}
           <button style={btnSm} onClick={onClose}>Avbryt</button>
         </div>
       </div>
@@ -809,7 +848,17 @@ export default function MatlagerClient() {
     setSaving(false);
   }
 
-  async function handleUse(item: PantryItem, addToShopping: boolean) {
+  async function handlePartialUse(item: PantryItem, newQuantity: string) {
+    setUseItem(null);
+    const res = await fetch("/api/pantry/items/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, quantity: newQuantity }),
+    });
+    if (res.ok) setItems((prev) => prev.map((i) => i.id === item.id ? { ...i, quantity: newQuantity } : i));
+  }
+
+  async function handleFullUse(item: PantryItem, addToShopping: boolean) {
     setUseItem(null);
     const res = await fetch("/api/pantry/items/use", {
       method: "POST",
@@ -1045,8 +1094,9 @@ export default function MatlagerClient() {
 
       {useItem && (
         <UseDialog
-          itemName={useItem.name}
-          onUse={(addToShopping) => handleUse(useItem, addToShopping)}
+          item={useItem}
+          onPartialUse={(newQty) => handlePartialUse(useItem, newQty)}
+          onFullUse={(addToShopping) => handleFullUse(useItem, addToShopping)}
           onClose={() => setUseItem(null)}
         />
       )}

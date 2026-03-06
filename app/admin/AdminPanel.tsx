@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { supabaseBrowser } from "@/lib/supabase/client";
 
 type CalendarRow = {
   id: string;
@@ -1515,13 +1516,17 @@ async function saveCalendarName(calendarId: string) {
           <p style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 8px", lineHeight: 1.6 }}>
             Dette vil <strong style={{ color: "#fca5a5" }}>permanent slette</strong> all familiedata:
           </p>
-          <ul style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 20px", paddingLeft: 20, lineHeight: 1.8 }}>
+          <ul style={{ color: "#9ea89f", fontSize: 14, margin: "0 0 16px", paddingLeft: 20, lineHeight: 1.8 }}>
             <li>Alle kalendere og hendelser</li>
             <li>Alle {members.length} familiemedlemmer og roller</li>
             <li>Handleliste, middagsplaner, oppgaver</li>
             <li>Alle invitasjoner</li>
             <li>Barnekonto-brukere slettes permanent</li>
           </ul>
+          <p style={{ color: "#9ea89f", fontSize: 13, margin: "0 0 16px", lineHeight: 1.6, padding: "10px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 8, borderLeft: "3px solid #4b5563" }}>
+            Din egen admin-konto beholdes slik at du kan logge inn igjen og opprette en ny familie.
+            Vil du slette kontoen din også, gjør det via <strong style={{ color: "#e6edf3" }}>Min side → Faresone → Slett konto</strong> i forkant.
+          </p>
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 13, color: "#9ea89f", marginBottom: 8 }}>
               Skriv inn familienavnet <strong style={{ color: "#e6edf3" }}>«{familyName}»</strong> for å bekrefte:
@@ -1560,7 +1565,7 @@ async function saveCalendarName(calendarId: string) {
                   const j = await r.json().catch(() => ({}));
                   if (!r.ok) { setDeleteFamilyError(j?.error ?? "Feil ved sletting"); }
                   else {
-                    // Logg ut og send til landing
+                    await supabaseBrowser.auth.signOut();
                     window.location.href = "/landing";
                   }
                 } catch (e: any) { setDeleteFamilyError(e?.message ?? "Feil"); }

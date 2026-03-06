@@ -8,7 +8,7 @@ import { filterByPref } from "@/lib/notificationPrefs";
 export const runtime = "nodejs";
 
 const ASSIGNMENT_SELECT =
-  "id, title, value, assigned_to, assigned_by, week_start, done_at, verified_at, verified_by, template_id, created_at, repeat_weekly, recurring_source_id";
+  "id, title, value, assigned_to, assigned_by, week_start, done_at, verified_at, verified_by, template_id, created_at, repeat_weekly, recurring_source_id, required_completions, completion_count";
 
 async function getMembership(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, userId: string) {
   const { data } = await supabase
@@ -39,7 +39,7 @@ async function materializeRecurring(
   // Hent alle gjentakende assignments fra tidligere uker
   const { data: recurring } = await admin
     .from("chore_assignments")
-    .select("id, title, value, assigned_to, assigned_by, template_id, week_start, recurring_source_id")
+    .select("id, title, value, assigned_to, assigned_by, template_id, week_start, recurring_source_id, required_completions")
     .eq("family_id", familyId)
     .eq("repeat_weekly", true)
     .lt("week_start", targetWeek)
@@ -49,7 +49,7 @@ async function materializeRecurring(
 
   // Bygg kart: rootId -> siste assignment i kjeden (allerede sortert desc)
   const chainMap = new Map<string, {
-    title: string; value: number; assigned_to: string; assigned_by: string; template_id: string | null;
+    title: string; value: number; assigned_to: string; assigned_by: string; template_id: string | null; required_completions: number;
   }>();
   for (const a of recurring) {
     const rootId: string = (a.recurring_source_id as string | null) ?? a.id;
@@ -60,6 +60,7 @@ async function materializeRecurring(
         assigned_to: a.assigned_to,
         assigned_by: a.assigned_by,
         template_id: a.template_id ?? null,
+        required_completions: (a.required_completions as number | null) ?? 1,
       });
     }
   }
@@ -96,6 +97,8 @@ async function materializeRecurring(
         template_id: d.template_id,
         repeat_weekly: true,
         recurring_source_id: rootId,
+        required_completions: d.required_completions,
+        completion_count: 0,
       });
     }
   }
@@ -153,6 +156,7 @@ export async function POST(req: Request) {
   const weekStart = (body?.week_start ?? "").toString().trim();
   const templateId = body?.template_id ?? null;
   const repeatWeekly = body?.repeat_weekly === true;
+  const requiredCompletions = Math.max(1, parseInt(body?.required_completions ?? "1") || 1);
 
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
   if (!assignedTo) return NextResponse.json({ error: "Mangler assigned_to" }, { status: 400 });
@@ -170,6 +174,8 @@ export async function POST(req: Request) {
       week_start: weekStart,
       template_id: templateId,
       repeat_weekly: repeatWeekly,
+      required_completions: requiredCompletions,
+      completion_count: 0,
     })
     .select(ASSIGNMENT_SELECT)
     .single();

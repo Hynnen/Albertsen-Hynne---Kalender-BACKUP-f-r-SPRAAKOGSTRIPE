@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   const [{ data: existing }, { data: settings }] = await Promise.all([
     admin
       .from("chore_assignments")
-      .select("id, title, assigned_to, family_id")
+      .select("id, title, assigned_to, family_id, required_completions, completion_count, done_at")
       .eq("id", id)
       .eq("family_id", membership.family_id)
       .single(),
@@ -56,19 +56,27 @@ export async function POST(req: Request) {
   if (!isOwner && !isParentOrAdmin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   const requireVerification = settings?.require_verification ?? true;
+  const reqComp: number = (existing.required_completions as number | null) ?? 1;
+  const currentCount: number = (existing.completion_count as number | null) ?? 0;
 
   // Bygg oppdatering
   const now = new Date().toISOString();
-  const updatePayload: Record<string, string | null> = {
-    done_at: done ? now : null,
-  };
-  // Auto-verifiser hvis godkjenning ikke kreves og oppgaven markeres ferdig
-  if (done && !requireVerification) {
-    updatePayload.verified_at = now;
-    updatePayload.verified_by = user.id;
-  }
-  // Un-markering nullstiller også verifisering
-  if (!done) {
+  const updatePayload: Record<string, unknown> = {};
+
+  if (done) {
+    // Increment completion count; mark done_at only when target reached
+    const newCount = currentCount + 1;
+    const isNowDone = newCount >= reqComp;
+    updatePayload.completion_count = newCount;
+    updatePayload.done_at = isNowDone ? now : null;
+    if (isNowDone && !requireVerification) {
+      updatePayload.verified_at = now;
+      updatePayload.verified_by = user.id;
+    }
+  } else {
+    // Reset: unmark and clear counter
+    updatePayload.completion_count = 0;
+    updatePayload.done_at = null;
     updatePayload.verified_at = null;
     updatePayload.verified_by = null;
   }
@@ -77,13 +85,16 @@ export async function POST(req: Request) {
     .from("chore_assignments")
     .update(updatePayload)
     .eq("id", id)
-    .select("id, done_at, verified_at, verified_by")
+    .select("id, done_at, verified_at, verified_by, completion_count")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 
-  // Push to parents/admins when a task is marked done
-  if (done) {
+  // The task is "just completed" when we incremented and reached the target
+  const justCompleted = done && (currentCount + 1) >= reqComp;
+
+  // Push to parents/admins when a task is fully completed
+  if (justCompleted) {
     try {
       const taskTitle = existing.title as string | undefined;
       const [{ data: profile }, parents] = await Promise.all([
