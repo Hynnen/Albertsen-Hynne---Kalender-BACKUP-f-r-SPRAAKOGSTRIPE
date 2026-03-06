@@ -131,7 +131,7 @@ export default function HowtoModal() {
               Kom i gang med Familio 👋
             </h2>
             <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
-              Her vil det komme videoer som viser hvordan du bruker de viktigste funksjonene i Familio.
+              Se korte videoer med tips og triks for å få mest mulig ut av Familio. Velg video med knappene under
             </p>
           </div>
           <button
