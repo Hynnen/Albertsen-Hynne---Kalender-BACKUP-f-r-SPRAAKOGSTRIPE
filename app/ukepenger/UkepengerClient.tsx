@@ -230,6 +230,7 @@ export default function UkepengerClient() {
   const [reviewNote, setReviewNote] = useState("");
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
+  const [templateBusy, setTemplateBusy] = useState(false);
 
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
@@ -340,6 +341,7 @@ export default function UkepengerClient() {
     e.preventDefault();
     const title = newTemplateTitle.trim();
     if (!title) return;
+    setTemplateBusy(true);
     const res = await fetch("/api/chores/templates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -352,6 +354,7 @@ export default function UkepengerClient() {
       setNewTemplateValue("");
       setShowTemplateForm(false);
     }
+    setTemplateBusy(false);
   }
 
   async function deleteTemplate(id: string) {
@@ -1069,8 +1072,8 @@ export default function UkepengerClient() {
                 <span style={{ opacity: 0.6, fontSize: 13 }}>kr (kan overstyres ved tildeling)</span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="submit" style={btnAccent}>Lagre mal</button>
-                <button type="button" onClick={() => setShowTemplateForm(false)} style={btn}>Avbryt</button>
+                <button type="submit" disabled={templateBusy} style={btnAccent}>{templateBusy ? "Lagrer…" : "Lagre mal"}</button>
+                <button type="button" onClick={() => setShowTemplateForm(false)} disabled={templateBusy} style={btn}>Avbryt</button>
               </div>
             </form>
           )}

@@ -195,6 +195,10 @@ export default function ShoppingClient() {
 
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [silentRefreshing, setSilentRefreshing] = useState(false);
+  const [editItemBusy, setEditItemBusy] = useState(false);
+  const [dinnerBusy, setDinnerBusy] = useState(false);
+  const [addRecipeBusy, setAddRecipeBusy] = useState(false);
+  const [updateRecipeBusy, setUpdateRecipeBusy] = useState(false);
 
   // --- Auth-sjekk ---
   useEffect(() => {
@@ -365,6 +369,7 @@ export default function ShoppingClient() {
     e.preventDefault();
     if (!editingItemId || !editItemName.trim()) return;
     const catId = editItemCatId || null;
+    setEditItemBusy(true);
     const res = await fetch("/api/shopping/items/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -378,6 +383,7 @@ export default function ShoppingClient() {
       );
       setEditingItemId(null);
     }
+    setEditItemBusy(false);
   }
 
   function toggleSortDoneToBottom() {
@@ -399,6 +405,7 @@ export default function ShoppingClient() {
   async function saveDinner(e: React.FormEvent) {
     e.preventDefault();
     if (!editingDate || !editTitle.trim()) return;
+    setDinnerBusy(true);
     const res = await fetch("/api/dinner/plans", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -412,6 +419,7 @@ export default function ShoppingClient() {
       });
       setEditingDate(null);
     }
+    setDinnerBusy(false);
   }
 
   async function deleteDinner(id: string, date: string) {
@@ -448,6 +456,7 @@ export default function ShoppingClient() {
     e.preventDefault();
     const title = newRecipeTitle.trim();
     if (!title) return;
+    setAddRecipeBusy(true);
     const res = await fetch("/api/dinner/recipes", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -464,6 +473,7 @@ export default function ShoppingClient() {
       setNewIngCatId("");
       setShowRecipeForm(false);
     }
+    setAddRecipeBusy(false);
   }
 
   async function deleteRecipe(id: string) {
@@ -481,6 +491,7 @@ export default function ShoppingClient() {
     e.preventDefault();
     const title = editRecipeTitle.trim();
     if (!title || !editingRecipeId) return;
+    setUpdateRecipeBusy(true);
     const res = await fetch("/api/dinner/recipes/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -496,6 +507,7 @@ export default function ShoppingClient() {
       setEditingRecipeId(null);
       setEditingIngIdx(null);
     }
+    setUpdateRecipeBusy(false);
   }
 
   function openIngredientPick(recipe: Recipe) {
@@ -636,7 +648,7 @@ export default function ShoppingClient() {
       </div>
 
       {/* FANER */}
-      <div style={{ display: "flex", borderBottom: `1px solid ${BORDER}`, marginBottom: 20 }}>
+      <div style={{ display: "flex", borderBottom: `1px solid ${BORDER}`, marginBottom: 20, overflowX: "auto", scrollbarWidth: "none" }}>
         {(["shopping", "dinner", "recipes"] as Tab[]).map((t) => (
           <button
             key={t}
@@ -709,17 +721,12 @@ export default function ShoppingClient() {
           </div>
 
           {/* Handleliste (gruppert) */}
-          {silentRefreshing && (
-            <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, opacity: 0.6, marginBottom: 8 }}>
-              <div style={spinner} /> Oppdaterer…
-            </div>
-          )}
           {shoppingLoading ? (
             <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
           ) : items.length === 0 ? (
             <p style={{ opacity: 0.6 }}>Handlelisten er tom. Legg til det første!</p>
           ) : (
-            <div style={{ display: "grid", gap: 16, opacity: silentRefreshing ? 0.5 : 1, pointerEvents: silentRefreshing ? "none" : "auto", transition: "opacity 0.15s" }}>
+            <div style={{ display: "grid", gap: 16, pointerEvents: silentRefreshing ? "none" : "auto", animation: silentRefreshing ? "famPulse 1.2s ease-in-out infinite" : "none" }}>
               {grouped.map((group, gi) => (
                 <div key={gi}>
                   <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: ACCENT, marginBottom: 6 }}>
@@ -760,8 +767,8 @@ export default function ShoppingClient() {
                               <option value="">Ingen kategori</option>
                               {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                             </select>
-                            <button type="submit" style={{ ...btnAccent, fontSize: 13, padding: "5px 10px" }}>Lagre</button>
-                            <button type="button" onClick={() => setEditingItemId(null)} style={{ ...btn, fontSize: 13, padding: "5px 10px" }}>Avbryt</button>
+                            <button type="submit" disabled={editItemBusy} style={{ ...btnAccent, fontSize: 13, padding: "5px 10px" }}>{editItemBusy ? "Lagrer…" : "Lagre"}</button>
+                            <button type="button" onClick={() => setEditingItemId(null)} disabled={editItemBusy} style={{ ...btn, fontSize: 13, padding: "5px 10px" }}>Avbryt</button>
                           </form>
                         ) : (
                           <div
@@ -984,8 +991,8 @@ export default function ShoppingClient() {
                           style={{ ...input, minHeight: 60, resize: "vertical" }}
                         />
                         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                          <button type="submit" style={btnAccent}>Lagre</button>
-                          <button type="button" onClick={() => setEditingDate(null)} style={btn}>Avbryt</button>
+                          <button type="submit" disabled={dinnerBusy} style={btnAccent}>{dinnerBusy ? "Lagrer…" : "Lagre"}</button>
+                          <button type="button" onClick={() => setEditingDate(null)} disabled={dinnerBusy} style={btn}>Avbryt</button>
                           {plan && (
                             <button type="button" onClick={() => deleteDinner(plan.id, dateStr)} style={btnDanger}>
                               Slett
@@ -1085,8 +1092,8 @@ export default function ShoppingClient() {
               </div>
 
               <div style={{ display: "flex", gap: 8 }}>
-                <button type="submit" style={btnAccent}>Lagre tips</button>
-                <button type="button" onClick={() => { setShowRecipeForm(false); setNewRecipeIngredients([]); setNewIngName(""); setNewIngQty(""); }} style={btn}>Avbryt</button>
+                <button type="submit" disabled={addRecipeBusy} style={btnAccent}>{addRecipeBusy ? "Lagrer…" : "Lagre tips"}</button>
+                <button type="button" onClick={() => { setShowRecipeForm(false); setNewRecipeIngredients([]); setNewIngName(""); setNewIngQty(""); }} disabled={addRecipeBusy} style={btn}>Avbryt</button>
               </div>
             </form>
           )}
@@ -1219,8 +1226,8 @@ export default function ShoppingClient() {
                       </div>
 
                       <div style={{ display: "flex", gap: 8 }}>
-                        <button type="submit" style={btnAccent}>Lagre</button>
-                        <button type="button" onClick={() => { setEditingRecipeId(null); setEditingIngIdx(null); }} style={btn}>Avbryt</button>
+                        <button type="submit" disabled={updateRecipeBusy} style={btnAccent}>{updateRecipeBusy ? "Lagrer…" : "Lagre"}</button>
+                        <button type="button" onClick={() => { setEditingRecipeId(null); setEditingIngIdx(null); }} disabled={updateRecipeBusy} style={btn}>Avbryt</button>
                       </div>
                     </form>
                   ) : (
