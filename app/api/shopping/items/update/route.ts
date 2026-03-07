@@ -16,9 +16,11 @@ export async function POST(req: Request) {
   if (!id) return NextResponse.json({ error: "Mangler id" }, { status: 400 });
   if (!name) return NextResponse.json({ error: "Mangler navn" }, { status: 400 });
 
+  const categoryId = body?.category_id ?? null;
+
   const { error } = await supabase
     .from("shopping_items")
-    .update({ name, quantity: body?.quantity ?? null })
+    .update({ name, quantity: body?.quantity ?? null, category_id: categoryId })
     .eq("id", id);
 
   if (error) {

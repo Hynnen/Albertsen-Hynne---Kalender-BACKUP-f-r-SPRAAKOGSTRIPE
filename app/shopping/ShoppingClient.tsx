@@ -143,6 +143,7 @@ export default function ShoppingClient() {
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editItemName, setEditItemName] = useState("");
   const [editItemQty, setEditItemQty] = useState("");
+  const [editItemCatId, setEditItemCatId] = useState<string>("");
   const [sortDoneToBottom, setSortDoneToBottom] = useState(true);
 
   // --- Dinner state ---
@@ -181,12 +182,19 @@ export default function ShoppingClient() {
   const [newIngCatId, setNewIngCatId] = useState<string>("");
   const [editIngCatId, setEditIngCatId] = useState<string>("");
 
+  // --- Inline-redigering av eksisterende ingrediens ---
+  const [editingIngIdx, setEditingIngIdx] = useState<number | null>(null);
+  const [editingIngName, setEditingIngName] = useState("");
+  const [editingIngQty, setEditingIngQty] = useState("");
+  const [editingIngCatId, setEditingIngCatId] = useState<string>("");
+
   // --- "Legg til i handleliste fra oppskrift"-modal ---
   const [ingredientPickRecipe, setIngredientPickRecipe] = useState<Recipe | null>(null);
   const [ingredientChecked, setIngredientChecked] = useState<boolean[]>([]);
   const [addIngBusy, setAddIngBusy] = useState(false);
 
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [silentRefreshing, setSilentRefreshing] = useState(false);
 
   // --- Auth-sjekk ---
   useEffect(() => {
@@ -197,12 +205,14 @@ export default function ShoppingClient() {
 
   // --- Stille oppdatering av handleliste (brukes av realtime og visibilitychange) ---
   async function silentRefreshShopping() {
+    setSilentRefreshing(true);
     const [catRes, itemRes] = await Promise.all([
       fetch("/api/shopping/categories"),
       fetch("/api/shopping/items"),
     ]);
     if (catRes.ok) setCategories(await catRes.json());
     if (itemRes.ok) setItems(await itemRes.json());
+    setSilentRefreshing(false);
   }
 
   // --- Supabase Realtime: lytter på endringer i handlelisten ---
@@ -354,15 +364,16 @@ export default function ShoppingClient() {
   async function saveEditItem(e: React.FormEvent) {
     e.preventDefault();
     if (!editingItemId || !editItemName.trim()) return;
+    const catId = editItemCatId || null;
     const res = await fetch("/api/shopping/items/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: editingItemId, name: editItemName.trim(), quantity: editItemQty.trim() || null }),
+      body: JSON.stringify({ id: editingItemId, name: editItemName.trim(), quantity: editItemQty.trim() || null, category_id: catId }),
     });
     if (res.ok) {
       setItems((prev) =>
         prev.map((i) =>
-          i.id === editingItemId ? { ...i, name: editItemName.trim(), quantity: editItemQty.trim() || null } : i
+          i.id === editingItemId ? { ...i, name: editItemName.trim(), quantity: editItemQty.trim() || null, category_id: catId } : i
         )
       );
       setEditingItemId(null);
@@ -483,6 +494,7 @@ export default function ShoppingClient() {
           .sort((a, b) => a.title.localeCompare(b.title, "nb"))
       );
       setEditingRecipeId(null);
+      setEditingIngIdx(null);
     }
   }
 
@@ -697,12 +709,17 @@ export default function ShoppingClient() {
           </div>
 
           {/* Handleliste (gruppert) */}
+          {silentRefreshing && (
+            <div style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, opacity: 0.6, marginBottom: 8 }}>
+              <div style={spinner} /> Oppdaterer…
+            </div>
+          )}
           {shoppingLoading ? (
             <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
           ) : items.length === 0 ? (
             <p style={{ opacity: 0.6 }}>Handlelisten er tom. Legg til det første!</p>
           ) : (
-            <div style={{ display: "grid", gap: 16 }}>
+            <div style={{ display: "grid", gap: 16, opacity: silentRefreshing ? 0.5 : 1, pointerEvents: silentRefreshing ? "none" : "auto", transition: "opacity 0.15s" }}>
               {grouped.map((group, gi) => (
                 <div key={gi}>
                   <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, color: ACCENT, marginBottom: 6 }}>
@@ -735,6 +752,14 @@ export default function ShoppingClient() {
                               placeholder="Mengde"
                               style={{ ...input, width: 80, flex: "0 0 80px", padding: "5px 8px", fontSize: 14 }}
                             />
+                            <select
+                              value={editItemCatId}
+                              onChange={(e) => setEditItemCatId(e.target.value)}
+                              style={{ ...input, flex: "0 0 120px", padding: "5px 8px", fontSize: 13 }}
+                            >
+                              <option value="">Ingen kategori</option>
+                              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                            </select>
                             <button type="submit" style={{ ...btnAccent, fontSize: 13, padding: "5px 10px" }}>Lagre</button>
                             <button type="button" onClick={() => setEditingItemId(null)} style={{ ...btn, fontSize: 13, padding: "5px 10px" }}>Avbryt</button>
                           </form>
@@ -759,7 +784,7 @@ export default function ShoppingClient() {
                               {item.quantity && <span style={{ opacity: 0.6, fontSize: 13, marginLeft: 6 }}>{item.quantity}</span>}
                             </span>
                             <button
-                              onClick={() => { setEditingItemId(item.id); setEditItemName(item.name); setEditItemQty(item.quantity ?? ""); }}
+                              onClick={() => { setEditingItemId(item.id); setEditItemName(item.name); setEditItemQty(item.quantity ?? ""); setEditItemCatId(item.category_id ?? ""); }}
                               style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 15, padding: "2px 4px", lineHeight: 1 }}
                               title="Rediger"
                             >
@@ -1095,15 +1120,61 @@ export default function ShoppingClient() {
                       <div>
                         <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 6 }}>Ingredienser</div>
                         {editRecipeIngredients.map((ing, i) => (
-                          <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 4 }}>
-                            <span style={{ flex: 1, fontSize: 14 }}>
-                              {ing.name}{ing.quantity ? <span style={{ opacity: 0.6 }}> — {ing.quantity}</span> : ""}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setEditRecipeIngredients((prev) => prev.filter((_, j) => j !== i))}
-                              style={{ ...btn, padding: "2px 8px", fontSize: 13, color: "#fee2e2", border: "1px solid #b91c1c" }}
-                            >×</button>
+                          <div key={i} style={{ marginBottom: 4 }}>
+                            {editingIngIdx === i ? (
+                              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+                                <input
+                                  value={editingIngName}
+                                  onChange={(e) => setEditingIngName(e.target.value)}
+                                  placeholder="Ingrediens"
+                                  style={{ ...input, flex: "2 1 100px", padding: "4px 8px", fontSize: 13 }}
+                                  autoFocus
+                                />
+                                <input
+                                  value={editingIngQty}
+                                  onChange={(e) => setEditingIngQty(e.target.value)}
+                                  placeholder="Mengde"
+                                  style={{ ...input, flex: "1 1 70px", padding: "4px 8px", fontSize: 13 }}
+                                />
+                                <select
+                                  value={editingIngCatId}
+                                  onChange={(e) => setEditingIngCatId(e.target.value)}
+                                  style={{ ...input, flex: "1 1 90px", padding: "4px 8px", fontSize: 12 }}
+                                >
+                                  <option value="">Ingen kat.</option>
+                                  {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const name = editingIngName.trim();
+                                    if (!name) return;
+                                    setEditRecipeIngredients((prev) => prev.map((x, j) => j === i ? { name, quantity: editingIngQty.trim(), category_id: editingIngCatId || null } : x));
+                                    setEditingIngIdx(null);
+                                  }}
+                                  style={{ ...btnAccent, padding: "4px 10px", fontSize: 12 }}
+                                >OK</button>
+                                <button type="button" onClick={() => setEditingIngIdx(null)} style={{ ...btn, padding: "4px 8px", fontSize: 12 }}>Avbryt</button>
+                              </div>
+                            ) : (
+                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <span style={{ flex: 1, fontSize: 14 }}>
+                                  {ing.name}{ing.quantity ? <span style={{ opacity: 0.6 }}> — {ing.quantity}</span> : ""}
+                                  {ing.category_id && <span style={{ opacity: 0.5, fontSize: 12, marginLeft: 6 }}>({categories.find(c => c.id === ing.category_id)?.name})</span>}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => { setEditingIngIdx(i); setEditingIngName(ing.name); setEditingIngQty(ing.quantity ?? ""); setEditingIngCatId(ing.category_id ?? ""); }}
+                                  style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 14, padding: "2px 4px", lineHeight: 1 }}
+                                  title="Rediger ingrediens"
+                                >✎</button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditRecipeIngredients((prev) => prev.filter((_, j) => j !== i))}
+                                  style={{ ...btn, padding: "2px 8px", fontSize: 13, color: "#fee2e2", border: "1px solid #b91c1c" }}
+                                >×</button>
+                              </div>
+                            )}
                           </div>
                         ))}
                         <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
@@ -1149,7 +1220,7 @@ export default function ShoppingClient() {
 
                       <div style={{ display: "flex", gap: 8 }}>
                         <button type="submit" style={btnAccent}>Lagre</button>
-                        <button type="button" onClick={() => setEditingRecipeId(null)} style={btn}>Avbryt</button>
+                        <button type="button" onClick={() => { setEditingRecipeId(null); setEditingIngIdx(null); }} style={btn}>Avbryt</button>
                       </div>
                     </form>
                   ) : (
