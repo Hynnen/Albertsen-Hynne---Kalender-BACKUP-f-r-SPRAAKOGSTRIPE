@@ -193,6 +193,11 @@ export default function ShoppingClient() {
   const [ingredientChecked, setIngredientChecked] = useState<boolean[]>([]);
   const [addIngBusy, setAddIngBusy] = useState(false);
 
+  const [autoAddCal, setAutoAddCal] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return localStorage.getItem("dinnerAutoAddCal") === "1";
+  });
+
   const [realtimeConnected, setRealtimeConnected] = useState(false);
   const [silentRefreshing, setSilentRefreshing] = useState(false);
   const [editItemBusy, setEditItemBusy] = useState(false);
@@ -418,6 +423,9 @@ export default function ShoppingClient() {
         return [...filtered, j.plan].sort((a, b) => a.date.localeCompare(b.date));
       });
       setEditingDate(null);
+      if (autoAddCal && !j.plan.added_to_calendar) {
+        addToCalendar(j.plan);
+      }
     }
     setDinnerBusy(false);
   }
@@ -882,12 +890,26 @@ export default function ShoppingClient() {
       {tab === "dinner" && (
         <div>
           {/* Uke-navigasjon */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
             <button onClick={() => setWeekNow((d) => addDays(d, -7))} style={btn}>←</button>
             <span style={{ fontWeight: 700 }}>Uke {weekNum}</span>
             <button onClick={() => setWeekNow((d) => addDays(d, 7))} style={btn}>→</button>
             <button onClick={() => setWeekNow(new Date())} style={{ ...btn, marginLeft: "auto" }}>I dag</button>
           </div>
+
+          {/* Auto-legg-til-kalender toggle */}
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16, cursor: "pointer", fontSize: 13, color: "#9ea89f", userSelect: "none" }}>
+            <input
+              type="checkbox"
+              checked={autoAddCal}
+              onChange={(e) => {
+                setAutoAddCal(e.target.checked);
+                localStorage.setItem("dinnerAutoAddCal", e.target.checked ? "1" : "0");
+              }}
+              style={{ width: 15, height: 15, accentColor: ACCENT, cursor: "pointer" }}
+            />
+            Legg til automatisk i kalender ved lagring
+          </label>
 
           {dinnerLoading ? (
             <div style={{ display: "flex", gap: 10, alignItems: "center", opacity: 0.7 }}><div style={spinner} /> Henter…</div>
@@ -1012,11 +1034,6 @@ export default function ShoppingClient() {
       {/* ======== MIDDAGSTIPS ======== */}
       {tab === "recipes" && (
         <div>
-          <div style={{ marginBottom: 16 }}>
-            <button onClick={() => setShowRecipeForm((v) => !v)} style={btnAccent}>
-              {showRecipeForm ? "Skjul skjema" : "+ Nytt middagstips"}
-            </button>
-          </div>
 
           {showRecipeForm && (
             <form onSubmit={addRecipe} style={{ ...card, marginBottom: 20, display: "grid", gap: 10 }}>
@@ -1300,6 +1317,28 @@ export default function ShoppingClient() {
               ))}
             </div>
           )}
+
+          {/* FAB — Nytt middagstips */}
+          <div style={{ position: "fixed", bottom: 80, right: 20, zIndex: 100 }}>
+            <button
+              onClick={() => setShowRecipeForm((v) => !v)}
+              style={{
+                ...btnAccent,
+                width: 52,
+                height: 52,
+                borderRadius: "50%",
+                fontSize: 26,
+                padding: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                boxShadow: "0 4px 16px rgba(0,0,0,0.5)",
+              }}
+              title={showRecipeForm ? "Skjul skjema" : "Nytt middagstips"}
+            >
+              {showRecipeForm ? "✕" : "+"}
+            </button>
+          </div>
         </div>
       )}
 

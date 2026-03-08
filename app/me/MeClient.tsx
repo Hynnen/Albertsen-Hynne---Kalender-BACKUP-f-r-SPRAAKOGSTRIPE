@@ -535,6 +535,30 @@ export default function MeClient() {
             )}
           </div>
 
+          {/* FULLKALENDER header-bakgrunn */}
+          <label style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
+            FULLKALENDER header-bakgrunn:
+            {savingHeaderBg && <Spinner />}
+            <input
+              type="color"
+              value={fullHeaderBgDraft}
+              disabled={savingHeaderBg}
+              onChange={(e) => {
+                const v = e.target.value;
+                setFullHeaderBgDraft(v);
+                setFullHeaderBg(v);
+              }}
+              onMouseUp={async () => {
+                if (fullHeaderBgDraft === fullHeaderBg) return;
+                await saveHeaderBg(fullHeaderBgDraft);
+              }}
+              onBlur={async () => {
+                await saveHeaderBg(fullHeaderBgDraft);
+              }}
+            />
+            <span style={{ opacity: 0.8 }}>{fullHeaderBgDraft}</span>
+          </label>
+
           {/* Varsler */}
           <h2 style={{ margin: "16px 0 0" }}>Varsler</h2>
           <PushSubscribe />
@@ -632,31 +656,6 @@ export default function MeClient() {
             </button>
           </div>
 
-          {/* Utseende */}
-          <h2 style={{ margin: "16px 0 0" }}>Utseende</h2>
-
-          <label style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            FULLKALENDER header-bakgrunn:
-            {savingHeaderBg && <Spinner />}
-            <input
-              type="color"
-              value={fullHeaderBgDraft}
-              disabled={savingHeaderBg}
-              onChange={(e) => {
-                const v = e.target.value;
-                setFullHeaderBgDraft(v);
-                setFullHeaderBg(v);
-              }}
-              onMouseUp={async () => {
-                if (fullHeaderBgDraft === fullHeaderBg) return;
-                await saveHeaderBg(fullHeaderBgDraft);
-              }}
-              onBlur={async () => {
-                await saveHeaderBg(fullHeaderBgDraft);
-              }}
-            />
-            <span style={{ opacity: 0.8 }}>{fullHeaderBgDraft}</span>
-          </label>
         </div>
       </div>
 
