@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_1" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 512 512">
+  <!-- Generator: Adobe Illustrator 29.8.5, SVG Export Plug-In . SVG Version: 2.1.1 Build 2)  -->
+  <defs>
+    <style>
+      .st0 {
+        fill: #e6edf3;
+      }
+
+      .st1 {
+        fill: #1a1f2b;
+      }
+
+      .st2 {
+        fill: #52b375;
+      }
+    </style>
+  </defs>
+  <rect class="st1" x="72" y="120" width="368" height="320" rx="28" ry="28"/>
+  <rect class="st2" x="72" y="120" width="368" height="100" rx="28" ry="28"/>
+  <rect class="st2" x="72" y="180" width="368" height="40"/>
+  <path class="st0" d="M182,80h0c7.73,0,14,6.27,14,14v52c0,7.73-6.27,14-14,14h0c-7.73,0-14-6.27-14-14v-52c0-7.73,6.27-14,14-14Z"/>
+  <path class="st0" d="M330,80h0c7.73,0,14,6.27,14,14v52c0,7.73-6.27,14-14,14h0c-7.73,0-14-6.27-14-14v-52c0-7.73,6.27-14,14-14Z"/>
+  <circle class="st0" cx="164" cy="300" r="20"/>
+  <circle class="st0" cx="256" cy="300" r="20"/>
+  <circle class="st0" cx="348" cy="300" r="20"/>
+  <circle class="st2" cx="164" cy="372" r="20"/>
+  <circle class="st0" cx="256" cy="372" r="20"/>
+  <circle class="st0" cx="348" cy="372" r="20"/>
+</svg>

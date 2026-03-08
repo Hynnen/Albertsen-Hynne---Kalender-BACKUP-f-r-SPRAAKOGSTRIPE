@@ -109,7 +109,7 @@ export default function SalgsbetingelserPage() {
           padding: "4px 14px", borderRadius: 999, fontSize: 13, fontWeight: 600,
           border: "1px solid rgba(82,179,117,0.22)", marginBottom: 20,
         }}>
-          Sist oppdatert: 2025
+          Sist oppdatert: Mars 2026
         </div>
         <h1 style={{
           fontSize: "clamp(28px, 5vw, 42px)", fontWeight: 800,
@@ -295,7 +295,7 @@ export default function SalgsbetingelserPage() {
             borderRadius: 8, padding: "12px 16px", marginBottom: 16,
             fontSize: 14, color: "#9ea89f",
           }}>
-            E-post: [kontakt e-post]
+            E-post: alex@hynnen.com
           </div>
           <p style={pStyle}>Selger vil forsøke å rette feilen innen rimelig tid.</p>
           <p style={{ ...pStyle, marginBottom: 8 }}>
