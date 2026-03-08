@@ -361,6 +361,7 @@ const spinner: CSSProperties = {
 
 export default function Page() {
   const activeWeekKeyRef = useRef<string>("")
+  const touchStartXRef = useRef<number | null>(null)
   const [eventsLoading, setEventsLoading] = useState(false)
   // cache per uke + kalender-sett
   const weekCacheRef = useRef(
@@ -1120,9 +1121,24 @@ function getCalColor(calOrName: Cal | string) {
     }
   }
 
+  // -------- SWIPE --------
+  function handleTouchStart(e: React.TouchEvent) {
+    touchStartXRef.current = e.touches[0].clientX
+  }
+  function handleTouchEnd(e: React.TouchEvent) {
+    if (touchStartXRef.current === null) return
+    if (modalOpen || showWeekPicker) { touchStartXRef.current = null; return }
+    const delta = e.changedTouches[0].clientX - touchStartXRef.current
+    touchStartXRef.current = null
+    if (Math.abs(delta) < 60) return
+    setNow((d) => { const n = new Date(d); n.setDate(n.getDate() + (delta < 0 ? 7 : -7)); return n })
+  }
+
   // -------- RENDER --------
  return (
   <div
+    onTouchStart={handleTouchStart}
+    onTouchEnd={handleTouchEnd}
     style={{
       fontFamily: 'system-ui',
       background: '#010409',
@@ -1195,63 +1211,6 @@ function getCalColor(calOrName: Cal | string) {
           befinner seg på HØYRE side av raden, slik at dropdown med right:0 aldri
           havner utenfor venstre skjermkant ved linjebrekk. */}
       <div style={{ marginLeft: 'auto', display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
-
-        {/* Mer-knapp med dropdown (samler +, kalendervisning, hendelsesvisning) */}
-        <div style={{ position: 'relative' }}>
-          <button
-            onClick={() => setViewMenuOpen((v) => !v)}
-            style={{ ...btnIcon, background: viewMenuOpen ? '#2d3748' : '#1a1f2b' }}
-            title="Mer"
-          >
-            {IconSliders}
-          </button>
-
-          {viewMenuOpen && (
-            <>
-              {/* Klikk utenfor for å lukke */}
-              <div
-                style={{ position: 'fixed', inset: 0, zIndex: 99 }}
-                onClick={() => setViewMenuOpen(false)}
-              />
-              <div style={{
-                position: 'absolute',
-                top: 'calc(100% + 6px)',
-                right: 0,
-                background: '#0d1117',
-                border: '1px solid #30363d',
-                borderRadius: 10,
-                padding: 6,
-                zIndex: 100,
-                minWidth: 190,
-                display: 'grid',
-                gap: 2,
-                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
-              }}>
-                <button
-                  onClick={() => { openNewEmptyModal(); setViewMenuOpen(false); }}
-                  disabled={authed !== true}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: authed === true ? 'pointer' : 'default', fontSize: 14, width: '100%', opacity: authed === true ? 1 : 0.4 }}
-                >
-                  {IconPlus} Ny aktivitet
-                </button>
-                <button
-                  onClick={() => { setFullView((v) => !v); setViewMenuOpen(false); }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
-                >
-                  {fullView ? IconCalendarFull : IconCalendarWeek}
-                  {fullView ? 'Ukesvisning' : 'Fullvisning'}
-                </button>
-                <button
-                  onClick={() => { setBubbleMode((v) => !v); setViewMenuOpen(false); }}
-                  style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
-                >
-                  {bubbleMode ? IconStripe : IconBubble}
-                  {bubbleMode ? 'Stripevisning' : 'Bobblevisning'}
-                </button>
-              </div>
-            </>
-          )}
-        </div>
 
         {/* "Henter…" indikator i top-bar */}
         {authed === true && eventsLoading && (
@@ -1895,6 +1854,58 @@ function getCalColor(calOrName: Cal | string) {
     </div>
   );
 })()}
+
+    {/* FAB — Innstillinger/filter */}
+    <div style={{ position: 'fixed', bottom: 80, right: 20, zIndex: 200 }}>
+      {viewMenuOpen && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 199 }} onClick={() => setViewMenuOpen(false)} />
+          <div style={{
+            position: 'absolute',
+            bottom: 'calc(100% + 8px)',
+            right: 0,
+            background: '#0d1117',
+            border: '1px solid #30363d',
+            borderRadius: 10,
+            padding: 6,
+            zIndex: 200,
+            minWidth: 190,
+            display: 'grid',
+            gap: 2,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+          }}>
+            <button
+              onClick={() => { openNewEmptyModal(); setViewMenuOpen(false); }}
+              disabled={authed !== true}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: authed === true ? 'pointer' : 'default', fontSize: 14, width: '100%', opacity: authed === true ? 1 : 0.4 }}
+            >
+              {IconPlus} Ny aktivitet
+            </button>
+            <button
+              onClick={() => { setFullView((v) => !v); setViewMenuOpen(false); }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+            >
+              {fullView ? IconCalendarFull : IconCalendarWeek}
+              {fullView ? 'Ukesvisning' : 'Fullvisning'}
+            </button>
+            <button
+              onClick={() => { setBubbleMode((v) => !v); setViewMenuOpen(false); }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+            >
+              {bubbleMode ? IconStripe : IconBubble}
+              {bubbleMode ? 'Stripevisning' : 'Bobblevisning'}
+            </button>
+          </div>
+        </>
+      )}
+      <button
+        onClick={() => setViewMenuOpen((v) => !v)}
+        style={{ ...btnIcon, width: 40, height: 40, borderRadius: '50%', background: viewMenuOpen ? '#2d3748' : '#1a1f2b', boxShadow: '0 4px 16px rgba(0,0,0,0.5)' }}
+        title="Innstillinger"
+      >
+        {IconSliders}
+      </button>
+    </div>
 
     {/* SKELETON / LOADING-PLACEHOLDER */}
     {(authed === null || (authed === true && cals.length > 0 && eventsLoading && Object.keys(eventsByCal).length === 0)) && (
