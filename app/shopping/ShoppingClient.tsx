@@ -1257,13 +1257,6 @@ export default function ShoppingClient() {
                           )}
                         </div>
                         <div style={{ display: "flex", gap: 6, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
-                          <button
-                            onClick={() => useRecipe(r)}
-                            title="Bruk i middagsplanen"
-                            style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
-                          >
-                            Bruk
-                          </button>
                           {(r.ingredients?.length ?? 0) > 0 && (
                             <button
                               onClick={() => openIngredientPick(r)}
@@ -1273,6 +1266,13 @@ export default function ShoppingClient() {
                               🛒
                             </button>
                           )}
+                          <button
+                            onClick={() => useRecipe(r)}
+                            title="Bruk i middagsplanen"
+                            style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
+                          >
+                            Bruk
+                          </button>
                           <button
                             onClick={() => {
                               setEditingRecipeId(r.id);
@@ -1324,10 +1324,10 @@ export default function ShoppingClient() {
               onClick={() => setShowRecipeForm((v) => !v)}
               style={{
                 ...btnAccent,
-                width: 52,
-                height: 52,
+                width: 40,
+                height: 40,
                 borderRadius: "50%",
-                fontSize: 26,
+                fontSize: 20,
                 padding: 0,
                 display: "flex",
                 alignItems: "center",
