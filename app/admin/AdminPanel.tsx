@@ -25,6 +25,7 @@ type Member = {
   vipps_number?: string | null;
   calendar?: { id: string; summary: string } | null;
   can_propose_chores?: boolean;
+  last_seen_at?: string | null;
 };
 
 type Invite = {
@@ -1136,6 +1137,11 @@ async function saveCalendarName(calendarId: string) {
               <div>
                 <div style={{ opacity: 0.6, marginBottom: 4 }}>E-post / Brukernavn</div>
                 <div style={{ fontFamily: m.username ? "monospace" : "inherit" }}>{m.username ?? m.email ?? "—"}</div>
+              </div>
+              {/* Sist aktiv */}
+              <div>
+                <div style={{ opacity: 0.6, marginBottom: 4 }}>Sist aktiv</div>
+                <div>{m.last_seen_at ? fmtIso(m.last_seen_at) : <span style={{ opacity: 0.4 }}>Ukjent</span>}</div>
               </div>
               {/* Rolle */}
               <div>

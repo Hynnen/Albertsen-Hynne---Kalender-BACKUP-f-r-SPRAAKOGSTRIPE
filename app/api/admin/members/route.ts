@@ -55,11 +55,11 @@ export async function GET() {
   if (userIds.length) {
     let { data: profiles, error: profileErr } = await adminClient
       .from("profiles")
-      .select("id, display_name, username, vipps_number")
+      .select("id, display_name, username, vipps_number, last_seen_at")
       .in("id", userIds);
 
     if (profileErr) {
-      // vipps_number-kolonnen mangler kanskje – prøv uten den
+      // vipps_number/last_seen_at-kolonnen mangler kanskje – prøv uten den
       const { data: fallback } = await adminClient
         .from("profiles")
         .select("id, display_name, username")
@@ -108,6 +108,7 @@ export async function GET() {
       vipps_number: p?.vipps_number ?? null,
       calendar: calendarByUserId[m.user_id] ?? null,
       can_propose_chores: m.can_propose_chores ?? false,
+      last_seen_at: p?.last_seen_at ?? null,
     };
   });
 

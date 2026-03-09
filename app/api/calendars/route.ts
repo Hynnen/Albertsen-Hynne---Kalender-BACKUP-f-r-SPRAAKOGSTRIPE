@@ -12,6 +12,15 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Oppdater last_seen_at (maks hvert 5. minutt, fire-and-forget)
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  supabase
+    .from("profiles")
+    .update({ last_seen_at: new Date().toISOString() })
+    .eq("id", user.id)
+    .or(`last_seen_at.is.null,last_seen_at.lt.${fiveMinutesAgo}`)
+    .then(() => {});
+
   // Finn family_id fra membership (første familie foreløpig)
   const { data: memberships, error: mErr } = await supabase
     .from("family_members")
