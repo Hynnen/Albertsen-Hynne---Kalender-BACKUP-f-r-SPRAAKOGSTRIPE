@@ -1127,7 +1127,7 @@ function getCalColor(calOrName: Cal | string) {
   }
   function handleTouchEnd(e: React.TouchEvent) {
     if (touchStartXRef.current === null) return
-    if (modalOpen || showWeekPicker) { touchStartXRef.current = null; return }
+    if (modalOpen || showWeekPicker || fullView) { touchStartXRef.current = null; return }
     const delta = e.changedTouches[0].clientX - touchStartXRef.current
     touchStartXRef.current = null
     if (Math.abs(delta) < 60) return

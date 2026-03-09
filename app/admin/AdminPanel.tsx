@@ -582,23 +582,6 @@ async function saveCalendarName(calendarId: string) {
   return (
   <div style={{ padding: 16, maxWidth: 980, margin: "0 auto" }}>
     <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-      <Link
-        href="/"
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          padding: "8px 14px",
-          borderRadius: 999,
-          border: "1px solid #4b5563",
-          background: "#1a1f2b",
-          color: "#e6edf3",
-          textDecoration: "none",
-          fontSize: 14,
-        }}
-      >
-        ← Tilbake til kalender
-      </Link>
       <button
         onClick={loadAll}
         title="Oppdater alt"
