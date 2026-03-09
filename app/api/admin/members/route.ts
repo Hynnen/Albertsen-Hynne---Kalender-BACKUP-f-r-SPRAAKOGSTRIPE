@@ -26,7 +26,7 @@ export async function GET() {
   // Hent alle medlemmer i familien (RLS + policy tillater dette for admin)
   const { data: members, error: mErr } = await supabase
     .from("family_members")
-    .select("user_id, role, created_at")
+    .select("user_id, role, created_at, can_propose_chores")
     .eq("family_id", familyId)
     .order("created_at", { ascending: true });
 
@@ -107,6 +107,7 @@ export async function GET() {
       name: null,
       vipps_number: p?.vipps_number ?? null,
       calendar: calendarByUserId[m.user_id] ?? null,
+      can_propose_chores: m.can_propose_chores ?? false,
     };
   });
 
