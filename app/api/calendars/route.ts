@@ -27,7 +27,7 @@ export async function GET() {
   // 1) Hent kalendere (defaults)
   const { data: cals, error: cErr } = await supabase
     .from("calendars")
-    .select("id, summary, is_primary, background_color, sort_order, family_id")
+    .select("id, summary, is_primary, background_color, sort_order, family_id, owner_user_id")
     .eq("family_id", familyId);
 
   if (cErr) return NextResponse.json({ error: cErr.message }, { status: 400 });
@@ -49,6 +49,9 @@ export async function GET() {
   const prefMap = new Map((prefs ?? []).map((p) => [p.calendar_id, p]));
   const fallbackColor = "#9ea89f";
 
+  // Brukeren har egne sorteringspreferanser hvis minst én kalender har sort_order satt
+  const hasUserSortPrefs = (prefs ?? []).some((p) => p.sort_order != null);
+
   // 3) Merge til effective verdier, returner samme shape UI forventer
   const merged = (cals ?? []).map((c) => {
     const p = prefMap.get(c.id);
@@ -65,15 +68,21 @@ export async function GET() {
       sort_order: effectiveSort,
       primary: c.is_primary ?? false,
       backgroundColor: effectiveColor,
+      is_mine: c.owner_user_id === user.id,
     };
   });
 
-  // 4) Sorter på effective sort_order — "Middag" alltid sist
+  // 4) Sorter: "Middag" alltid sist, ellers sort_order.
+  // Hvis brukeren IKKE har egne sorteringspreferanser: vis egen kalender øverst som standard.
   merged.sort((a, b) => {
     const aMiddag = a.summary?.toLowerCase() === "middag";
     const bMiddag = b.summary?.toLowerCase() === "middag";
     if (aMiddag && !bMiddag) return 1;
     if (!aMiddag && bMiddag) return -1;
+    if (!hasUserSortPrefs) {
+      if (a.is_mine && !b.is_mine) return -1;
+      if (!a.is_mine && b.is_mine) return 1;
+    }
     return (a.sort_order ?? 0) - (b.sort_order ?? 0);
   });
 

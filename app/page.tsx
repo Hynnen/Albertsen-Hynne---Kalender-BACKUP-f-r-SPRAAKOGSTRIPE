@@ -137,7 +137,7 @@ const IconSliders = (
   </svg>
 )
 
-type Cal = { id: string; summary: string; sort_order?: number | null; primary?: boolean; backgroundColor?: string }
+type Cal = { id: string; summary: string; sort_order?: number | null; primary?: boolean; backgroundColor?: string; is_mine?: boolean }
 type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
 const HOURS = Array.from({ length: 24 }, (_, i) =>
@@ -463,6 +463,8 @@ export default function Page() {
       if (r.ok) {
         let data = (await r.json()) as Cal[];
 
+        // API returnerer allerede riktig rekkefølge (inkl. "min kalender øverst" hvis ingen egne prefs).
+        // Klienten respekterer sort_order fra API og endrer ikke is_mine-prioriteringen.
         data.sort((a, b) => {
           const aMiddag = (a.summary ?? "").toLowerCase() === "middag";
           const bMiddag = (b.summary ?? "").toLowerCase() === "middag";
