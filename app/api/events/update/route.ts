@@ -550,16 +550,23 @@ export async function POST(req: Request) {
     bumpUserVersion(user.id);
 
     // Varsle kalender-eier — hent calendar_id fra event om det ikke er sendt med i body
-    const notifCalId = calendarId || await supabase
-      .from("events").select("calendar_id, title, starts_at").eq("id", targetId).maybeSingle()
-      .then(({ data: ev }) => ev ? { id: ev.calendar_id as string, title: ev.title as string, starts_at: ev.starts_at as string } : null)
-      .catch(() => null);
-    if (notifCalId) {
-      const resolvedCalId = typeof notifCalId === "string" ? notifCalId : notifCalId.id;
-      const resolvedTitle = typeof notifCalId === "string" ? (summary ?? "") : (summary ?? notifCalId.title ?? "");
-      const resolvedStart = typeof notifCalId === "string" ? startISO : (startISO ?? notifCalId.starts_at);
-      await notifyCalendarEvent({ calendarId: resolvedCalId, actorUserId: user.id, eventTitle: resolvedTitle, action: "endret", eventStartISO: resolvedStart }).catch(() => {});
-    }
+    try {
+      let notifCalId = calendarId;
+      let notifTitle = summary ?? "";
+      let notifStart = startISO;
+      if (!notifCalId) {
+        const { data: ev } = await supabase
+          .from("events").select("calendar_id, title, starts_at").eq("id", targetId).maybeSingle();
+        if (ev?.calendar_id) {
+          notifCalId = ev.calendar_id as string;
+          notifTitle = summary ?? (ev.title as string) ?? "";
+          notifStart = startISO ?? (ev.starts_at as string);
+        }
+      }
+      if (notifCalId) {
+        await notifyCalendarEvent({ calendarId: notifCalId, actorUserId: user.id, eventTitle: notifTitle, action: "endret", eventStartISO: notifStart });
+      }
+    } catch { /* varslingsfeil skal ikke påvirke respons */ }
 
     return NextResponse.json({ ok: true, requestId });
   } catch (err: any) {
