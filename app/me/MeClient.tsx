@@ -42,6 +42,7 @@ type NotifPrefs = {
   task_proposed?: boolean;
   proposal_reviewed?: boolean;
   pantry_expiry?: boolean;
+  calendar_event?: boolean;
 };
 
 function NotifToggle({
