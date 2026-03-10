@@ -1982,7 +1982,7 @@ function getCalColor(calOrName: Cal | string) {
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: !monthView && !fullView ? '#1f2937' : 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
             >
               {IconCalendarWeek}
-              Ukesvisning
+              Personvisning
             </button>
             <button
               onClick={() => { setMonthView(false); setFullView(true); setViewMenuOpen(false); }}
@@ -2266,7 +2266,19 @@ function getCalColor(calOrName: Cal | string) {
                               ev.stopPropagation();
                               onSelectEvent(cal.id, e);
                             }}
-                            style={{
+                            title={e.summary}
+                            style={fullCalFit ? {
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 3,
+                              marginBottom: 2,
+                              padding: '1px 3px',
+                              borderRadius: 3,
+                              background: color,
+                              cursor: 'pointer',
+                              overflow: 'hidden',
+                              minWidth: 0,
+                            } : {
                               marginBottom: 6,
                               padding: "4px 6px",
                               borderRadius: 6,
@@ -2282,8 +2294,25 @@ function getCalColor(calOrName: Cal | string) {
                                   }),
                             }}
                           >
-                            <div style={{ fontWeight: 600, ...(fullCalFit ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : {}) }}>{e.summary}</div>
-                            {!fullCalFit && <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>}
+                            {fullCalFit ? (
+                              <span style={{
+                                fontSize: 9,
+                                fontWeight: 500,
+                                color: 'var(--person-text)',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                flex: 1,
+                                lineHeight: '1.4',
+                              }}>
+                                {e.summary}
+                              </span>
+                            ) : (
+                              <>
+                                <div style={{ fontWeight: 600 }}>{e.summary}</div>
+                                <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>
+                              </>
+                            )}
                           </div>
                         ))}
                       </td>
