@@ -272,7 +272,7 @@ export async function POST(req: Request) {
 
       bumpUserVersion(user.id);
 
-      notifyCalendarEvent({
+      await notifyCalendarEvent({
         calendarId: calendarId || (master.calendar_id as string),
         actorUserId: user.id,
         eventTitle: summary ?? "",
@@ -384,7 +384,7 @@ export async function POST(req: Request) {
 
       bumpUserVersion(user.id);
 
-      notifyCalendarEvent({
+      await notifyCalendarEvent({
         calendarId: calendarId || (master.calendar_id as string),
         actorUserId: user.id,
         eventTitle: summary ?? (master.title as string) ?? "",
@@ -474,7 +474,7 @@ export async function POST(req: Request) {
 
       bumpUserVersion(user.id);
 
-      notifyCalendarEvent({
+      await notifyCalendarEvent({
         calendarId: calendarId || (master.calendar_id as string),
         actorUserId: user.id,
         eventTitle: summary ?? (master.title as string) ?? "",
@@ -550,14 +550,15 @@ export async function POST(req: Request) {
     bumpUserVersion(user.id);
 
     // Varsle kalender-eier — hent calendar_id fra event om det ikke er sendt med i body
-    if (calendarId) {
-      notifyCalendarEvent({ calendarId, actorUserId: user.id, eventTitle: summary ?? "", action: "endret", eventStartISO: startISO }).catch(() => {});
-    } else {
-      supabase.from("events").select("calendar_id, title, starts_at").eq("id", targetId).maybeSingle().then(({ data: ev }) => {
-        if (ev?.calendar_id) {
-          notifyCalendarEvent({ calendarId: ev.calendar_id as string, actorUserId: user.id, eventTitle: summary ?? (ev.title as string) ?? "", action: "endret", eventStartISO: startISO ?? String(ev.starts_at) }).catch(() => {});
-        }
-      });
+    const notifCalId = calendarId || await supabase
+      .from("events").select("calendar_id, title, starts_at").eq("id", targetId).maybeSingle()
+      .then(({ data: ev }) => ev ? { id: ev.calendar_id as string, title: ev.title as string, starts_at: ev.starts_at as string } : null)
+      .catch(() => null);
+    if (notifCalId) {
+      const resolvedCalId = typeof notifCalId === "string" ? notifCalId : notifCalId.id;
+      const resolvedTitle = typeof notifCalId === "string" ? (summary ?? "") : (summary ?? notifCalId.title ?? "");
+      const resolvedStart = typeof notifCalId === "string" ? startISO : (startISO ?? notifCalId.starts_at);
+      await notifyCalendarEvent({ calendarId: resolvedCalId, actorUserId: user.id, eventTitle: resolvedTitle, action: "endret", eventStartISO: resolvedStart }).catch(() => {});
     }
 
     return NextResponse.json({ ok: true, requestId });

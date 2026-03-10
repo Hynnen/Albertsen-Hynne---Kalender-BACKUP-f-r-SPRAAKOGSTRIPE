@@ -217,8 +217,8 @@ export async function POST(req: Request) {
 
   bumpUserVersion(user.id);
 
-  // Varsle kalender-eier (og foreldre hvis barn) — fire-and-forget
-  notifyCalendarEvent({
+  // Varsle kalender-eier (og foreldre hvis barn) — await for å sikre at varselet sendes før funksjonen terminerer
+  await notifyCalendarEvent({
     calendarId: body.calendarId,
     actorUserId: user.id,
     eventTitle: body.summary ?? "",
