@@ -23,7 +23,8 @@
       "Bash(git add app/api/admin/members/delete/route.ts app/api/admin/family/delete/route.ts app/admin/AdminPanel.tsx)",
       "Bash(xargs grep -l \"template\\\\|Template\")",
       "Bash(xargs grep -l \"set-password\\\\|password\")",
-      "Bash(xargs grep -l \"family_id\\\\|family\")"
+      "Bash(xargs grep -l \"family_id\\\\|family\")",
+      "Bash(xargs grep:*)"
     ]
   }
 }

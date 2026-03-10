@@ -108,6 +108,17 @@ const IconCalendarFull = (
   </svg>
 )
 
+const IconCalendarMonth = (
+  <svg xmlns="http://www.w3.org/2000/svg" fill="none"
+    viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor"
+    style={{ width: 22, height: 22 }}>
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M8 2v4m8-4v4M3 9h18M5 9v10a2 2 0 002 2h10a2 2 0 002-2V9" />
+    <path strokeLinecap="round" strokeLinejoin="round"
+      d="M7 13h2v2H7zm4 0h2v2h-2zm4 0h2v2h-2zM7 17h2v2H7zm4 0h2v2h-2z" />
+  </svg>
+)
+
 const IconBubble = (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -417,6 +428,7 @@ export default function Page() {
   const [weekInput, setWeekInput] = useState('')
   const [weekDateInput, setWeekDateInput] = useState('')
   const [fullView, setFullView] = useState(false)
+  const [monthView, setMonthView] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
@@ -537,6 +549,59 @@ export default function Page() {
     prefetchWeek(addDays(current, 7), calendars)
   }
 
+  // ---- LAST EVENTS FOR HELE MÅNEDEN ----
+  async function loadEventsForMonth(anchor: Date, calendars: Cal[]) {
+    const year = anchor.getFullYear()
+    const month = anchor.getMonth()
+    const firstOfMonth = new Date(year, month, 1)
+    const dow = firstOfMonth.getDay()
+    const startOffset = dow === 0 ? 6 : dow - 1
+    const gridStart = new Date(year, month, 1 - startOffset)
+    const calendarIds = calendars.map((c) => c.id)
+
+    const weekStarts: Date[] = []
+    const seen = new Set<string>()
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(gridStart)
+      d.setDate(d.getDate() + i)
+      const ws = startOfWeek(d)
+      const key = ws.toISOString().slice(0, 10)
+      if (!seen.has(key)) {
+        seen.add(key)
+        weekStarts.push(ws)
+      }
+    }
+
+    setEventsLoading(true)
+    try {
+      const maps = await Promise.all(
+        weekStarts.map((ws) => {
+          const we = new Date(ws)
+          we.setDate(we.getDate() + 7)
+          return fetchWeekMap(ws, we, calendarIds)
+        })
+      )
+      const merged: Record<string, GEvent[]> = {}
+      for (const cid of calendarIds) {
+        const idSeen = new Set<string>()
+        merged[cid] = []
+        for (const map of maps) {
+          for (const e of (map[cid] ?? [])) {
+            if (!idSeen.has(e.id)) {
+              idSeen.add(e.id)
+              merged[cid].push(e)
+            }
+          }
+        }
+      }
+      setEventsByCal((prev) => ({ ...prev, ...merged }))
+    } catch (err) {
+      console.error("Feil ved loadEventsForMonth", err)
+    } finally {
+      setEventsLoading(false)
+    }
+  }
+
   // ---- LAST EVENTS FOR AKTIV UKE ----
   async function loadEventsForCurrentWeek(
     current: Date,
@@ -626,11 +691,16 @@ export default function Page() {
   }
 
   useEffect(() => {
-    if (!authed || !cals.length) return
+    if (!authed || !cals.length || monthView) return
 
     loadEventsForCurrentWeek(now, cals)
     prefetchNeighbors(now, cals)
-  }, [authed, now, cals])
+  }, [authed, now, cals, monthView])
+
+  useEffect(() => {
+    if (!authed || !cals.length || !monthView) return
+    loadEventsForMonth(now, cals)
+  }, [authed, now, cals, monthView])
 
   function refreshWindow(center: Date) {
     if (!cals.length) return
@@ -672,6 +742,20 @@ export default function Page() {
   const weekDays = useMemo(() => {
     const s = startOfWeek(now)
     return [...Array(7)].map((_, i) => new Date(s.getFullYear(), s.getMonth(), s.getDate() + i))
+  }, [now])
+
+  const monthGridDays = useMemo(() => {
+    const year = now.getFullYear()
+    const month = now.getMonth()
+    const firstOfMonth = new Date(year, month, 1)
+    const dow = firstOfMonth.getDay()
+    const startOffset = dow === 0 ? 6 : dow - 1 // Monday = 0
+    const gridStart = new Date(year, month, 1 - startOffset)
+    return [...Array(42)].map((_, i) => {
+      const d = new Date(gridStart)
+      d.setDate(d.getDate() + i)
+      return d
+    })
   }, [now])
 
     // Hvilke kalendere skal vises (alle eller filtrert på én person)
@@ -1133,7 +1217,11 @@ function getCalColor(calOrName: Cal | string) {
     const delta = e.changedTouches[0].clientX - touchStartXRef.current
     touchStartXRef.current = null
     if (Math.abs(delta) < 60) return
-    setNow((d) => { const n = new Date(d); n.setDate(n.getDate() + (delta < 0 ? 7 : -7)); return n })
+    if (monthView) {
+      setNow((d) => { const n = new Date(d); n.setDate(1); n.setMonth(n.getMonth() + (delta < 0 ? 1 : -1)); return n })
+    } else {
+      setNow((d) => { const n = new Date(d); n.setDate(n.getDate() + (delta < 0 ? 7 : -7)); return n })
+    }
   }
 
   // -------- RENDER --------
@@ -1176,7 +1264,10 @@ function getCalColor(calOrName: Cal | string) {
         }}
         onClick={() => setShowWeekPicker(true)}
       >
-        {(familyName || "Kalender")} | Uke {weekNumber}
+        {(familyName || "Kalender")} | {monthView
+          ? now.toLocaleDateString('no-NO', { month: 'long', year: 'numeric' })
+          : `Uke ${weekNumber}`
+        }
       </h1>
 
       <button onClick={() => setNow(new Date())} style={btnSmall}>
@@ -1187,7 +1278,8 @@ function getCalColor(calOrName: Cal | string) {
         onClick={() =>
           setNow((d) => {
             const n = new Date(d)
-            n.setDate(n.getDate() - 7)
+            if (monthView) { n.setDate(1); n.setMonth(n.getMonth() - 1) }
+            else { n.setDate(n.getDate() - 7) }
             return n
           })
         }
@@ -1200,7 +1292,8 @@ function getCalColor(calOrName: Cal | string) {
         onClick={() =>
           setNow((d) => {
             const n = new Date(d)
-            n.setDate(n.getDate() + 7)
+            if (monthView) { n.setDate(1); n.setMonth(n.getMonth() + 1) }
+            else { n.setDate(n.getDate() + 7) }
             return n
           })
         }
@@ -1884,11 +1977,25 @@ function getCalColor(calOrName: Cal | string) {
               {IconPlus} Ny aktivitet
             </button>
             <button
-              onClick={() => { setFullView((v) => !v); setViewMenuOpen(false); }}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+              onClick={() => { setMonthView(false); setFullView(false); setViewMenuOpen(false); }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: !monthView && !fullView ? '#1f2937' : 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
             >
-              {fullView ? IconCalendarFull : IconCalendarWeek}
-              {fullView ? 'Ukesvisning' : 'Fullvisning'}
+              {IconCalendarWeek}
+              Ukesvisning
+            </button>
+            <button
+              onClick={() => { setMonthView(false); setFullView(true); setViewMenuOpen(false); }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: !monthView && fullView ? '#1f2937' : 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+            >
+              {IconCalendarFull}
+              Fullvisning
+            </button>
+            <button
+              onClick={() => { setMonthView(true); setFullView(false); setViewMenuOpen(false); }}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: monthView ? '#1f2937' : 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
+            >
+              {IconCalendarMonth}
+              Månedvisning
             </button>
             <button
               onClick={() => { setBubbleMode((v) => !v); setViewMenuOpen(false); }}
@@ -1933,7 +2040,7 @@ function getCalColor(calOrName: Cal | string) {
     )}
 
     {/* PERSON-VISNING */}
-    {authed && !fullView && (
+    {authed && !fullView && !monthView && (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {visibleCals.map((cal) => {
           const evs = eventsByCal[cal.id] || []
@@ -2046,7 +2153,7 @@ function getCalColor(calOrName: Cal | string) {
     )}
 
     {/* FULLKALENDER */}
-    {authed && fullView && (
+    {authed && fullView && !monthView && (
       <div style={{ marginTop: 8, overflowX: 'auto' }}>
         <table style={{ borderCollapse: 'separate', borderSpacing: '0px', width: '100%', minWidth: 600, fontSize: 14 }}>
           <thead>
@@ -2168,6 +2275,183 @@ function getCalColor(calOrName: Cal | string) {
           </tbody>
 
         </table>
+      </div>
+    )}
+
+    {/* MÅNEDVISNING */}
+    {authed && monthView && (
+      <div style={{ marginTop: 8, userSelect: 'none' }}>
+        {/* Dag-headers */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: 1,
+          marginBottom: 1,
+        }}>
+          {['M', 'T', 'O', 'T', 'F', 'L', 'S'].map((d, i) => (
+            <div key={i} style={{
+              textAlign: 'center',
+              padding: '4px 0',
+              fontSize: 11,
+              fontWeight: 600,
+              color: '#8b949e',
+              letterSpacing: 0.5,
+            }}>
+              {d}
+            </div>
+          ))}
+        </div>
+
+        {/* Rutenett */}
+        <div style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(7, 1fr)',
+          gap: 1,
+          background: '#21262d',
+          border: '1px solid #21262d',
+          borderRadius: 10,
+          overflow: 'hidden',
+        }}>
+          {monthGridDays.map((d) => {
+            const isCurrentMonth = d.getMonth() === now.getMonth()
+            const isToday = d.toDateString() === new Date().toDateString()
+            const dateKey = d.toISOString().slice(0, 10)
+
+            // Samle alle hendelser for denne dagen på tvers av alle kalendere
+            const dayEvents: Array<{ event: GEvent; cal: Cal }> = []
+            for (const cal of visibleCals) {
+              const evs = eventsByCal[cal.id] || []
+              for (const e of evs) {
+                const range = getEventRange(e)
+                if (!range) continue
+                const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                const dayEnd = new Date(dayStart)
+                dayEnd.setDate(dayEnd.getDate() + 1)
+                if (range.start < dayEnd && range.end > dayStart) {
+                  dayEvents.push({ event: e, cal })
+                }
+              }
+            }
+            dayEvents.sort((a, b) => {
+              const aR = getEventRange(a.event)
+              const bR = getEventRange(b.event)
+              return (aR?.start.getTime() ?? 0) - (bR?.start.getTime() ?? 0)
+            })
+
+            const maxVisible = 3
+            const overflow = dayEvents.length - maxVisible
+
+            return (
+              <div
+                key={dateKey}
+                onClick={() => {
+                  const firstCal = visibleCals[0]
+                  if (firstCal) openNewModalForDate(firstCal.id, d)
+                }}
+                style={{
+                  background: '#0d1117',
+                  minHeight: 72,
+                  padding: '3px 2px 4px',
+                  cursor: 'pointer',
+                  opacity: isCurrentMonth ? 1 : 0.35,
+                  boxSizing: 'border-box',
+                }}
+              >
+                {/* Dato-sirkel */}
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 2 }}>
+                  <span style={{
+                    width: 22,
+                    height: 22,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: '50%',
+                    fontSize: 11,
+                    fontWeight: isToday ? 700 : 400,
+                    background: isToday ? '#ef4444' : 'transparent',
+                    color: isToday ? '#fff' : isCurrentMonth ? '#e6edf3' : '#8b949e',
+                    lineHeight: 1,
+                  }}>
+                    {d.getDate()}
+                  </span>
+                </div>
+
+                {/* Hendelser */}
+                {dayEvents.slice(0, maxVisible).map(({ event: e, cal }) => {
+                  const color = getCalColor(cal)
+                  return (
+                    <div
+                      key={e.id + cal.id}
+                      onClick={(ev) => {
+                        ev.stopPropagation()
+                        onSelectEvent(cal.id, e)
+                      }}
+                      title={e.summary}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 3,
+                        marginBottom: 2,
+                        padding: '1px 3px',
+                        borderRadius: 3,
+                        background: color,
+                        cursor: 'pointer',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <span style={{
+                        fontSize: 9,
+                        fontWeight: 500,
+                        color: 'var(--person-text)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        flex: 1,
+                        lineHeight: '1.4',
+                      }}>
+                        {e.summary}
+                      </span>
+                    </div>
+                  )
+                })}
+
+                {overflow > 0 && (
+                  <div style={{ fontSize: 9, color: '#8b949e', paddingLeft: 3, lineHeight: '1.4' }}>
+                    +{overflow}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Kalenderfarger-legende */}
+        {visibleCals.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: 12, paddingLeft: 2 }}>
+            {visibleCals.map((cal) => (
+              <div
+                key={cal.id}
+                onClick={() => setPersonFilter((prev) => prev === cal.id ? null : cal.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  cursor: 'pointer',
+                  opacity: personFilter && personFilter !== cal.id ? 0.4 : 1,
+                }}
+              >
+                <div style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  background: getCalColor(cal),
+                  flexShrink: 0,
+                }} />
+                <span style={{ fontSize: 12, color: '#e6edf3' }}>{cal.summary}</span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     )}
 
