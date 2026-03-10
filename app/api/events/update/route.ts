@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { bumpUserVersion } from "@/lib/eventsListCache";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { notifyCalendarEvent } from "@/lib/calendarNotif";
 import { normalizeRepeatRuleV2 as normalizeRepeatRule } from "@/lib/recurrence";
 import { computeCutUntilV2 as computeCutUntil, ymdOsloFromTs } from "@/lib/recurrence";
 
@@ -270,6 +271,15 @@ export async function POST(req: Request) {
       }
 
       bumpUserVersion(user.id);
+
+      notifyCalendarEvent({
+        calendarId: calendarId || (master.calendar_id as string),
+        actorUserId: user.id,
+        eventTitle: summary ?? "",
+        action: "endret",
+        eventStartISO: startISO ?? String(master.starts_at),
+      }).catch(() => {});
+
       return NextResponse.json({ ok: true, requestId });
     }
 
@@ -373,6 +383,15 @@ export async function POST(req: Request) {
       }
 
       bumpUserVersion(user.id);
+
+      notifyCalendarEvent({
+        calendarId: calendarId || (master.calendar_id as string),
+        actorUserId: user.id,
+        eventTitle: summary ?? (master.title as string) ?? "",
+        action: "endret",
+        eventStartISO: startISO ?? String(master.starts_at),
+      }).catch(() => {});
+
       return NextResponse.json({ ok: true, requestId, oldMasterId: targetMasterId, newMasterId });
     }
 
@@ -454,6 +473,15 @@ export async function POST(req: Request) {
       if (upsertErr) return apiError(400, "Failed to upsert override", requestId, { supabase: upsertErr.message });
 
       bumpUserVersion(user.id);
+
+      notifyCalendarEvent({
+        calendarId: calendarId || (master.calendar_id as string),
+        actorUserId: user.id,
+        eventTitle: summary ?? (master.title as string) ?? "",
+        action: "endret",
+        eventStartISO: startISO ?? String(master.starts_at),
+      }).catch(() => {});
+
       return NextResponse.json({ ok: true, requestId });
     }
 
@@ -520,6 +548,18 @@ export async function POST(req: Request) {
     }
 
     bumpUserVersion(user.id);
+
+    // Varsle kalender-eier — hent calendar_id fra event om det ikke er sendt med i body
+    if (calendarId) {
+      notifyCalendarEvent({ calendarId, actorUserId: user.id, eventTitle: summary ?? "", action: "endret", eventStartISO: startISO }).catch(() => {});
+    } else {
+      supabase.from("events").select("calendar_id, title, starts_at").eq("id", targetId).maybeSingle().then(({ data: ev }) => {
+        if (ev?.calendar_id) {
+          notifyCalendarEvent({ calendarId: ev.calendar_id as string, actorUserId: user.id, eventTitle: summary ?? (ev.title as string) ?? "", action: "endret", eventStartISO: startISO ?? String(ev.starts_at) }).catch(() => {});
+        }
+      });
+    }
+
     return NextResponse.json({ ok: true, requestId });
   } catch (err: any) {
     console.error("[events/update] unhandled", { requestId, err: err?.message ?? err });

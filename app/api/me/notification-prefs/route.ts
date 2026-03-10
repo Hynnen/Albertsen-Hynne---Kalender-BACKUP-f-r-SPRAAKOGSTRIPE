@@ -17,6 +17,7 @@ const ALLOWED_KEYS: (keyof NotifPrefs)[] = [
   "task_proposed",
   "proposal_reviewed",
   "pantry_expiry",
+  "calendar_event",
 ];
 
 export async function GET() {

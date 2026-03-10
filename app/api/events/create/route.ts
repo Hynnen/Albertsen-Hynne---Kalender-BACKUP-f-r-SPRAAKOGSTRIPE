@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { bumpUserVersion } from "@/lib/eventsListCache";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { notifyCalendarEvent } from "@/lib/calendarNotif";
 
 
 type RepeatFrequency = "daily" | "weekly" | "biweekly" | "monthly";
@@ -215,5 +216,15 @@ export async function POST(req: Request) {
 
 
   bumpUserVersion(user.id);
+
+  // Varsle kalender-eier (og foreldre hvis barn) — fire-and-forget
+  notifyCalendarEvent({
+    calendarId: body.calendarId,
+    actorUserId: user.id,
+    eventTitle: body.summary ?? "",
+    action: "la til",
+    eventStartISO: body.startISO,
+  }).catch(() => {});
+
   return NextResponse.json({ ok: true, id: data?.id });
 }

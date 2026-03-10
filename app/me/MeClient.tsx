@@ -624,6 +624,14 @@ export default function MeClient() {
                 saving={savingNotif}
                 onChange={saveNotifPref}
               />
+              {/* calendar_event — alle roller */}
+              <NotifToggle
+                label="Noen la til eller endret noe i min kalender"
+                prefKey="calendar_event"
+                prefs={notifPrefs}
+                saving={savingNotif}
+                onChange={saveNotifPref}
+              />
             </div>
           )}
 
