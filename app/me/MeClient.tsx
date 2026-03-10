@@ -33,6 +33,26 @@ function Spinner() {
   );
 }
 
+function SkeletonBlock({ width = "100%", height = 16, radius = 6, style }: { width?: string | number; height?: number; radius?: number; style?: React.CSSProperties }) {
+  return (
+    <div style={{
+      width,
+      height,
+      borderRadius: radius,
+      background: "linear-gradient(90deg, #21262d 25%, #30363d 50%, #21262d 75%)",
+      backgroundSize: "200% 100%",
+      animation: "shimmer 1.4s ease-in-out infinite",
+      ...style,
+    }} />
+  );
+}
+
+if (typeof document !== "undefined") {
+  const s = document.createElement("style");
+  s.textContent = `@keyframes shimmer { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }`;
+  document.head.appendChild(s);
+}
+
 type NotifPrefs = {
   feedback_received?: boolean;
   task_assigned?: boolean;
@@ -107,6 +127,8 @@ export default function MeClient() {
   const [isSuperadmin, setIsSuperadmin] = useState(false);
   const [savingNotif, setSavingNotif] = useState<string | null>(null);
 
+  const [initialLoading, setInitialLoading] = useState(true);
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -147,6 +169,7 @@ export default function MeClient() {
       setDisplayName("");
     }
     setRefreshing(false);
+    setInitialLoading(false);
   }
 
   useEffect(() => { loadAll(); }, []);
@@ -361,36 +384,49 @@ export default function MeClient() {
         <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
           {/* Profil */}
           <h2 style={{ margin: "8px 0 0" }}>Profil</h2>
-          <label style={{ display: "grid", gap: 6 }}>
-            Navn
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={{ padding: 10 }} />
-          </label>
-          <button
-            onClick={saveName}
-            disabled={savingName}
-            style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
-          >
-            {savingName ? <><Spinner /> Lagrer…</> : "Lagre navn"}
-          </button>
+          {initialLoading ? (
+            <div style={{ display: "grid", gap: 10 }}>
+              <SkeletonBlock height={14} width="30%" />
+              <SkeletonBlock height={40} radius={8} />
+              <SkeletonBlock height={38} radius={8} />
+              <SkeletonBlock height={14} width="40%" style={{ marginTop: 8 }} />
+              <SkeletonBlock height={40} radius={8} />
+              <SkeletonBlock height={38} radius={8} />
+            </div>
+          ) : (
+            <>
+              <label style={{ display: "grid", gap: 6 }}>
+                Navn
+                <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} style={{ padding: 10 }} />
+              </label>
+              <button
+                onClick={saveName}
+                disabled={savingName}
+                style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
+              >
+                {savingName ? <><Spinner /> Lagrer…</> : "Lagre navn"}
+              </button>
 
-          <label style={{ display: "grid", gap: 6, marginTop: 8 }}>
-            Vipps-nummer (8 sifre)
-            <input
-              type="tel"
-              value={vippsNumber}
-              onChange={(e) => setVippsNumber(e.target.value.replace(/\D/g, "").slice(0, 8))}
-              placeholder="12345678"
-              maxLength={8}
-              style={{ padding: 10 }}
-            />
-          </label>
-          <button
-            onClick={saveVipps}
-            disabled={savingVipps}
-            style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
-          >
-            {savingVipps ? <><Spinner /> Lagrer…</> : "Lagre Vipps-nummer"}
-          </button>
+              <label style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                Vipps-nummer (8 sifre)
+                <input
+                  type="tel"
+                  value={vippsNumber}
+                  onChange={(e) => setVippsNumber(e.target.value.replace(/\D/g, "").slice(0, 8))}
+                  placeholder="12345678"
+                  maxLength={8}
+                  style={{ padding: 10 }}
+                />
+              </label>
+              <button
+                onClick={saveVipps}
+                disabled={savingVipps}
+                style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center" }}
+              >
+                {savingVipps ? <><Spinner /> Lagrer…</> : "Lagre Vipps-nummer"}
+              </button>
+            </>
+          )}
 
           {/* Passord */}
           <h2 style={{ margin: "16px 0 0" }}>Passord</h2>
@@ -412,6 +448,21 @@ export default function MeClient() {
 
           {/* Kalenderinnstillinger */}
           <h2 style={{ margin: "16px 0 0" }}>Kalenderinnstillinger</h2>
+
+          {initialLoading ? (
+            <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+              {[1, 2, 3].map((i) => (
+                <div key={i} style={{ padding: 10, border: "1px solid #30363d", borderRadius: 10, display: "grid", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <SkeletonBlock width={10} height={10} radius={999} />
+                    <SkeletonBlock width="40%" height={14} />
+                  </div>
+                  <SkeletonBlock height={32} radius={8} />
+                  <SkeletonBlock height={32} radius={8} />
+                </div>
+              ))}
+            </div>
+          ) : (<>
 
           {calOrderDraft && (
             <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "8px 0 0" }}>
@@ -547,8 +598,19 @@ export default function MeClient() {
             <span style={{ opacity: 0.8 }}>{fullHeaderBgDraft}</span>
           </label>
 
+          </>)}
+
           {/* Varsler */}
           <h2 style={{ margin: "16px 0 0" }}>Varsler</h2>
+          {initialLoading ? (
+            <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+              <SkeletonBlock height={38} radius={8} />
+              <SkeletonBlock height={14} width="60%" />
+              <SkeletonBlock height={20} width="80%" />
+              <SkeletonBlock height={20} width="70%" />
+              <SkeletonBlock height={20} width="75%" />
+            </div>
+          ) : (<>
           <PushSubscribe />
 
           {/* Varselpreferanser — vises kun for relevante roller */}
@@ -643,6 +705,8 @@ export default function MeClient() {
               />
             </div>
           )}
+          </>)}
+
 
           {/* Slett konto */}
           <h2 style={{ margin: "16px 0 0", color: "#fca5a5" }}>Faresone</h2>
