@@ -65,15 +65,30 @@ export async function notifyCalendarEvent(opts: {
 
   if (!cal?.family_id) return;
 
-  const ownerId = (cal.owner_user_id as string | null) ?? null;
-  const candidateIds: string[] = [];
+  // Hent aktørens visningsnavn
+  const { data: actorProfile } = await admin
+    .from("profiles")
+    .select("display_name")
+    .eq("id", actorUserId)
+    .maybeSingle();
+  const actorName = (actorProfile?.display_name as string | null)?.trim() || null;
 
-  // Eier av kalenderen varsles (hvis ikke den som endret)
+  const ownerId = (cal.owner_user_id as string | null) ?? null;
+  const calName = (cal.summary as string | null) ?? "kalender";
+  const titlePart = eventTitle?.trim() ? `"${eventTitle.trim()}"` : "En aktivitet";
+  const datePart = eventStartISO ? ` – ${formatDateNo(eventStartISO)}` : "";
+  const actorPart = actorName ? `${actorName} ${action}` : `Noen ${action === "la til" ? "la til" : "endret"}`;
+  const body = `${actorPart} ${titlePart}${datePart} i ${calName}`;
+
+  // Eier av kalenderen varsles via "calendar_event"-pref (hvis ikke den som endret)
   if (ownerId && ownerId !== actorUserId) {
-    candidateIds.push(ownerId);
+    const ownerTargets = await filterByPref(admin, [ownerId], "calendar_event");
+    if (ownerTargets.length) {
+      await sendPushToFamily(cal.family_id, { title: "Kalenderoppdatering", body, url: "/" }, ownerTargets);
+    }
   }
 
-  // Hvis eier er barn: varsle foreldre/admins i tillegg
+  // Hvis eier er barn: varsle foreldre/admins via "child_calendar_event"-pref
   if (ownerId) {
     const { data: ownerMembership } = await admin
       .from("family_members")
@@ -89,25 +104,16 @@ export async function notifyCalendarEvent(opts: {
         .eq("family_id", cal.family_id)
         .in("role", ["admin", "parent"]);
 
-      for (const p of parents ?? []) {
-        if (p.user_id !== actorUserId && !candidateIds.includes(p.user_id)) {
-          candidateIds.push(p.user_id);
+      const parentIds = (parents ?? [])
+        .map((p) => p.user_id)
+        .filter((uid) => uid !== actorUserId);
+
+      if (parentIds.length) {
+        const parentTargets = await filterByPref(admin, parentIds, "child_calendar_event");
+        if (parentTargets.length) {
+          await sendPushToFamily(cal.family_id, { title: "Kalenderoppdatering", body, url: "/" }, parentTargets);
         }
       }
     }
   }
-
-  if (!candidateIds.length) return;
-
-  // Filtrer på varselpreferanse
-  const targets = await filterByPref(admin, candidateIds, "calendar_event");
-  if (!targets.length) return;
-
-  const calName = (cal.summary as string | null) ?? "kalender";
-  const titlePart = eventTitle?.trim() ? `"${eventTitle.trim()}"` : "En aktivitet";
-  const datePart = eventStartISO ? ` – ${formatDateNo(eventStartISO)}` : "";
-  const body = `${titlePart}${datePart} ble ${action} i ${calName}`;
-
-  // url="/" tar brukeren til kalendersiden
-  await sendPushToFamily(cal.family_id, { title: "Kalenderoppdatering", body, url: "/" }, targets);
 }

@@ -43,6 +43,7 @@ type NotifPrefs = {
   proposal_reviewed?: boolean;
   pantry_expiry?: boolean;
   calendar_event?: boolean;
+  child_calendar_event?: boolean;
 };
 
 function NotifToggle({
@@ -610,6 +611,13 @@ export default function MeClient() {
                   <NotifToggle
                     label="Barn har foreslått en oppgave"
                     prefKey="task_proposed"
+                    prefs={notifPrefs}
+                    saving={savingNotif}
+                    onChange={saveNotifPref}
+                  />
+                  <NotifToggle
+                    label="Noen la til eller endret noe i et barns kalender"
+                    prefKey="child_calendar_event"
                     prefs={notifPrefs}
                     saving={savingNotif}
                     onChange={saveNotifPref}

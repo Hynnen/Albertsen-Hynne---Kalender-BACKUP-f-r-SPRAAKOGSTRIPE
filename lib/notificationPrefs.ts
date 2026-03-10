@@ -10,6 +10,7 @@ export type NotifPrefs = {
   proposal_reviewed?: boolean;
   pantry_expiry?: boolean;
   calendar_event?: boolean;
+  child_calendar_event?: boolean;
 };
 
 export type NotifPrefKey = keyof NotifPrefs;
