@@ -24,7 +24,9 @@
       "Bash(xargs grep -l \"template\\\\|Template\")",
       "Bash(xargs grep -l \"set-password\\\\|password\")",
       "Bash(xargs grep -l \"family_id\\\\|family\")",
-      "Bash(xargs grep:*)"
+      "Bash(xargs grep:*)",
+      "Bash(find c:/Users/502587/Downloads/ukeplan -name *.env* -type f)",
+      "Bash(find c:/Users/502587/Downloads/ukeplan -path *migrations* -o -path *triggers*)"
     ]
   }
 }

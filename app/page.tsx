@@ -429,6 +429,7 @@ export default function Page() {
   const [weekDateInput, setWeekDateInput] = useState('')
   const [fullView, setFullView] = useState(false)
   const [monthView, setMonthView] = useState(false)
+  const [fullCalFit, setFullCalFit] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
@@ -1988,7 +1989,7 @@ function getCalColor(calOrName: Cal | string) {
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: !monthView && fullView ? '#1f2937' : 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
             >
               {IconCalendarFull}
-              Fullvisning
+              Ukekalender
             </button>
             <button
               onClick={() => { setMonthView(true); setFullView(false); setViewMenuOpen(false); }}
@@ -2154,8 +2155,28 @@ function getCalColor(calOrName: Cal | string) {
 
     {/* FULLKALENDER */}
     {authed && fullView && !monthView && (
-      <div style={{ marginTop: 8, overflowX: 'auto' }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: '0px', width: '100%', minWidth: 600, fontSize: 14 }}>
+      <div style={{ marginTop: 8 }}>
+        {/* Tilpass-toggle */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+          <button
+            onClick={() => setFullCalFit((v) => !v)}
+            title={fullCalFit ? 'Bytt til fri bredde' : 'Tilpass til skjermbredde'}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              padding: '4px 10px', borderRadius: 6, border: '1px solid #30363d',
+              background: fullCalFit ? '#1f6feb22' : '#0d1117',
+              color: fullCalFit ? '#58a6ff' : '#8b949e',
+              cursor: 'pointer', fontSize: 12,
+            }}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 14, height: 14 }}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75v4.5m0-4.5h4.5m-4.5 0L9 9M3.75 20.25v-4.5m0 4.5h4.5m-4.5 0L9 15M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9m5.25 11.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
+            </svg>
+            {fullCalFit ? 'Tilpasset' : 'Tilpass'}
+          </button>
+        </div>
+        <div style={{ overflowX: fullCalFit ? 'hidden' : 'auto' }}>
+        <table style={{ borderCollapse: 'separate', borderSpacing: '0px', width: '100%', ...(fullCalFit ? {} : { minWidth: 600 }), fontSize: 14, tableLayout: fullCalFit ? 'fixed' : 'auto' }}>
           <thead>
             <tr>
               <th
@@ -2204,11 +2225,10 @@ function getCalColor(calOrName: Cal | string) {
                       fontWeight: isToday ? 700 : 400,
                     }}
                   >
-                    {d.toLocaleDateString("no-NO", {
-                      weekday: "long",
-                      day: "2-digit",
-                      month: "short",
-                    })}
+                    {d.toLocaleDateString("no-NO", fullCalFit
+                      ? { weekday: "short", day: "numeric" }
+                      : { weekday: "long", day: "2-digit", month: "short" }
+                    )}
                   </td>
 
                   {visibleCals.map((cal) => {
@@ -2231,9 +2251,9 @@ function getCalColor(calOrName: Cal | string) {
                         onClick={() => openNewModalForDate(cal.id, d)}
                         style={{
                           border: isToday ? "1px solid #ffffff" : "1px solid #4b5563",
-                          padding: "10px 6px 30px 6px",
+                          padding: fullCalFit ? "6px 3px 16px" : "10px 6px 30px 6px",
                           minHeight: 120,
-                          minWidth: 80,
+                          ...(fullCalFit ? { minWidth: 0, overflow: 'hidden', maxWidth: 0 } : { minWidth: 80 }),
                           cursor: "pointer",
                           verticalAlign: "top",
                           background: "#0d1117",
@@ -2262,8 +2282,8 @@ function getCalColor(calOrName: Cal | string) {
                                   }),
                             }}
                           >
-                            <div style={{ fontWeight: 600 }}>{e.summary}</div>
-                            <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>
+                            <div style={{ fontWeight: 600, ...(fullCalFit ? { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } : {}) }}>{e.summary}</div>
+                            {!fullCalFit && <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>}
                           </div>
                         ))}
                       </td>
@@ -2275,12 +2295,13 @@ function getCalColor(calOrName: Cal | string) {
           </tbody>
 
         </table>
+        </div>
       </div>
     )}
 
     {/* MÅNEDVISNING */}
     {authed && monthView && (
-      <div style={{ marginTop: 8, userSelect: 'none' }}>
+      <div style={{ marginTop: 8, userSelect: 'none', marginLeft: -12, marginRight: -12 }}>
         {/* Dag-headers */}
         <div style={{
           display: 'grid',
@@ -2355,6 +2376,9 @@ function getCalColor(calOrName: Cal | string) {
                   cursor: 'pointer',
                   opacity: isCurrentMonth ? 1 : 0.35,
                   boxSizing: 'border-box',
+                  minWidth: 0,
+                  overflow: 'hidden',
+                  width: '100%',
                 }}
               >
                 {/* Dato-sirkel */}
@@ -2397,6 +2421,8 @@ function getCalColor(calOrName: Cal | string) {
                         background: color,
                         cursor: 'pointer',
                         overflow: 'hidden',
+                        minWidth: 0,
+                        maxWidth: '100%',
                       }}
                     >
                       <span style={{
@@ -2427,7 +2453,7 @@ function getCalColor(calOrName: Cal | string) {
 
         {/* Kalenderfarger-legende */}
         {visibleCals.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: 12, paddingLeft: 2 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 12px', marginTop: 12, padding: '0 14px' }}>
             {visibleCals.map((cal) => (
               <div
                 key={cal.id}
