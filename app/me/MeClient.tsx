@@ -95,6 +95,8 @@ function NotifToggle({
   );
 }
 
+type DefaultView = "person" | "full" | "month";
+
 export default function MeClient() {
   const [cals, setCals] = useState<Cal[]>([]);
   const [email, setEmail] = useState<string>("");
@@ -129,6 +131,11 @@ export default function MeClient() {
 
   const [initialLoading, setInitialLoading] = useState(true);
 
+  const [defaultView, setDefaultView] = useState<DefaultView>("person");
+  const [defaultFullCalFit, setDefaultFullCalFit] = useState(false);
+  const [defaultFullCalTranspose, setDefaultFullCalTranspose] = useState(false);
+  const [savingViewPrefs, setSavingViewPrefs] = useState(false);
+
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -148,6 +155,10 @@ export default function MeClient() {
     const pj = await pr.json().catch(() => ({}));
     setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
     setFullHeaderBgDraft(pj.fullcalendarHeaderBg ?? "#17211d");
+    const vp = pj.viewPrefs ?? {};
+    setDefaultView(vp.defaultView ?? "person");
+    setDefaultFullCalFit(vp.fullCalFit ?? false);
+    setDefaultFullCalTranspose(vp.fullCalTranspose ?? false);
 
     if (u?.id) {
       await loadCalendars();
@@ -275,6 +286,32 @@ export default function MeClient() {
       setErr(er.message);
     } finally {
       setSavingHeaderBg(false);
+    }
+  }
+
+  async function saveViewPrefs() {
+    setSavingViewPrefs(true);
+    setErr(null);
+    try {
+      const r = await fetch("/api/me/ui-prefs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          viewPrefs: {
+            defaultView,
+            fullCalFit: defaultFullCalFit,
+            fullCalTranspose: defaultFullCalTranspose,
+          },
+        }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+      setMsg("Standardvisning lagret.");
+    } catch (er: any) {
+      setErr(er.message);
+    } finally {
+      setSavingViewPrefs(false);
     }
   }
 
@@ -445,6 +482,65 @@ export default function MeClient() {
           >
             {savingPassword ? <><Spinner /> Oppdaterer…</> : "Oppdater passord"}
           </button>
+
+          {/* Standardvisning */}
+          <h2 style={{ margin: "16px 0 0" }}>Standardvisning</h2>
+          {initialLoading ? (
+            <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+              <SkeletonBlock height={20} width="50%" />
+              <SkeletonBlock height={20} width="55%" />
+              <SkeletonBlock height={20} width="45%" />
+              <SkeletonBlock height={36} radius={8} style={{ marginTop: 4 }} />
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+              {(["person", "full", "month"] as DefaultView[]).map((v) => (
+                <label key={v} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                  <input
+                    type="radio"
+                    name="defaultView"
+                    checked={defaultView === v}
+                    onChange={() => setDefaultView(v)}
+                    style={{ accentColor: "#52b375", width: 16, height: 16, cursor: "pointer" }}
+                  />
+                  <span style={{ fontSize: 14 }}>
+                    {v === "person" ? "Personvisning" : v === "full" ? "Ukekalender" : "Månedvisning"}
+                  </span>
+                </label>
+              ))}
+
+              {defaultView === "full" && (
+                <div style={{ marginLeft: 26, display: "grid", gap: 8, padding: "10px 12px", background: "#161b22", borderRadius: 8, border: "1px solid #30363d" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={defaultFullCalFit}
+                      onChange={(e) => setDefaultFullCalFit(e.target.checked)}
+                      style={{ accentColor: "#52b375", width: 16, height: 16, cursor: "pointer" }}
+                    />
+                    <span style={{ fontSize: 14 }}>Tilpasset visning (kutt tekst, fyll skjermen)</span>
+                  </label>
+                  <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={defaultFullCalTranspose}
+                      onChange={(e) => setDefaultFullCalTranspose(e.target.checked)}
+                      style={{ accentColor: "#52b375", width: 16, height: 16, cursor: "pointer" }}
+                    />
+                    <span style={{ fontSize: 14 }}>Snudd (kalendere nedover, dager bortover)</span>
+                  </label>
+                </div>
+              )}
+
+              <button
+                onClick={saveViewPrefs}
+                disabled={savingViewPrefs}
+                style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center", marginTop: 4 }}
+              >
+                {savingViewPrefs ? <><Spinner /> Lagrer…</> : "Lagre standardvisning"}
+              </button>
+            </div>
+          )}
 
           {/* Kalenderinnstillinger */}
           <h2 style={{ margin: "16px 0 0" }}>Kalenderinnstillinger</h2>

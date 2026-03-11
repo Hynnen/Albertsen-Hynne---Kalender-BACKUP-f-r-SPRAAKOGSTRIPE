@@ -430,6 +430,7 @@ export default function Page() {
   const [fullView, setFullView] = useState(false)
   const [monthView, setMonthView] = useState(false)
   const [fullCalFit, setFullCalFit] = useState(false)
+  const [fullCalTranspose, setFullCalTranspose] = useState(false)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
@@ -491,10 +492,16 @@ export default function Page() {
 
         setCals(data);
 
-        // ✅ NYTT: last UI-pref for FULLKALENDER header
+        // last UI-prefs (header-farge + standardvisning)
         const pr = await fetch("/api/me/ui-prefs", { credentials: "include" });
         const pj = await pr.json().catch(() => ({}));
         setFullHeaderBg(pj.fullcalendarHeaderBg ?? "#17211d");
+        const vp = pj.viewPrefs ?? {};
+        if (vp.defaultView === "full") { setFullView(true); setMonthView(false); }
+        else if (vp.defaultView === "month") { setMonthView(true); setFullView(false); }
+        else { setFullView(false); setMonthView(false); }
+        if (typeof vp.fullCalFit === "boolean") setFullCalFit(vp.fullCalFit);
+        if (typeof vp.fullCalTranspose === "boolean") setFullCalTranspose(vp.fullCalTranspose);
 
         setAuthed(true);
       } else {
@@ -2156,8 +2163,24 @@ function getCalColor(calOrName: Cal | string) {
     {/* FULLKALENDER */}
     {authed && fullView && !monthView && (
       <div style={{ marginTop: 8 }}>
-        {/* Tilpass-toggle */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 6 }}>
+        {/* Tilpass- og transponer-toggle */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginBottom: 6 }}>
+          <button
+            onClick={() => setFullCalTranspose((v) => !v)}
+            title={fullCalTranspose ? 'Dager som rader' : 'Dager som kolonner'}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 6,
+              padding: '4px 10px', borderRadius: 6, border: '1px solid #30363d',
+              background: fullCalTranspose ? '#1f6feb22' : '#0d1117',
+              color: fullCalTranspose ? '#58a6ff' : '#8b949e',
+              cursor: 'pointer', fontSize: 12,
+            }}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" style={{ width: 14, height: 14 }}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+            </svg>
+            {fullCalTranspose ? 'Snudd' : 'Snu'}
+          </button>
           <button
             onClick={() => setFullCalFit((v) => !v)}
             title={fullCalFit ? 'Bytt til fri bredde' : 'Tilpass til skjermbredde'}
@@ -2176,154 +2199,161 @@ function getCalColor(calOrName: Cal | string) {
           </button>
         </div>
         <div style={{ overflowX: fullCalFit ? 'hidden' : 'auto' }}>
-        <table style={{ borderCollapse: 'separate', borderSpacing: '0px', width: '100%', ...(fullCalFit ? {} : { minWidth: 600 }), fontSize: 14, tableLayout: fullCalFit ? 'fixed' : 'auto' }}>
-          <thead>
-            <tr>
-              <th
+        {(() => {
+          // ---- Hjelpefunksjon: rendrer en hendelses-celle ----
+          function EventCell({ cal, d, isToday }: { cal: Cal; d: Date; isToday: boolean }) {
+            const evs = eventsByCal[cal.id] || []
+            const color = getCalColor(cal)
+            const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+            const dayEnd = new Date(dayStart); dayEnd.setDate(dayEnd.getDate() + 1)
+            const dayEvents = evs.filter((e: any) => {
+              const range = getEventRange(e)
+              return range && range.start < dayEnd && range.end > dayStart
+            })
+            return (
+              <td
+                onClick={() => openNewModalForDate(cal.id, d)}
                 style={{
-                  border: '1px solid #4b5563',
-                  padding: '6px 8px',
-                  textAlign: 'left',
-                  background: fullHeaderBg,
+                  border: isToday ? '1px solid #ffffff' : '1px solid #4b5563',
+                  padding: fullCalFit ? '6px 3px 16px' : '10px 6px 30px 6px',
+                  minHeight: 120,
+                  ...(fullCalFit ? { minWidth: 0, overflow: 'hidden', maxWidth: 0 } : { minWidth: 80 }),
+                  cursor: 'pointer',
+                  verticalAlign: 'top',
+                  background: '#0d1117',
                 }}
               >
-                Uke: {weekNumber}
-              </th>
-              {visibleCals.map((cal) => (
-                <th
-                  key={cal.id}
-                  onClick={() => setPersonFilter((prev) => prev === cal.id ? null : cal.id)}
-                  title={personFilter === cal.id ? 'Klikk for å vise alle' : 'Klikk for å isolere denne kalenderen'}
-                  style={{
-                    border: '1px solid #4b5563',
-                    padding: '6px 8px',
-                    textAlign: 'center',
-                    background: fullHeaderBg,
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                  }}
-                >
-                  {cal.summary}
-                  {personFilter === cal.id && <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 4 }}>× alle</span>}
-                </th>
-              ))}
-            </tr>
-          </thead>
-
-          <tbody>
-            {weekDays.map((d) => {
-              const isToday = new Date().toDateString() === d.toDateString();
-
-              return (
-                <tr key={d.toDateString()}>
-                  <td
-                    style={{
-                      border: isToday ? "1px solid #ffffff" : "1px solid #4b5563",
-                      padding: "6px 8px",
-                      background: fullHeaderBg,
-                      whiteSpace: "nowrap",
-                      fontWeight: isToday ? 700 : 400,
+                {dayEvents.map((e: any) => (
+                  <div
+                    key={e.id}
+                    onClick={(ev) => { ev.stopPropagation(); onSelectEvent(cal.id, e) }}
+                    title={e.summary}
+                    style={fullCalFit ? {
+                      display: 'flex', alignItems: 'center', gap: 3,
+                      marginBottom: 2, padding: '1px 3px', borderRadius: 3,
+                      background: color, cursor: 'pointer', overflow: 'hidden', minWidth: 0,
+                    } : {
+                      marginBottom: 6, padding: '4px 6px', borderRadius: 6,
+                      cursor: 'pointer', fontSize: 12,
+                      ...(bubbleMode
+                        ? { background: color, color: 'var(--person-text)' }
+                        : { background: '#0d1117', color: 'var(--person-text)', border: '1px solid #30363d', borderLeft: `3px solid ${color}` }),
                     }}
                   >
-                    {d.toLocaleDateString("no-NO", fullCalFit
-                      ? { weekday: "short", day: "numeric" }
-                      : { weekday: "long", day: "2-digit", month: "short" }
+                    {fullCalFit ? (
+                      <span style={{ fontSize: 9, fontWeight: 500, color: 'var(--person-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, lineHeight: '1.4' }}>
+                        {e.summary}
+                      </span>
+                    ) : (
+                      <>
+                        <div style={{ fontWeight: 600 }}>{e.summary}</div>
+                        <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>
+                      </>
                     )}
-                  </td>
+                  </div>
+                ))}
+              </td>
+            )
+          }
 
-                  {visibleCals.map((cal) => {
-                    const evs = eventsByCal[cal.id] || [];
+          const thStyle = (active?: boolean): React.CSSProperties => ({
+            border: active ? '1px solid #ffffff' : '1px solid #4b5563',
+            padding: fullCalFit ? '4px 3px' : '6px 8px',
+            textAlign: 'center',
+            background: fullHeaderBg,
+            cursor: 'pointer',
+            userSelect: 'none',
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+          })
 
-                    const dayEvents = evs.filter((e: any) => {
-                      const range = getEventRange(e);
-                      if (!range) return false;
-                      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-                      const dayEnd = new Date(dayStart);
-                      dayEnd.setDate(dayEnd.getDate() + 1);
-                      return range.start < dayEnd && range.end > dayStart;
-                    });
+          function dayLabel(d: Date) {
+            if (fullCalFit) return d.toLocaleDateString('no-NO', { weekday: 'narrow' }).toUpperCase().charAt(0) + ' ' + d.getDate()
+            return d.toLocaleDateString('no-NO', { weekday: 'long', day: '2-digit', month: 'short' })
+          }
 
-                    const color = getCalColor(cal);
+          function calLabel(cal: Cal) {
+            if (fullCalFit) return cal.summary.slice(0, 3)
+            return cal.summary
+          }
 
+          const tableStyle: React.CSSProperties = {
+            borderCollapse: 'separate', borderSpacing: '0px',
+            width: '100%', fontSize: 14,
+            ...(fullCalFit ? { tableLayout: 'fixed' } : { minWidth: 600 }),
+          }
+
+          if (!fullCalTranspose) {
+            // Standard: dager = rader, kalendere = kolonner
+            return (
+              <table style={tableStyle}>
+                <thead>
+                  <tr>
+                    <th style={{ ...thStyle(), textAlign: 'left' }}>Uke: {weekNumber}</th>
+                    {visibleCals.map((cal) => (
+                      <th key={cal.id} onClick={() => setPersonFilter((p) => p === cal.id ? null : cal.id)}
+                        title={personFilter === cal.id ? 'Klikk for å vise alle' : 'Klikk for å isolere denne kalenderen'}
+                        style={thStyle()}>
+                        {calLabel(cal)}
+                        {personFilter === cal.id && <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 4 }}>× alle</span>}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {weekDays.map((d) => {
+                    const isToday = new Date().toDateString() === d.toDateString()
                     return (
-                      <td
-                        key={cal.id + d.toDateString()}
-                        onClick={() => openNewModalForDate(cal.id, d)}
-                        style={{
-                          border: isToday ? "1px solid #ffffff" : "1px solid #4b5563",
-                          padding: fullCalFit ? "6px 3px 16px" : "10px 6px 30px 6px",
-                          minHeight: 120,
-                          ...(fullCalFit ? { minWidth: 0, overflow: 'hidden', maxWidth: 0 } : { minWidth: 80 }),
-                          cursor: "pointer",
-                          verticalAlign: "top",
-                          background: "#0d1117",
-                        }}
-                      >
-                        {dayEvents.map((e: any) => (
-                          <div
-                            key={e.id}
-                            onClick={(ev) => {
-                              ev.stopPropagation();
-                              onSelectEvent(cal.id, e);
-                            }}
-                            title={e.summary}
-                            style={fullCalFit ? {
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: 3,
-                              marginBottom: 2,
-                              padding: '1px 3px',
-                              borderRadius: 3,
-                              background: color,
-                              cursor: 'pointer',
-                              overflow: 'hidden',
-                              minWidth: 0,
-                            } : {
-                              marginBottom: 6,
-                              padding: "4px 6px",
-                              borderRadius: 6,
-                              cursor: "pointer",
-                              fontSize: 12,
-                              ...(bubbleMode
-                                ? { background: color, color: "var(--person-text)" }
-                                : {
-                                    background: "#0d1117",
-                                    color: "var(--person-text)",
-                                    border: "1px solid #30363d",
-                                    borderLeft: `3px solid ${color}`,
-                                  }),
-                            }}
-                          >
-                            {fullCalFit ? (
-                              <span style={{
-                                fontSize: 9,
-                                fontWeight: 500,
-                                color: 'var(--person-text)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                                flex: 1,
-                                lineHeight: '1.4',
-                              }}>
-                                {e.summary}
-                              </span>
-                            ) : (
-                              <>
-                                <div style={{ fontWeight: 600 }}>{e.summary}</div>
-                                <div style={{ fontSize: 11 }}>{fmtTimeRange(e)}</div>
-                              </>
-                            )}
-                          </div>
-                        ))}
-                      </td>
-                    );
+                      <tr key={d.toDateString()}>
+                        <td style={{ border: isToday ? '1px solid #ffffff' : '1px solid #4b5563', padding: fullCalFit ? '4px 5px' : '6px 8px', background: fullHeaderBg, whiteSpace: 'nowrap', fontWeight: isToday ? 700 : 400, fontSize: fullCalFit ? 11 : 14 }}>
+                          {dayLabel(d)}
+                        </td>
+                        {visibleCals.map((cal) => <EventCell key={cal.id} cal={cal} d={d} isToday={isToday} />)}
+                      </tr>
+                    )
                   })}
-                </tr>
-              );
-            })}
-          </tbody>
-
-        </table>
+                </tbody>
+              </table>
+            )
+          } else {
+            // Transponert: kalendere = rader, dager = kolonner
+            return (
+              <table style={tableStyle}>
+                <thead>
+                  <tr>
+                    <th style={{ ...thStyle(), textAlign: 'left' }}>Uke: {weekNumber}</th>
+                    {weekDays.map((d) => {
+                      const isToday = new Date().toDateString() === d.toDateString()
+                      return (
+                        <th key={d.toDateString()} style={{ ...thStyle(isToday), fontWeight: isToday ? 700 : 400 }}>
+                          {dayLabel(d)}
+                        </th>
+                      )
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleCals.map((cal) => (
+                    <tr key={cal.id}>
+                      <td
+                        onClick={() => setPersonFilter((p) => p === cal.id ? null : cal.id)}
+                        title={personFilter === cal.id ? 'Klikk for å vise alle' : 'Klikk for å isolere denne kalenderen'}
+                        style={{ border: '1px solid #4b5563', padding: fullCalFit ? '4px 5px' : '6px 8px', background: fullHeaderBg, whiteSpace: 'nowrap', cursor: 'pointer', userSelect: 'none', fontWeight: 600, fontSize: fullCalFit ? 11 : 14 }}
+                      >
+                        {calLabel(cal)}
+                        {personFilter === cal.id && <span style={{ fontSize: 10, opacity: 0.6, marginLeft: 4 }}>× alle</span>}
+                      </td>
+                      {weekDays.map((d) => {
+                        const isToday = new Date().toDateString() === d.toDateString()
+                        return <EventCell key={d.toDateString()} cal={cal} d={d} isToday={isToday} />
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )
+          }
+        })()}
         </div>
       </div>
     )}

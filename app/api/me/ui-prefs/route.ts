@@ -3,8 +3,15 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
+type ViewPrefs = {
+  defaultView?: "person" | "full" | "month";
+  fullCalFit?: boolean;
+  fullCalTranspose?: boolean;
+};
+
 type Body = {
   fullcalendarHeaderBg?: string | null;
+  viewPrefs?: ViewPrefs;
 };
 
 function isHexColor(v: string) {
@@ -27,6 +34,7 @@ export async function POST(req: Request) {
 
   const patch: any = { user_id: user.id, updated_at: new Date().toISOString() };
   if ("fullcalendarHeaderBg" in body) patch.fullcalendar_header_bg = body.fullcalendarHeaderBg;
+  if ("viewPrefs" in body && body.viewPrefs) patch.view_prefs = body.viewPrefs;
 
   const { error } = await supabase.from("user_ui_prefs").upsert(patch);
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -42,7 +50,7 @@ export async function GET() {
 
   const { data: pref, error } = await supabase
     .from("user_ui_prefs")
-    .select("fullcalendar_header_bg")
+    .select("fullcalendar_header_bg, view_prefs")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -50,6 +58,6 @@ export async function GET() {
 
   return NextResponse.json({
     fullcalendarHeaderBg: pref?.fullcalendar_header_bg ?? "#17211d",
+    viewPrefs: (pref?.view_prefs ?? {}) as ViewPrefs,
   });
 }
-
