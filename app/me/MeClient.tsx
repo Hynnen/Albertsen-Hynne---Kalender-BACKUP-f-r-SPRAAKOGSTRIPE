@@ -504,7 +504,7 @@ export default function MeClient() {
                     style={{ accentColor: "#52b375", width: 16, height: 16, cursor: "pointer" }}
                   />
                   <span style={{ fontSize: 14 }}>
-                    {v === "person" ? "Personvisning" : v === "full" ? "Ukekalender" : "Månedvisning"}
+                    {v === "person" ? "Personvisning" : v === "full" ? "Ukevisning" : "Månedvisning"}
                   </span>
                 </label>
               ))}

@@ -431,6 +431,7 @@ export default function Page() {
   const [monthView, setMonthView] = useState(false)
   const [fullCalFit, setFullCalFit] = useState(false)
   const [fullCalTranspose, setFullCalTranspose] = useState(false)
+  const [expandedDayKeys, setExpandedDayKeys] = useState<Set<string>>(new Set())
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const initialRepeatRef = useRef<string>('');
   const initialRepeatUntilRef = useRef<string>('');
@@ -1996,7 +1997,7 @@ function getCalColor(calOrName: Cal | string) {
               style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 7, border: 'none', background: !monthView && fullView ? '#1f2937' : 'none', color: '#e6edf3', cursor: 'pointer', fontSize: 14, width: '100%' }}
             >
               {IconCalendarFull}
-              Ukekalender
+              Ukevisning
             </button>
             <button
               onClick={() => { setMonthView(true); setFullView(false); setViewMenuOpen(false); }}
@@ -2382,130 +2383,89 @@ function getCalColor(calOrName: Cal | string) {
           ))}
         </div>
 
-        {/* Rutenett */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(7, 1fr)',
-          gap: 1,
-          background: '#21262d',
-          border: '1px solid #21262d',
-          borderRadius: 10,
-          overflow: 'hidden',
-        }}>
-          {monthGridDays.map((d) => {
-            const isCurrentMonth = d.getMonth() === now.getMonth()
-            const isToday = d.toDateString() === new Date().toDateString()
-            const dateKey = d.toISOString().slice(0, 10)
-
-            // Samle alle hendelser for denne dagen på tvers av alle kalendere
-            const dayEvents: Array<{ event: GEvent; cal: Cal }> = []
-            for (const cal of visibleCals) {
-              const evs = eventsByCal[cal.id] || []
-              for (const e of evs) {
-                const range = getEventRange(e)
-                if (!range) continue
-                const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-                const dayEnd = new Date(dayStart)
-                dayEnd.setDate(dayEnd.getDate() + 1)
-                if (range.start < dayEnd && range.end > dayStart) {
-                  dayEvents.push({ event: e, cal })
-                }
-              }
-            }
-            dayEvents.sort((a, b) => {
-              const aR = getEventRange(a.event)
-              const bR = getEventRange(b.event)
-              return (aR?.start.getTime() ?? 0) - (bR?.start.getTime() ?? 0)
-            })
-
-            const maxVisible = 3
-            const overflow = dayEvents.length - maxVisible
-
+        {/* Rutenett — gruppert per uke med ukenummer på linjene */}
+        <div style={{ border: '1px solid #21262d', borderRadius: 10, overflow: 'hidden' }}>
+          {Array.from({ length: 6 }, (_, weekIdx) => {
+            const weekSlice = monthGridDays.slice(weekIdx * 7, weekIdx * 7 + 7)
+            const weekNum = getWeekNumber(weekSlice[0])
             return (
-              <div
-                key={dateKey}
-                onClick={() => {
-                  const firstCal = visibleCals[0]
-                  if (firstCal) openNewModalForDate(firstCal.id, d)
-                }}
-                style={{
-                  background: '#0d1117',
-                  minHeight: 72,
-                  padding: '3px 2px 4px',
-                  cursor: 'pointer',
-                  opacity: isCurrentMonth ? 1 : 0.35,
-                  boxSizing: 'border-box',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                  width: '100%',
-                }}
-              >
-                {/* Dato-sirkel */}
-                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 2 }}>
-                  <span style={{
-                    width: 22,
-                    height: 22,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: '50%',
-                    fontSize: 11,
-                    fontWeight: isToday ? 700 : 400,
-                    background: isToday ? '#ef4444' : 'transparent',
-                    color: isToday ? '#fff' : isCurrentMonth ? '#e6edf3' : '#8b949e',
-                    lineHeight: 1,
-                  }}>
-                    {d.getDate()}
+              <React.Fragment key={weekIdx}>
+                {/* Ukenummer på separator-linjen */}
+                <div style={{ position: 'relative', height: 13, background: '#010409', display: 'flex', alignItems: 'center' }}>
+                  <div style={{ position: 'absolute', left: 0, right: 0, top: '50%', height: 1, background: '#21262d' }} />
+                  <span style={{ position: 'relative', zIndex: 1, fontSize: 9, color: '#4b5563', paddingLeft: 4, paddingRight: 3, background: '#010409', lineHeight: 1, fontWeight: 500 }}>
+                    {weekNum}
                   </span>
                 </div>
 
-                {/* Hendelser */}
-                {dayEvents.slice(0, maxVisible).map(({ event: e, cal }) => {
-                  const color = getCalColor(cal)
-                  return (
-                    <div
-                      key={e.id + cal.id}
-                      onClick={(ev) => {
-                        ev.stopPropagation()
-                        onSelectEvent(cal.id, e)
-                      }}
-                      title={e.summary}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 3,
-                        marginBottom: 2,
-                        padding: '1px 3px',
-                        borderRadius: 3,
-                        background: color,
-                        cursor: 'pointer',
-                        overflow: 'hidden',
-                        minWidth: 0,
-                        maxWidth: '100%',
-                      }}
-                    >
-                      <span style={{
-                        fontSize: 9,
-                        fontWeight: 500,
-                        color: 'var(--person-text)',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                        flex: 1,
-                        lineHeight: '1.4',
-                      }}>
-                        {e.summary}
-                      </span>
-                    </div>
-                  )
-                })}
+                {/* Dager i denne uken */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1, background: '#21262d' }}>
+                  {weekSlice.map((d) => {
+                    const isCurrentMonth = d.getMonth() === now.getMonth()
+                    const isToday = d.toDateString() === new Date().toDateString()
+                    const dateKey = d.toISOString().slice(0, 10)
+                    const isExpanded = expandedDayKeys.has(dateKey)
 
-                {overflow > 0 && (
-                  <div style={{ fontSize: 9, color: '#8b949e', paddingLeft: 3, lineHeight: '1.4' }}>
-                    +{overflow}
-                  </div>
-                )}
-              </div>
+                    const dayEvents: Array<{ event: GEvent; cal: Cal }> = []
+                    for (const cal of visibleCals) {
+                      const evs = eventsByCal[cal.id] || []
+                      for (const e of evs) {
+                        const range = getEventRange(e)
+                        if (!range) continue
+                        const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+                        const dayEnd = new Date(dayStart)
+                        dayEnd.setDate(dayEnd.getDate() + 1)
+                        if (range.start < dayEnd && range.end > dayStart) dayEvents.push({ event: e, cal })
+                      }
+                    }
+                    dayEvents.sort((a, b) => (getEventRange(a.event)?.start.getTime() ?? 0) - (getEventRange(b.event)?.start.getTime() ?? 0))
+
+                    const maxVisible = isExpanded ? dayEvents.length : 3
+                    const overflow = dayEvents.length - maxVisible
+
+                    return (
+                      <div
+                        key={dateKey}
+                        onClick={() => { const firstCal = visibleCals[0]; if (firstCal) openNewModalForDate(firstCal.id, d) }}
+                        style={{ background: '#0d1117', minHeight: 72, padding: '3px 2px 4px', cursor: 'pointer', opacity: isCurrentMonth ? 1 : 0.35, boxSizing: 'border-box', minWidth: 0, overflow: 'hidden', width: '100%' }}
+                      >
+                        {/* Dato-sirkel */}
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 2 }}>
+                          <span style={{ width: 22, height: 22, display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', fontSize: 11, fontWeight: isToday ? 700 : 400, background: isToday ? '#ef4444' : 'transparent', color: isToday ? '#fff' : isCurrentMonth ? '#e6edf3' : '#8b949e', lineHeight: 1 }}>
+                            {d.getDate()}
+                          </span>
+                        </div>
+
+                        {/* Hendelser */}
+                        {dayEvents.slice(0, maxVisible).map(({ event: e, cal }) => {
+                          const color = getCalColor(cal)
+                          return (
+                            <div key={e.id + cal.id} onClick={(ev) => { ev.stopPropagation(); onSelectEvent(cal.id, e) }} title={e.summary}
+                              style={{ display: 'flex', alignItems: 'center', gap: 3, marginBottom: 2, padding: '1px 3px', borderRadius: 3, background: color, cursor: 'pointer', overflow: 'hidden', minWidth: 0, maxWidth: '100%' }}>
+                              <span style={{ fontSize: 9, fontWeight: 500, color: 'var(--person-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, lineHeight: '1.4' }}>
+                                {e.summary}
+                              </span>
+                            </div>
+                          )
+                        })}
+
+                        {/* Klikkbar "+N mer" */}
+                        {overflow > 0 && (
+                          <div
+                            onClick={(ev) => {
+                              ev.stopPropagation()
+                              setExpandedDayKeys((prev) => { const next = new Set(prev); next.add(dateKey); return next })
+                            }}
+                            style={{ fontSize: 9, color: '#58a6ff', paddingLeft: 3, lineHeight: '1.4', cursor: 'pointer' }}
+                          >
+                            +{overflow} til
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </React.Fragment>
             )
           })}
         </div>
