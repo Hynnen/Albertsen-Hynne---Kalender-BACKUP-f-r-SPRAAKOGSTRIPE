@@ -37,7 +37,12 @@ export async function POST(req: Request) {
   if ("viewPrefs" in body && body.viewPrefs) patch.view_prefs = body.viewPrefs;
 
   const { error } = await supabase.from("user_ui_prefs").upsert(patch);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  if (error) {
+    // If view_prefs column doesn't exist yet, retry without it
+    const { view_prefs, ...patchWithout } = patch;
+    const { error: error2 } = await supabase.from("user_ui_prefs").upsert(patchWithout);
+    if (error2) return NextResponse.json({ error: error2.message }, { status: 400 });
+  }
 
   return NextResponse.json({ ok: true });
 }
@@ -54,7 +59,18 @@ export async function GET() {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  // If the column doesn't exist yet (migration not run), fall back to just the bg color
+  if (error) {
+    const { data: prefFallback } = await supabase
+      .from("user_ui_prefs")
+      .select("fullcalendar_header_bg")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    return NextResponse.json({
+      fullcalendarHeaderBg: prefFallback?.fullcalendar_header_bg ?? "#17211d",
+      viewPrefs: {} as ViewPrefs,
+    });
+  }
 
   return NextResponse.json({
     fullcalendarHeaderBg: pref?.fullcalendar_header_bg ?? "#17211d",

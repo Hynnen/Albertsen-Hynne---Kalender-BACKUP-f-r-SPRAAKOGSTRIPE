@@ -75,6 +75,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Bare cache GET-forespørsler — Cache API støtter ikke PUT for POST etc.
+  if (event.request.method !== 'GET') return;
+
   // Andre statiske ressurser (bilder, fonter, svg osv.): cache-first + lagre
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
