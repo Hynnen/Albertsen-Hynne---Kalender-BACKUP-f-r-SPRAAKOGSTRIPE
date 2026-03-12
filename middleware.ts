@@ -16,7 +16,9 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/set-password") ||
     pathname.startsWith("/onboarding") ||
     pathname.startsWith("/landing") ||
-    pathname.startsWith("/om");
+    pathname.startsWith("/om") ||
+    pathname.startsWith("/priser") ||
+    pathname.startsWith("/salgsbetingelser");
 
   const isInviteRoute = pathname.startsWith("/accept-invite");
 
