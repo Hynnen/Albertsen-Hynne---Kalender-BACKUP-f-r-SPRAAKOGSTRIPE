@@ -305,20 +305,20 @@ export default function OmPage() {
             Opprett en gratis konto og få din familie i gang på noen minutter.
           </p>
           <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-            <Link href="/landing#login" style={{
+            <Link href="/signup" style={{
               background: "#52b375", color: "#fff",
               textDecoration: "none", fontWeight: 600,
               padding: "11px 28px", borderRadius: 8, fontSize: 15,
             }}>
-              Logg inn
+              Kom i gang
             </Link>
-            <Link href="/signup" style={{
+            <Link href="/priser" style={{
               background: "transparent", color: "#e6edf3",
               textDecoration: "none", fontWeight: 500,
               padding: "11px 28px", borderRadius: 8, fontSize: 15,
               border: "1px solid #30363d",
             }}>
-              Opprett konto
+              Se priser
             </Link>
           </div>
         </div>
@@ -337,6 +337,7 @@ export default function OmPage() {
         </span>
         <div style={{ display: "flex", gap: 20 }}>
           <Link href="/landing" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Forside</Link>
+          <Link href="/priser" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Priser</Link>
           <Link href="/login" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Logg inn</Link>
           <Link href="/signup" style={{ color: "#4b5563", textDecoration: "none", fontSize: 13 }}>Opprett konto</Link>
         </div>

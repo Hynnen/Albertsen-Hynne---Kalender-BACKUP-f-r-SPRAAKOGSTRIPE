@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -45,10 +45,18 @@ const FEATURES = [
   },
 ];
 
-const FAQS = [
+const FAQS: { q: string; a: React.ReactNode }[] = [
   {
     q: "Hva koster Familio?",
-    a: "Familio er gratis å bruke inntil videre. Vi planlegger å innføre en pris på ca. 199 kr/år per familie når tjenesten lanseres bredt – med god tid til varsling i forkant.",
+    a: (
+      <>
+        Familio tilbys som abonnement for familien. Velg mellom månedlig (39,-), halvårlig (199,-) eller
+        årlig (399,-) betaling. Ingen bindingstid – du kan si opp eller endre abonnementet når som helst.{" "}
+        <Link href="/priser" style={{ color: "#52b375", textDecoration: "underline" }}>
+          Se full prisoversikt →
+        </Link>
+      </>
+    ),
   },
   {
     q: "Hvordan oppretter jeg konto og inviterer familien?",
