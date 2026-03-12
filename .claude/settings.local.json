@@ -26,7 +26,12 @@
       "Bash(xargs grep -l \"family_id\\\\|family\")",
       "Bash(xargs grep:*)",
       "Bash(find c:/Users/502587/Downloads/ukeplan -name *.env* -type f)",
-      "Bash(find c:/Users/502587/Downloads/ukeplan -path *migrations* -o -path *triggers*)"
+      "Bash(find c:/Users/502587/Downloads/ukeplan -path *migrations* -o -path *triggers*)",
+      "Bash(find /c/Users/502587/Downloads/ukeplan -type f -name *.sql)",
+      "Bash(find /c/Users/502587/Downloads/ukeplan -maxdepth 2 -type f \\\\\\(-name *.sql -o -name *schema* \\\\\\))",
+      "Bash(find /c/Users/502587/Downloads/ukeplan -maxdepth 1 -type f \\\\\\(-name README* -o -name SCHEMA* -o -name *.md \\\\\\))",
+      "Bash(grep -E \"\\\\.sql$|README|SCHEMA|\\\\.md$\")",
+      "Bash(find /c/Users/502587/Downloads/ukeplan/components -type f -name *.tsx -o -name *.ts)"
     ]
   }
 }

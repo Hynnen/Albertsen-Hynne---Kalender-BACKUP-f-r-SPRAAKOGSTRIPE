@@ -145,6 +145,7 @@ export default function ShoppingClient() {
   const [editItemQty, setEditItemQty] = useState("");
   const [editItemCatId, setEditItemCatId] = useState<string>("");
   const [sortDoneToBottom, setSortDoneToBottom] = useState(true);
+  const [showDefaultCatModal, setShowDefaultCatModal] = useState(false);
 
   // --- Dinner state ---
   const [weekNow, setWeekNow] = useState(new Date());
@@ -265,7 +266,13 @@ export default function ShoppingClient() {
       fetch("/api/shopping/categories"),
       fetch("/api/shopping/items"),
     ]);
-    if (catRes.ok) setCategories(await catRes.json());
+    if (catRes.ok) {
+      const cats = await catRes.json();
+      setCategories(cats);
+      if (cats.length === 0 && !localStorage.getItem("defaultCatsAsked")) {
+        setShowDefaultCatModal(true);
+      }
+    }
     if (itemRes.ok) setItems(await itemRes.json());
     setShoppingLoading(false);
   }
@@ -357,6 +364,38 @@ export default function ShoppingClient() {
       setCategories((prev) => [...prev, j.category]);
       setNewCatName("");
     }
+  }
+
+  const DEFAULT_CATEGORIES = [
+    "Brød & bakevarer",
+    "Drikke",
+    "Frysevarer",
+    "Frukt & grønt",
+    "Husholdning",
+    "Kjøtt / kylling / fisk",
+    "Meieri",
+    "Tørrvarer / kolonial",
+  ];
+
+  async function addDefaultCategories() {
+    localStorage.setItem("defaultCatsAsked", "1");
+    setShowDefaultCatModal(false);
+    const results = await Promise.all(
+      DEFAULT_CATEGORIES.map((name, i) =>
+        fetch("/api/shopping/categories", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, sort_order: i }),
+        }).then((r) => (r.ok ? r.json() : null))
+      )
+    );
+    const newCats = results.filter(Boolean).map((r: any) => r.category);
+    setCategories(newCats);
+  }
+
+  function dismissDefaultCatModal() {
+    localStorage.setItem("defaultCatsAsked", "1");
+    setShowDefaultCatModal(false);
   }
 
   async function deleteCategory(id: string) {
@@ -1408,6 +1447,65 @@ export default function ShoppingClient() {
             <button onClick={() => setPendingRecipe(null)} style={{ ...btn, marginTop: 14, width: "100%" }}>
               Avbryt
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ======== STANDARD KATEGORIER MODAL ======== */}
+      {showDefaultCatModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(0,0,0,0.75)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 200,
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              background: BG2,
+              border: `1px solid ${BORDER}`,
+              borderRadius: 14,
+              padding: 20,
+              maxWidth: 380,
+              width: "100%",
+              boxSizing: "border-box",
+            }}
+          >
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 8 }}>
+              Legg til standardkategorier?
+            </div>
+            <div style={{ opacity: 0.7, fontSize: 13, marginBottom: 16, lineHeight: 1.5 }}>
+              Vi kan sette opp noen vanlige kategorier for deg. Du kan endre eller slette dem når som helst.
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 20 }}>
+              {DEFAULT_CATEGORIES.map((name) => (
+                <span
+                  key={name}
+                  style={{
+                    padding: "4px 10px",
+                    borderRadius: 999,
+                    border: `1px solid ${BORDER}`,
+                    background: BG3,
+                    fontSize: 13,
+                  }}
+                >
+                  {name}
+                </span>
+              ))}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button onClick={addDefaultCategories} style={{ ...btnAccent, flex: 1 }}>
+                Ja, legg til
+              </button>
+              <button onClick={dismissDefaultCatModal} style={btn}>
+                Nei takk
+              </button>
+            </div>
           </div>
         </div>
       )}
