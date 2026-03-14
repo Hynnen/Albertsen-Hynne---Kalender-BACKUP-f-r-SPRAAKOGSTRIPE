@@ -774,7 +774,7 @@ export default function ShoppingClient() {
         const merged = mergeQuantity(singleConflict.existingItem.quantity, effectiveQty);
         const hasQtyToAdd = !!singleConflict.newQty || !!conflictQtyInput.trim();
         return (
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
             <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}>
               <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Varen finnes allerede</p>
               <p style={{ margin: "0 0 12px", fontSize: 14, color: "#8b949e" }}>
@@ -819,7 +819,7 @@ export default function ShoppingClient() {
 
       {/* ======== MODAL: batch-duplikater ======== */}
       {batchConflict && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
           <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 400, width: "100%" }}>
             <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Noen varer finnes allerede</p>
             <p style={{ margin: "0 0 10px", fontSize: 13, color: "#8b949e" }}>
