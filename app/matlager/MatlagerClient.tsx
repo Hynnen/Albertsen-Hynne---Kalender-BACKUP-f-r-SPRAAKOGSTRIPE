@@ -6,7 +6,7 @@ import Link from "next/link";
 
 // -------- TYPER --------
 type Category = { id: string; name: string; sort_order: number };
-type Location = { id: string; name: string; is_default: boolean; sort_order: number };
+type Location = { id: string; name: string; is_default: boolean; sort_order: number; check_on_shopping: boolean };
 type PantryItem = {
   id: string;
   name: string;
@@ -438,13 +438,14 @@ function UseDialog({ item, onPartialUse, onFullUse, onClose }: UseDialogProps) {
 // -------- LOCATION MANAGER --------
 interface LocationManagerProps {
   locations: Location[];
+  onToggleCheck: (id: string, checked: boolean) => Promise<void>;
   onAdd: (name: string) => Promise<void>;
   onSetDefault: (id: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onClose: () => void;
 }
 
-function LocationManager({ locations, onAdd, onSetDefault, onDelete, onClose }: LocationManagerProps) {
+function LocationManager({ locations, onToggleCheck, onAdd, onSetDefault, onDelete, onClose }: LocationManagerProps) {
   const [newName, setNewName] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -473,13 +474,24 @@ function LocationManager({ locations, onAdd, onSetDefault, onDelete, onClose }: 
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 16 }}>
           {locations.map((loc) => (
-            <div key={loc.id} style={{ display: "flex", alignItems: "center", gap: 8, background: BG2, borderRadius: 8, padding: "8px 12px" }}>
-              <span style={{ flex: 1 }}>{loc.name}</span>
-              {loc.is_default && <span style={{ fontSize: 12, color: ACCENT }}>★ Standard</span>}
-              {!loc.is_default && (
-                <button style={btnSm} onClick={() => onSetDefault(loc.id)}>Sett standard</button>
-              )}
-              <button style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }} title="Slett lagersted" onClick={() => onDelete(loc.id)}>×</button>
+            <div key={loc.id} style={{ background: BG2, borderRadius: 8, padding: "8px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ flex: 1 }}>{loc.name}</span>
+                {loc.is_default && <span style={{ fontSize: 12, color: ACCENT }}>★ Standard</span>}
+                {!loc.is_default && (
+                  <button style={btnSm} onClick={() => onSetDefault(loc.id)}>Sett standard</button>
+                )}
+                <button style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }} title="Slett lagersted" onClick={() => onDelete(loc.id)}>×</button>
+              </div>
+              <label style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 6, cursor: "pointer", fontSize: 13, color: loc.check_on_shopping ? TEXT : "#6b7280" }}>
+                <input
+                  type="checkbox"
+                  checked={loc.check_on_shopping}
+                  onChange={(e) => onToggleCheck(loc.id, e.target.checked)}
+                  style={{ accentColor: ACCENT, width: 15, height: 15 }}
+                />
+                Sjekk mot handleliste
+              </label>
             </div>
           ))}
         </div>
@@ -694,6 +706,16 @@ export default function MatlagerClient() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSuperadminFamily, setIsSuperadminFamily] = useState(false);
+
+  async function handleToggleLocCheck(id: string, checked: boolean) {
+    // Optimistisk oppdatering
+    setLocations((prev) => prev.map((l) => l.id === id ? { ...l, check_on_shopping: checked } : l));
+    await fetch("/api/pantry/locations/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, check_on_shopping: checked }),
+    });
+  }
 
   // UI state
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -1061,6 +1083,7 @@ export default function MatlagerClient() {
       {showLocManager && (
         <LocationManager
           locations={locations}
+          onToggleCheck={handleToggleLocCheck}
           onAdd={addLocation}
           onSetDefault={setDefaultLocation}
           onDelete={deleteLocation}

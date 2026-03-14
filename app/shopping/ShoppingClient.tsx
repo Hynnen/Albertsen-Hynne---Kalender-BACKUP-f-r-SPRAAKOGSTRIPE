@@ -209,6 +209,11 @@ export default function ShoppingClient() {
   const [ingredientPickRecipe, setIngredientPickRecipe] = useState<Recipe | null>(null);
   const [ingredientChecked, setIngredientChecked] = useState<boolean[]>([]);
   const [addIngBusy, setAddIngBusy] = useState(false);
+  const [pantryLookup, setPantryLookup] = useState<Map<string, string>>(new Map());
+  const [checkPantry, setCheckPantry] = useState(() =>
+    typeof window !== "undefined" ? localStorage.getItem("shoppingCheckPantry") !== "0" : true
+  );
+  const [pantryConflict, setPantryConflict] = useState<{ name: string; qty: string | null; catId: string | null; locationName: string } | null>(null);
 
   const [autoAddCal, setAutoAddCal] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -284,6 +289,29 @@ export default function ShoppingClient() {
     if (stored !== null) setSortDoneToBottom(stored === "true");
   }, []);
 
+  // --- Last pantry-lookup (respekterer check_on_shopping per lager og global innstilling) ---
+  async function loadPantryLookup() {
+    if (!checkPantry) { setPantryLookup(new Map()); return; }
+    const [itemsRes, locRes] = await Promise.all([
+      fetch("/api/pantry/items"),
+      fetch("/api/pantry/locations"),
+    ]);
+    if (!itemsRes.ok || !locRes.ok) return;
+    const pantryItems: { name: string; location_id: string }[] = await itemsRes.json();
+    const locations: { id: string; name: string; check_on_shopping: boolean }[] = await locRes.json();
+    const locMap = new Map(locations.map((l) => [l.id, { name: l.name, check: l.check_on_shopping }]));
+    const lookup = new Map<string, string>();
+    for (const item of pantryItems) {
+      const loc = locMap.get(item.location_id);
+      if (loc?.check) lookup.set(item.name.toLowerCase(), loc.name);
+    }
+    setPantryLookup(lookup);
+  }
+
+  useEffect(() => {
+    if (authed) loadPantryLookup();
+  }, [authed, checkPantry]);
+
   // --- Last shopping-data ---
   async function loadShopping() {
     setShoppingLoading(true);
@@ -343,6 +371,11 @@ export default function ShoppingClient() {
     if (existing) {
       setConflictQtyInput("");
       setSingleConflict({ existingItem: existing, newName: name, newQty: qty, newCatId: catId });
+      return;
+    }
+    const pantryLocation = checkPantry ? pantryLookup.get(name.toLowerCase()) : undefined;
+    if (pantryLocation) {
+      setPantryConflict({ name, qty, catId, locationName: pantryLocation });
       return;
     }
     await doAddItem(name, qty, catId);
@@ -625,7 +658,8 @@ export default function ShoppingClient() {
 
   function openIngredientPick(recipe: Recipe) {
     setIngredientPickRecipe(recipe);
-    setIngredientChecked(recipe.ingredients.map(() => true));
+    // Pre-uncheck ingredienser som finnes i aktiverte matlager
+    setIngredientChecked(recipe.ingredients.map((ing) => !pantryLookup.has(ing.name.toLowerCase())));
   }
 
   async function addIngredientsToShoppingList() {
@@ -817,6 +851,26 @@ export default function ShoppingClient() {
         );
       })()}
 
+      {/* ======== MODAL: finnes i matlager ======== */}
+      {pantryConflict && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}>
+            <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Finnes i matlager</p>
+            <p style={{ margin: "0 0 16px", fontSize: 14, color: "#8b949e" }}>
+              <strong style={{ color: TEXT }}>{pantryConflict.name}</strong> finnes allerede i <strong style={{ color: TEXT }}>{pantryConflict.locationName}</strong>.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <button style={btnAccent} onClick={async () => { const c = pantryConflict; setPantryConflict(null); await doAddItem(c.name, c.qty, c.catId); }}>
+                Legg til likevel
+              </button>
+              <button style={{ ...btn, color: "#8b949e" }} onClick={() => setPantryConflict(null)}>
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ======== MODAL: batch-duplikater ======== */}
       {batchConflict && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 300, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
@@ -936,6 +990,21 @@ export default function ShoppingClient() {
             </select>
             <button type="submit" style={btnAccent}>Legg til</button>
           </form>
+
+          {/* Sjekk matlager-toggle */}
+          <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, cursor: "pointer", fontSize: 13, color: checkPantry ? TEXT : "#6b7280", userSelect: "none" }}>
+            <input
+              type="checkbox"
+              checked={checkPantry}
+              onChange={(e) => {
+                const v = e.target.checked;
+                setCheckPantry(v);
+                localStorage.setItem("shoppingCheckPantry", v ? "1" : "0");
+              }}
+              style={{ accentColor: ACCENT, width: 15, height: 15 }}
+            />
+            Sjekk matlager ved utfylling
+          </label>
 
           {/* Sorteringsvalg */}
           <div style={{ marginBottom: 12 }}>
@@ -1734,36 +1803,46 @@ export default function ShoppingClient() {
             </div>
 
             <div style={{ display: "grid", gap: 6, marginBottom: 20 }}>
-              {ingredientPickRecipe.ingredients.map((ing, i) => (
-                <label
-                  key={i}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    padding: "8px 10px",
-                    borderRadius: 8,
-                    background: ingredientChecked[i] ? "rgba(82,179,117,0.08)" : BG3,
-                    border: `1px solid ${ingredientChecked[i] ? ACCENT : BORDER}`,
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={ingredientChecked[i] ?? true}
-                    onChange={(e) => {
-                      const next = [...ingredientChecked];
-                      next[i] = e.target.checked;
-                      setIngredientChecked(next);
+              {ingredientPickRecipe.ingredients.map((ing, i) => {
+                const inPantry = pantryLookup.get(ing.name.toLowerCase());
+                return (
+                  <label
+                    key={i}
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 10,
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: ingredientChecked[i] ? "rgba(82,179,117,0.08)" : BG3,
+                      border: `1px solid ${ingredientChecked[i] ? ACCENT : BORDER}`,
+                      cursor: "pointer",
                     }}
-                    style={{ width: 18, height: 18, accentColor: ACCENT, cursor: "pointer" }}
-                  />
-                  <span style={{ flex: 1, fontSize: 14 }}>
-                    {ing.name}
-                    {ing.quantity && <span style={{ opacity: 0.6, marginLeft: 6 }}>({ing.quantity})</span>}
-                  </span>
-                </label>
-              ))}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={ingredientChecked[i] ?? true}
+                      onChange={(e) => {
+                        const next = [...ingredientChecked];
+                        next[i] = e.target.checked;
+                        setIngredientChecked(next);
+                      }}
+                      style={{ width: 18, height: 18, accentColor: ACCENT, cursor: "pointer", marginTop: 1, flexShrink: 0 }}
+                    />
+                    <span style={{ flex: 1, fontSize: 14 }}>
+                      <span>
+                        {ing.name}
+                        {ing.quantity && <span style={{ opacity: 0.6, marginLeft: 6 }}>({ing.quantity})</span>}
+                      </span>
+                      {inPantry && (
+                        <span style={{ display: "block", fontSize: 12, color: ACCENT, marginTop: 2, opacity: 0.85 }}>
+                          Finnes i matlager: {inPantry}
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
 
             <div style={{ display: "flex", gap: 8 }}>

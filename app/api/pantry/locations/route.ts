@@ -26,7 +26,7 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("pantry_locations")
-    .select("id, name, is_default, sort_order, created_at")
+    .select("id, name, is_default, sort_order, check_on_shopping, created_at")
     .eq("family_id", membership.family_id)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       is_default: isFirst,
       sort_order: (count ?? 0) * 10,
     })
-    .select("id, name, is_default, sort_order, created_at")
+    .select("id, name, is_default, sort_order, check_on_shopping, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

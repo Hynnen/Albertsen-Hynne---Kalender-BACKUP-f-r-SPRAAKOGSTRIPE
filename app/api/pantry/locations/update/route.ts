@@ -38,6 +38,10 @@ export async function POST(req: Request) {
     patch.name = body.name.trim();
   }
 
+  if (typeof body?.check_on_shopping === "boolean") {
+    patch.check_on_shopping = body.check_on_shopping;
+  }
+
   // Setting as default: remove default from others first
   if (body?.is_default === true) {
     await admin
