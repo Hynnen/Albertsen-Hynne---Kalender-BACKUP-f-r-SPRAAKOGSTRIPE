@@ -842,8 +842,15 @@ export default function MatlagerClient() {
         }),
       });
       if (res.ok) {
-        const { item } = await res.json();
-        setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
+        const updated: PantryItem = {
+          ...editItem!,
+          name: v.name.trim(),
+          quantity: v.quantity.trim() || null,
+          expiry_date: v.expiry_date || null,
+          notes: v.notes.trim() || null,
+          category_id: v.category_id || null,
+        };
+        setItems((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
         setShowItemForm(false);
         setEditItem(null);
       }
