@@ -336,7 +336,7 @@ function ItemFormModal({ title, initial, categories, saving, onSave, onClose }: 
             <span style={label}>Kategori</span>
             <select style={select} value={v.category_id} onChange={(e) => field("category_id", e.target.value)}>
               <option value="">Ingen kategori</option>
-              {categories.map((c) => (
+              {categories.filter(Boolean).map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -925,7 +925,7 @@ export default function MatlagerClient() {
   const grouped = (() => {
     const map = new Map<string, { label: string; items: PantryItem[] }>();
     map.set("__none", { label: "Ukategorisert", items: [] });
-    for (const cat of categories) map.set(cat.id, { label: cat.name, items: [] });
+    for (const cat of categories) { if (!cat) continue; map.set(cat.id, { label: cat.name, items: [] }); }
     for (const item of items) {
       const key = item.category_id ?? "__none";
       if (!map.has(key)) map.set(key, { label: "Ukategorisert", items: [] });
@@ -937,8 +937,8 @@ export default function MatlagerClient() {
       .sort(([a], [b]) => {
         if (a === "__none") return 1;
         if (b === "__none") return -1;
-        const ia = categories.findIndex((c) => c.id === a);
-        const ib = categories.findIndex((c) => c.id === b);
+        const ia = categories.findIndex((c) => c?.id === a);
+        const ib = categories.findIndex((c) => c?.id === b);
         return ia - ib;
       });
   })();
