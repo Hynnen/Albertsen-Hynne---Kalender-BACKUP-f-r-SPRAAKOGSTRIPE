@@ -12,6 +12,22 @@ type DinnerPlan = { id: string; date: string; title: string; notes: string | nul
 type Ingredient = { name: string; quantity: string; category_id?: string | null };
 type Recipe = { id: string; title: string; notes: string | null; ingredients: Ingredient[]; created_at: string };
 type Tab = "shopping" | "dinner" | "recipes";
+type SingleConflict = { existingItem: ShoppingItem; newName: string; newQty: string | null; newCatId: string | null };
+type BatchConflict = { duplicates: { existing: ShoppingItem; newQty: string | null }[]; nonDuplicates: { name: string; quantity: string | null; category_id: string | null }[] };
+
+// Slår sammen mengder; prøver numerisk addisjon om enhetene er like
+function mergeQuantity(existing: string | null, addition: string | null): string | null {
+  if (!addition) return existing;
+  if (!existing) return addition;
+  const numA = parseFloat(existing);
+  const numB = parseFloat(addition);
+  const unitA = existing.replace(/^[\d.,]+/, "").trim();
+  const unitB = addition.replace(/^[\d.,]+/, "").trim();
+  if (!isNaN(numA) && !isNaN(numB) && unitA.toLowerCase() === unitB.toLowerCase()) {
+    return `${numA + numB}${unitA ? " " + unitA : ""}`.trim();
+  }
+  return `${existing} + ${addition}`;
+}
 
 // -------- UKEBEREGNING --------
 function startOfWeek(d: Date) {
@@ -206,6 +222,14 @@ export default function ShoppingClient() {
   const [addRecipeBusy, setAddRecipeBusy] = useState(false);
   const [updateRecipeBusy, setUpdateRecipeBusy] = useState(false);
 
+  // --- Duplikat-konflikt state ---
+  const [singleConflict, setSingleConflict] = useState<SingleConflict | null>(null);
+  const [batchConflict, setBatchConflict] = useState<BatchConflict | null>(null);
+
+  // --- Toggle-debounce refs ---
+  const pendingTogglesRef = useRef<Map<string, boolean>>(new Map());
+  const toggleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // --- Auth-sjekk ---
   useEffect(() => {
     fetch("/api/family")
@@ -312,10 +336,21 @@ export default function ShoppingClient() {
     e.preventDefault();
     const name = newItemName.trim();
     if (!name) return;
+    const qty = newItemQty.trim() || null;
+    const catId = newItemCatId || null;
+    const existing = items.find((i) => !i.done && i.name.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      setSingleConflict({ existingItem: existing, newName: name, newQty: qty, newCatId: catId });
+      return;
+    }
+    await doAddItem(name, qty, catId);
+  }
+
+  async function doAddItem(name: string, qty: string | null, catId: string | null) {
     const res = await fetch("/api/shopping/items", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, quantity: newItemQty.trim() || null, category_id: newItemCatId || null }),
+      body: JSON.stringify({ name, quantity: qty, category_id: catId }),
     });
     if (res.ok) {
       const j = await res.json();
@@ -326,13 +361,40 @@ export default function ShoppingClient() {
     }
   }
 
-  async function toggleItem(id: string, done: boolean) {
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, done } : i)));
-    await fetch("/api/shopping/items/toggle", {
+  async function resolveIncreaseQty(conflict: SingleConflict) {
+    const merged = mergeQuantity(conflict.existingItem.quantity, conflict.newQty);
+    await fetch("/api/shopping/items/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, done }),
+      body: JSON.stringify({ id: conflict.existingItem.id, name: conflict.existingItem.name, quantity: merged, category_id: conflict.existingItem.category_id }),
     });
+    setItems((prev) => prev.map((i) => i.id === conflict.existingItem.id ? { ...i, quantity: merged } : i));
+    setNewItemName("");
+    setNewItemQty("");
+    setSingleConflict(null);
+    itemInputRef.current?.focus();
+  }
+
+  function toggleItem(id: string, done: boolean) {
+    // Optimistisk UI-oppdatering
+    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, done } : i)));
+
+    // Legg til i ventende-map og reset timer (debounce 1.5 sek)
+    pendingTogglesRef.current.set(id, done);
+    if (toggleTimerRef.current) clearTimeout(toggleTimerRef.current);
+    toggleTimerRef.current = setTimeout(async () => {
+      const toSave = new Map(pendingTogglesRef.current);
+      pendingTogglesRef.current.clear();
+      await Promise.all(
+        Array.from(toSave.entries()).map(([itemId, isDone]) =>
+          fetch("/api/shopping/items/toggle", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: itemId, done: isDone }),
+          })
+        )
+      );
+    }, 1500);
   }
 
   async function deleteItem(id: string) {
@@ -566,19 +628,59 @@ export default function ShoppingClient() {
     if (!ingredientPickRecipe) return;
     const toAdd = ingredientPickRecipe.ingredients.filter((_, i) => ingredientChecked[i]);
     if (toAdd.length === 0) return;
+
+    const mapped = toAdd.map((ing) => ({ name: ing.name, quantity: ing.quantity || null, category_id: ing.category_id ?? null }));
+    const duplicates: BatchConflict["duplicates"] = [];
+    const nonDuplicates: BatchConflict["nonDuplicates"] = [];
+    for (const item of mapped) {
+      const existing = items.find((i) => !i.done && i.name.toLowerCase() === item.name.toLowerCase());
+      if (existing) duplicates.push({ existing, newQty: item.quantity });
+      else nonDuplicates.push(item);
+    }
+
+    if (duplicates.length > 0) {
+      setBatchConflict({ duplicates, nonDuplicates });
+      return;
+    }
+    await doBatchAdd(mapped);
+  }
+
+  async function doBatchAdd(itemsToAdd: { name: string; quantity: string | null; category_id: string | null }[]) {
+    if (itemsToAdd.length === 0) {
+      setIngredientPickRecipe(null);
+      setBatchConflict(null);
+      setTab("shopping");
+      return;
+    }
     setAddIngBusy(true);
     const res = await fetch("/api/shopping/items/batch", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: toAdd.map((ing) => ({ name: ing.name, quantity: ing.quantity || null, category_id: ing.category_id ?? null })) }),
+      body: JSON.stringify({ items: itemsToAdd }),
     });
     setAddIngBusy(false);
     if (res.ok) {
       const j = await res.json();
       setItems((prev) => [...prev, ...j.items]);
       setIngredientPickRecipe(null);
+      setBatchConflict(null);
       setTab("shopping");
     }
+  }
+
+  async function resolveBatchIncreaseQty(conflict: BatchConflict) {
+    await Promise.all(
+      conflict.duplicates.map(({ existing, newQty }) => {
+        const merged = mergeQuantity(existing.quantity, newQty);
+        setItems((prev) => prev.map((i) => i.id === existing.id ? { ...i, quantity: merged } : i));
+        return fetch("/api/shopping/items/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: existing.id, name: existing.name, quantity: merged, category_id: existing.category_id }),
+        });
+      })
+    );
+    await doBatchAdd(conflict.nonDuplicates);
   }
 
   function useRecipe(recipe: Recipe) {
@@ -661,6 +763,64 @@ export default function ShoppingClient() {
 
   return (
     <div style={{ fontFamily: "system-ui", background: BG, color: TEXT, minHeight: "100vh", padding: 12, maxWidth: 700, margin: "0 auto", boxSizing: "border-box" }}>
+
+      {/* ======== MODAL: enkelt duplikat ======== */}
+      {singleConflict && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}>
+            <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Varen finnes allerede</p>
+            <p style={{ margin: "0 0 16px", fontSize: 14, color: "#8b949e" }}>
+              <strong style={{ color: TEXT }}>{singleConflict.existingItem.name}</strong> er allerede i listen
+              {singleConflict.existingItem.quantity ? ` (mengde: ${singleConflict.existingItem.quantity})` : ""}.
+              {singleConflict.newQty ? ` Vil du øke mengden med ${singleConflict.newQty}?` : " Vil du legge til uansett?"}
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <button style={btnAccent} onClick={() => resolveIncreaseQty(singleConflict)}>
+                {singleConflict.newQty ? "Øk mengde" : "Legg til uansett"}
+              </button>
+              <button style={btn} onClick={async () => { setSingleConflict(null); await doAddItem(singleConflict.newName, singleConflict.newQty, singleConflict.newCatId); }}>
+                Legg til som ny vare
+              </button>
+              <button style={{ ...btn, color: "#8b949e" }} onClick={() => setSingleConflict(null)}>
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ======== MODAL: batch-duplikater ======== */}
+      {batchConflict && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 400, width: "100%" }}>
+            <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Noen varer finnes allerede</p>
+            <p style={{ margin: "0 0 10px", fontSize: 13, color: "#8b949e" }}>
+              {batchConflict.duplicates.length === 1 ? "Denne varen" : `Disse ${batchConflict.duplicates.length} varene`} er allerede i listen:
+            </p>
+            <ul style={{ margin: "0 0 16px", paddingLeft: 18, fontSize: 13 }}>
+              {batchConflict.duplicates.map(({ existing, newQty }) => (
+                <li key={existing.id} style={{ marginBottom: 4 }}>
+                  <strong>{existing.name}</strong>
+                  {existing.quantity && <span style={{ color: "#8b949e" }}> (har: {existing.quantity})</span>}
+                  {newQty && <span style={{ color: ACCENT }}> + {newQty}</span>}
+                </li>
+              ))}
+            </ul>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <button style={btnAccent} disabled={addIngBusy} onClick={() => resolveBatchIncreaseQty(batchConflict)}>
+                {addIngBusy ? "Lagrer…" : "Øk mengder og legg til resten"}
+              </button>
+              <button style={btn} disabled={addIngBusy} onClick={() => doBatchAdd(batchConflict.nonDuplicates)}>
+                Hopp over duplikater
+              </button>
+              <button style={{ ...btn, color: "#8b949e" }} disabled={addIngBusy} onClick={() => setBatchConflict(null)}>
+                Avbryt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TOPP */}
       <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16, borderBottom: `1px solid ${BORDER}`, paddingBottom: 12, flexWrap: "wrap" }}>
         <Link href="/" style={{ color: TEXT, textDecoration: "none", fontSize: 20, fontWeight: 700 }}>←</Link>
