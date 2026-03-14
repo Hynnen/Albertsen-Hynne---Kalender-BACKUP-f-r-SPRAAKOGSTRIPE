@@ -225,6 +225,7 @@ export default function ShoppingClient() {
   // --- Duplikat-konflikt state ---
   const [singleConflict, setSingleConflict] = useState<SingleConflict | null>(null);
   const [batchConflict, setBatchConflict] = useState<BatchConflict | null>(null);
+  const [conflictQtyInput, setConflictQtyInput] = useState("");
 
   // --- Toggle-debounce refs ---
   const pendingTogglesRef = useRef<Map<string, boolean>>(new Map());
@@ -340,6 +341,7 @@ export default function ShoppingClient() {
     const catId = newItemCatId || null;
     const existing = items.find((i) => !i.done && i.name.toLowerCase() === name.toLowerCase());
     if (existing) {
+      setConflictQtyInput("");
       setSingleConflict({ existingItem: existing, newName: name, newQty: qty, newCatId: catId });
       return;
     }
@@ -361,8 +363,9 @@ export default function ShoppingClient() {
     }
   }
 
-  async function resolveIncreaseQty(conflict: SingleConflict) {
-    const merged = mergeQuantity(conflict.existingItem.quantity, conflict.newQty);
+  async function resolveIncreaseQty(conflict: SingleConflict, overrideQty?: string) {
+    const qtyToAdd = overrideQty ?? conflict.newQty;
+    const merged = mergeQuantity(conflict.existingItem.quantity, qtyToAdd);
     await fetch("/api/shopping/items/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -371,6 +374,7 @@ export default function ShoppingClient() {
     setItems((prev) => prev.map((i) => i.id === conflict.existingItem.id ? { ...i, quantity: merged } : i));
     setNewItemName("");
     setNewItemQty("");
+    setConflictQtyInput("");
     setSingleConflict(null);
     itemInputRef.current?.focus();
   }
@@ -765,29 +769,53 @@ export default function ShoppingClient() {
     <div style={{ fontFamily: "system-ui", background: BG, color: TEXT, minHeight: "100vh", padding: 12, maxWidth: 700, margin: "0 auto", boxSizing: "border-box" }}>
 
       {/* ======== MODAL: enkelt duplikat ======== */}
-      {singleConflict && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-          <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}>
-            <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Varen finnes allerede</p>
-            <p style={{ margin: "0 0 16px", fontSize: 14, color: "#8b949e" }}>
-              <strong style={{ color: TEXT }}>{singleConflict.existingItem.name}</strong> er allerede i listen
-              {singleConflict.existingItem.quantity ? ` (mengde: ${singleConflict.existingItem.quantity})` : ""}.
-              {singleConflict.newQty ? ` Vil du øke mengden med ${singleConflict.newQty}?` : " Vil du legge til uansett?"}
-            </p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <button style={btnAccent} onClick={() => resolveIncreaseQty(singleConflict)}>
-                {singleConflict.newQty ? "Øk mengde" : "Legg til uansett"}
-              </button>
-              <button style={btn} onClick={async () => { setSingleConflict(null); await doAddItem(singleConflict.newName, singleConflict.newQty, singleConflict.newCatId); }}>
-                Legg til som ny vare
-              </button>
-              <button style={{ ...btn, color: "#8b949e" }} onClick={() => setSingleConflict(null)}>
-                Avbryt
-              </button>
+      {singleConflict && (() => {
+        const effectiveQty = singleConflict.newQty ?? (conflictQtyInput.trim() || null);
+        const merged = mergeQuantity(singleConflict.existingItem.quantity, effectiveQty);
+        const hasQtyToAdd = !!singleConflict.newQty || !!conflictQtyInput.trim();
+        return (
+          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", zIndex: 200, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+            <div style={{ background: BG3, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 380, width: "100%" }}>
+              <p style={{ margin: "0 0 6px", fontWeight: 600, fontSize: 15 }}>Varen finnes allerede</p>
+              <p style={{ margin: "0 0 12px", fontSize: 14, color: "#8b949e" }}>
+                <strong style={{ color: TEXT }}>{singleConflict.existingItem.name}</strong> er allerede i listen
+                {singleConflict.existingItem.quantity ? ` med mengde ${singleConflict.existingItem.quantity}` : " uten mengde"}.
+                {hasQtyToAdd && merged !== singleConflict.existingItem.quantity
+                  ? <> Ny mengde blir <strong style={{ color: TEXT }}>{merged}</strong>.</>
+                  : null}
+              </p>
+              {/* Mengde-input: vis alltid når newQty ikke er satt fra skjema */}
+              {!singleConflict.newQty && (
+                <input
+                  autoFocus
+                  value={conflictQtyInput}
+                  onChange={(e) => setConflictQtyInput(e.target.value)}
+                  placeholder="Legg til mengde (valgfritt)…"
+                  style={{ ...input, marginBottom: 10 }}
+                />
+              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <button
+                  style={btnAccent}
+                  disabled={!hasQtyToAdd}
+                  onClick={() => resolveIncreaseQty(singleConflict, conflictQtyInput.trim() || undefined)}
+                >
+                  {merged ? `Oppdater mengde til ${merged}` : "Oppdater mengde"}
+                </button>
+                <button
+                  style={btn}
+                  onClick={async () => { setConflictQtyInput(""); setSingleConflict(null); await doAddItem(singleConflict.newName, singleConflict.newQty, singleConflict.newCatId); }}
+                >
+                  Legg til som separat vare
+                </button>
+                <button style={{ ...btn, color: "#8b949e" }} onClick={() => { setConflictQtyInput(""); setSingleConflict(null); }}>
+                  Avbryt
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ======== MODAL: batch-duplikater ======== */}
       {batchConflict && (
