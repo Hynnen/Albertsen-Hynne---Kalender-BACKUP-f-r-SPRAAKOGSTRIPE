@@ -1,6 +1,7 @@
 // app/api/dinner/recipes/update/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
 
 export const runtime = "nodejs";
@@ -43,5 +44,22 @@ export async function POST(req: Request) {
   if (error) {
     return NextResponse.json({ error: normalizeSupabaseMessage(error) }, { status: statusFromSupabaseError(error) });
   }
+
+  // Propagate new title to all dinner plans using this recipe, and their calendar events
+  const admin = createSupabaseAdminClient();
+  const { data: updatedPlans } = await admin
+    .from("dinner_plans")
+    .update({ title })
+    .eq("recipe_id", id)
+    .eq("family_id", familyId)
+    .select("calendar_event_id");
+
+  if (updatedPlans) {
+    const eventIds = updatedPlans.map((p) => p.calendar_event_id).filter(Boolean) as string[];
+    if (eventIds.length > 0) {
+      await admin.from("events").update({ title }).in("id", eventIds);
+    }
+  }
+
   return NextResponse.json({ ok: true, recipe: data });
 }

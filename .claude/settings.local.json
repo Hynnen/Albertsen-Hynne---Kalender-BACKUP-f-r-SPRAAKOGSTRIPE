@@ -31,7 +31,8 @@
       "Bash(find /c/Users/502587/Downloads/ukeplan -maxdepth 2 -type f \\\\\\(-name *.sql -o -name *schema* \\\\\\))",
       "Bash(find /c/Users/502587/Downloads/ukeplan -maxdepth 1 -type f \\\\\\(-name README* -o -name SCHEMA* -o -name *.md \\\\\\))",
       "Bash(grep -E \"\\\\.sql$|README|SCHEMA|\\\\.md$\")",
-      "Bash(find /c/Users/502587/Downloads/ukeplan/components -type f -name *.tsx -o -name *.ts)"
+      "Bash(find /c/Users/502587/Downloads/ukeplan/components -type f -name *.tsx -o -name *.ts)",
+      "Bash(grep -r \"middag\\\\|Middag\\\\|dinner\\\\|meal\\\\|plan\" c:/Users/502587/Downloads/ukeplan/app --include=*.tsx --include=*.ts -l)"
     ]
   }
 }

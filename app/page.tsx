@@ -402,9 +402,6 @@ export default function Page() {
   const [personFilter, setPersonFilter] = useState<string | null>(null)
   const [fullHeaderBg, setFullHeaderBg] = useState("#17211d");
 
-  const selectedCal = selected
-  ? cals.find((c) => c.id === selected.calendarId) ?? null
-  : null
 
  const [form, setForm] = useState({
   summary: '',
@@ -1147,10 +1144,38 @@ function getCalColor(calOrName: Cal | string) {
 
       if (!res.ok) throw new Error(await readApiError(res))
 
+      // Opprett i ekstra kalendere som ble valgt i tillegg til originalen
+      const extraCalIds = selectedCalIds.filter((id) => id !== selected.calendarId)
+      if (extraCalIds.length > 0) {
+        await Promise.all(
+          extraCalIds.map((cid) =>
+            fetch('/api/events/create', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                calendarId: cid,
+                summary: form.summary || 'Aktivitet',
+                description: form.description || '',
+                location: form.location || '',
+                allDay: form.allDay,
+                startISO: isoLocal(startDay),
+                endISO: isoLocal(endDay),
+                repeat: form.repeat || '',
+                repeatUntil: form.repeatUntil || '',
+              }),
+            })
+          )
+        )
+      }
+
       setModalOpen(false)
-      // Fjern hendelser fra berørt kalender umiddelbart for å unngå visning av foreldede data
-      const editedCalId = selected.calendarId
-      setEventsByCal((prev) => { const next = { ...prev }; delete next[editedCalId]; return next })
+      // Fjern hendelser fra berørte kalendere umiddelbart for å unngå visning av foreldede data
+      const affectedCalIds = [selected.calendarId, ...extraCalIds]
+      setEventsByCal((prev) => {
+        const next = { ...prev }
+        for (const cid of affectedCalIds) delete next[cid]
+        return next
+      })
       setSelected(null)
       refreshWeek()
     } catch (err: any) {
@@ -1580,22 +1605,50 @@ function getCalColor(calOrName: Cal | string) {
               </div>
             </div>
           ) : (
-            <div style={{ marginBottom: 4 }}>
+            <div>
               <div style={{ marginBottom: 4 }}>Kalender / Person</div>
-              <div
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "4px 10px",
-                  borderRadius: 999,
-                  border: "1px solid #30363d",
-                  background: selectedCal ? getCalColor(selectedCal) : "#020617",
-                  color: "var(--person-text)",
-                  fontSize: 13,
-                }}
-              >
-                {selectedCal?.summary ?? "Ukjent kalender"}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {cals.map((c) => {
+                  const isOriginal = c.id === selected?.calendarId;
+                  const checked = selectedCalIds.includes(c.id);
+                  return (
+                    <label
+                      key={c.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 6,
+                        padding: "4px 10px",
+                        borderRadius: 999,
+                        border: "1px solid #30363d",
+                        background: checked ? getCalColor(c) : "#020617",
+                        color: "var(--person-text)",
+                        cursor: isOriginal ? "default" : "pointer",
+                        fontSize: 13,
+                        opacity: isOriginal ? 0.85 : 1,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={isOriginal}
+                        style={{ accentColor: "#52b375" }}
+                        onChange={() => {
+                          if (isOriginal) return;
+                          setSelectedCalIds((prev) =>
+                            prev.includes(c.id)
+                              ? prev.filter((id) => id !== c.id)
+                              : [...prev, c.id]
+                          );
+                        }}
+                      />
+                      {c.summary}
+                      {isOriginal && (
+                        <span style={{ fontSize: 11, opacity: 0.6, marginLeft: 2 }}>(original)</span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
           )}
