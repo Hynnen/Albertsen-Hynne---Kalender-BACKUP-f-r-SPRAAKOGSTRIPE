@@ -78,12 +78,13 @@ export async function POST(req: Request) {
 
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 400 });
 
-  // Hvis godkjent: opprett assignment automatisk for inneværende uke
+  // Hvis godkjent: opprett assignment for valgt uke (eller inneværende uke som fallback)
   let assignment = null;
   if (status === "approved") {
     const value = finalValue != null && !isNaN(finalValue) ? finalValue : proposal.suggested_value;
     const title = body?.final_title?.toString().trim() || proposal.title;
-    const weekStart = currentWeekStart();
+    const weekStartRaw = (body?.week_start ?? "").toString().trim();
+    const weekStart = /^\d{4}-\d{2}-\d{2}$/.test(weekStartRaw) ? weekStartRaw : currentWeekStart();
 
     const requiredCompletions = bodyRequiredCompletions ?? (proposal.required_completions as number | null) ?? 1;
     const { data: newAssignment, error: assignError } = await admin

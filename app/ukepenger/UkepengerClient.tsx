@@ -212,6 +212,10 @@ export default function UkepengerClient() {
   const [assignRepeat, setAssignRepeat] = useState(false);
   const [reviewRepeat, setReviewRepeat] = useState(false);
 
+  // --- Uke-valg i modaler ---
+  const [assignWeekStart, setAssignWeekStart] = useState<Date>(() => startOfWeek(new Date()));
+  const [reviewWeekStart, setReviewWeekStart] = useState<Date>(() => startOfWeek(new Date()));
+
   // --- Forslag fra barn ---
   const [proposals, setProposals] = useState<ChoreProposal[]>([]);
   const [canPropose, setCanPropose] = useState(false);
@@ -376,6 +380,7 @@ export default function UkepengerClient() {
     setAssignFromTemplate(templateId ?? "");
     setAssignRepeat(false);
     setAssignRequiredCompletions("1");
+    setAssignWeekStart(weekStart);
     setShowAssignModal(true);
   }
 
@@ -390,7 +395,7 @@ export default function UkepengerClient() {
         title,
         value: parseFloat(assignValue) || 0,
         assigned_to: assignTo,
-        week_start: weekStartStr,
+        week_start: toDateStr(assignWeekStart),
         template_id: assignFromTemplate || null,
         repeat_weekly: assignRepeat,
         required_completions: Math.max(1, parseInt(assignRequiredCompletions) || 1),
@@ -658,6 +663,7 @@ export default function UkepengerClient() {
     setReviewNote("");
     setReviewRepeat(false);
     setReviewError(null);
+    setReviewWeekStart(weekStart);
   }
 
   async function submitReview(status: "approved" | "rejected") {
@@ -677,6 +683,7 @@ export default function UkepengerClient() {
           review_note: reviewNote.trim() || null,
           repeat_weekly: reviewRepeat,
           required_completions: reviewProposal.required_completions ?? 1,
+          week_start: toDateStr(reviewWeekStart),
         }),
       });
       if (res.ok) {
@@ -1495,6 +1502,18 @@ export default function UkepengerClient() {
                 </label>
               )}
 
+              <div style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Uke</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button type="button" onClick={() => setAssignWeekStart((d) => addDays(d, -7))} style={{ ...btn, padding: "4px 10px" }}>←</button>
+                  <span style={{ fontWeight: 600, minWidth: 72, textAlign: "center" }}>Uke {getWeekNumber(assignWeekStart)}</span>
+                  <button type="button" onClick={() => setAssignWeekStart((d) => addDays(d, 7))} style={{ ...btn, padding: "4px 10px" }}>→</button>
+                  {toDateStr(assignWeekStart) !== weekStartStr && (
+                    <button type="button" onClick={() => setAssignWeekStart(weekStart)} style={{ ...btn, fontSize: 12, padding: "4px 8px" }}>Nå</button>
+                  )}
+                </div>
+              </div>
+
               <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
                 <input
                   type="checkbox"
@@ -1588,6 +1607,18 @@ export default function UkepengerClient() {
                 />
                 🔁 Gjenta ukentlig
               </label>
+
+              <div style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Uke</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button type="button" onClick={() => setReviewWeekStart((d) => addDays(d, -7))} style={{ ...btn, padding: "4px 10px" }}>←</button>
+                  <span style={{ fontWeight: 600, minWidth: 72, textAlign: "center" }}>Uke {getWeekNumber(reviewWeekStart)}</span>
+                  <button type="button" onClick={() => setReviewWeekStart((d) => addDays(d, 7))} style={{ ...btn, padding: "4px 10px" }}>→</button>
+                  {toDateStr(reviewWeekStart) !== weekStartStr && (
+                    <button type="button" onClick={() => setReviewWeekStart(weekStart)} style={{ ...btn, fontSize: 12, padding: "4px 8px" }}>Nå</button>
+                  )}
+                </div>
+              </div>
 
               {reviewError && (
                 <div style={{ fontSize: 13, color: "#f87171", padding: "6px 10px", background: "#2a1010", borderRadius: 6, border: "1px solid #5a2020" }}>

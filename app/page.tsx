@@ -501,6 +501,21 @@ export default function Page() {
         if (typeof vp.fullCalFit === "boolean") setFullCalFit(vp.fullCalFit);
         if (typeof vp.fullCalTranspose === "boolean") setFullCalTranspose(vp.fullCalTranspose);
 
+        // Redirect til brukerens foretrukne startside (kun ved første lasting i sesjonen)
+        const dp = vp.defaultPage as string | undefined;
+        if (dp && dp !== "calendar" && !sessionStorage.getItem("__familio_started")) {
+          sessionStorage.setItem("__familio_started", "1");
+          const pageUrls: Record<string, string> = {
+            ukepenger: "/ukepenger",
+            shopping: "/shopping",
+            dinner: "/shopping?tab=dinner",
+            recipes: "/shopping?tab=recipes",
+          };
+          const url = pageUrls[dp];
+          if (url) { window.location.replace(url); return; }
+        }
+        sessionStorage.setItem("__familio_started", "1");
+
         setAuthed(true);
       } else {
         setCals([]);

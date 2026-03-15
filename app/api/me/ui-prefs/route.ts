@@ -7,6 +7,7 @@ type ViewPrefs = {
   defaultView?: "person" | "full" | "month";
   fullCalFit?: boolean;
   fullCalTranspose?: boolean;
+  defaultPage?: "calendar" | "ukepenger" | "shopping" | "dinner" | "recipes";
 };
 
 type Body = {

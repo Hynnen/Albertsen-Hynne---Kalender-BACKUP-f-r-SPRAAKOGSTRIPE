@@ -96,6 +96,7 @@ function NotifToggle({
 }
 
 type DefaultView = "person" | "full" | "month";
+type DefaultPage = "calendar" | "ukepenger" | "shopping" | "dinner" | "recipes";
 
 export default function MeClient() {
   const [cals, setCals] = useState<Cal[]>([]);
@@ -134,6 +135,7 @@ export default function MeClient() {
   const [defaultView, setDefaultView] = useState<DefaultView>("person");
   const [defaultFullCalFit, setDefaultFullCalFit] = useState(false);
   const [defaultFullCalTranspose, setDefaultFullCalTranspose] = useState(false);
+  const [defaultPage, setDefaultPage] = useState<DefaultPage>("calendar");
   const [savingViewPrefs, setSavingViewPrefs] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -159,6 +161,7 @@ export default function MeClient() {
     setDefaultView(vp.defaultView ?? "person");
     setDefaultFullCalFit(vp.fullCalFit ?? false);
     setDefaultFullCalTranspose(vp.fullCalTranspose ?? false);
+    setDefaultPage(vp.defaultPage ?? "calendar");
 
     if (u?.id) {
       await loadCalendars();
@@ -302,6 +305,7 @@ export default function MeClient() {
             defaultView,
             fullCalFit: defaultFullCalFit,
             fullCalTranspose: defaultFullCalTranspose,
+            defaultPage,
           },
         }),
       });
@@ -483,8 +487,38 @@ export default function MeClient() {
             {savingPassword ? <><Spinner /> Oppdaterer…</> : "Oppdater passord"}
           </button>
 
-          {/* Standardvisning */}
-          <h2 style={{ margin: "16px 0 0" }}>Standardvisning</h2>
+          {/* Startside */}
+          <h2 style={{ margin: "16px 0 0" }}>Startside</h2>
+          <p style={{ fontSize: 13, color: "#8b949e", margin: "4px 0 0" }}>Hvilken side åpnes når du starter appen.</p>
+          {initialLoading ? (
+            <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
+              {[1,2,3,4,5].map((i) => <SkeletonBlock key={i} height={20} width={`${40+i*8}%`} />)}
+            </div>
+          ) : (
+            <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
+              {([
+                { value: "calendar", label: "📅 Kalender" },
+                { value: "ukepenger", label: "💰 Ukepenger" },
+                { value: "shopping", label: "🛒 Handleliste" },
+                { value: "dinner", label: "🍽️ Middagsplan" },
+                { value: "recipes", label: "💡 Middagstips" },
+              ] as { value: DefaultPage; label: string }[]).map(({ value, label }) => (
+                <label key={value} style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer" }}>
+                  <input
+                    type="radio"
+                    name="defaultPage"
+                    checked={defaultPage === value}
+                    onChange={() => setDefaultPage(value)}
+                    style={{ accentColor: "#52b375", width: 16, height: 16, cursor: "pointer" }}
+                  />
+                  <span style={{ fontSize: 14 }}>{label}</span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {/* Standardvisning (kalender) */}
+          <h2 style={{ margin: "16px 0 0" }}>Standardvisning (kalender)</h2>
           {initialLoading ? (
             <div style={{ display: "grid", gap: 10, marginTop: 4 }}>
               <SkeletonBlock height={20} width="50%" />
@@ -537,7 +571,7 @@ export default function MeClient() {
                 disabled={savingViewPrefs}
                 style={{ padding: 10, display: "inline-flex", gap: 10, alignItems: "center", justifyContent: "center", marginTop: 4 }}
               >
-                {savingViewPrefs ? <><Spinner /> Lagrer…</> : "Lagre standardvisning"}
+                {savingViewPrefs ? <><Spinner /> Lagrer…</> : "Lagre startside og visning"}
               </button>
             </div>
           )}

@@ -143,7 +143,13 @@ if (typeof document !== "undefined") {
 
 // -------- HOVED-KOMPONENT --------
 export default function ShoppingClient() {
-  const [tab, setTab] = useState<Tab>("shopping");
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t === "dinner" || t === "shopping" || t === "recipes") return t as Tab;
+    }
+    return "shopping";
+  });
   const [authed, setAuthed] = useState<boolean | null>(null);
 
   // --- Shopping state ---
