@@ -97,7 +97,7 @@ export async function createVippsAgreement(opts: {
     ...(opts.customerPhone ? { customerPhoneNumber: opts.customerPhone } : {}),
   };
 
-  const res = await vippsRequest("POST", "/recurring/v3/agreements", body, opts.orderId);
+  const res = await vippsRequest("POST", "/recurring/v3/agreements", body, crypto.randomUUID());
 
   if (!res.ok) {
     const err = await res.text().catch(() => "");
@@ -143,7 +143,7 @@ export async function createVippsAgreementNoTrial(opts: {
     productName: `Familio ${plan.label}`,
     productDescription: "Familieapp med kalender, handleliste, middagsplan og mer",
     externalId: opts.orderId,
-  }, opts.orderId);
+  }, crypto.randomUUID());
   if (!res.ok) {
     const err = await res.text().catch(() => "");
     throw new Error(`createAgreementNoTrial ${res.status}: ${err}`);
