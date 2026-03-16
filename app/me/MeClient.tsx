@@ -6,6 +6,74 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import PushSubscribe from "@/app/push-subscribe";
 
+const STATUS_LABEL: Record<string, string> = {
+  freemium: "Gratis",
+  trialing: "Prøveperiode",
+  active: "Aktiv",
+  past_due: "Betaling forsinket",
+  paused: "Pauset",
+  cancelled: "Kansellert",
+  expired: "Utløpt",
+  gifted: "Gratis tilgang",
+};
+
+function SubscriptionBanner({ isAdmin }: { isAdmin: boolean }) {
+  const [status, setStatus] = useState<string | null>(null);
+  const [plan, setPlan] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/billing/status")
+      .then((r) => r.ok ? r.json() : null)
+      .then((j) => { if (j) { setStatus(j.status); setPlan(j.plan); } });
+  }, []);
+
+  if (!status) return null;
+
+  const planLabel: Record<string, string> = { monthly: "Månedlig", biannual: "Halvårlig", annual: "Årlig" };
+  const isFree = status === "freemium" || status === "expired" || status === "cancelled";
+  const isWarn = status === "past_due" || status === "paused";
+  const borderColor = isFree || isWarn ? (isWarn ? "#d97706" : "#30363d") : "#52b375";
+  const statusColor = isFree ? "#8b949e" : isWarn ? "#d97706" : "#52b375";
+
+  return (
+    <div style={{
+      border: `1px solid ${borderColor}`,
+      borderRadius: 10,
+      padding: "12px 14px",
+      display: "flex",
+      alignItems: "center",
+      gap: 12,
+      background: "#0d1117",
+    }}>
+      <div style={{ flex: 1 }}>
+        <div style={{ fontSize: 12, color: "#8b949e", marginBottom: 2 }}>Abonnement</div>
+        <div style={{ fontSize: 14, fontWeight: 600, display: "flex", alignItems: "center", gap: 8 }}>
+          <span style={{ color: statusColor }}>{STATUS_LABEL[status] ?? status}</span>
+          {plan && planLabel[plan] && (
+            <span style={{ fontSize: 12, color: "#8b949e" }}>· {planLabel[plan]}</span>
+          )}
+        </div>
+      </div>
+      {isFree && isAdmin ? (
+        <Link href="/billing" style={{
+          background: "#52b375", color: "#fff",
+          textDecoration: "none", fontSize: 13, fontWeight: 700,
+          padding: "6px 14px", borderRadius: 7, whiteSpace: "nowrap",
+        }}>
+          Oppgrader
+        </Link>
+      ) : (
+        <Link href="/billing" style={{
+          color: "#8b949e", textDecoration: "none", fontSize: 13,
+          padding: "6px 12px", border: "1px solid #30363d", borderRadius: 7, whiteSpace: "nowrap",
+        }}>
+          Administrer
+        </Link>
+      )}
+    </div>
+  );
+}
+
 type Cal = {
   id: string;
   summary: string;
@@ -431,6 +499,9 @@ export default function MeClient() {
         )}
 
         <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+          {/* Abonnement */}
+          <SubscriptionBanner isAdmin={isAdmin} />
+
           {/* Profil */}
           <h2 style={{ margin: "8px 0 0" }}>Profil</h2>
           {initialLoading ? (
