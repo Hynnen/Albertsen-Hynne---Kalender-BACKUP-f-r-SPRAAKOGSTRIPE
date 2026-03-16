@@ -137,7 +137,7 @@ export default function SubscriptionsClient() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await fetch("/api/superadmin/subscriptions");
+    const res = await fetch("/api/superadmin/subscriptions", { cache: "no-store" });
     const j = await res.json().catch(() => ({}));
     setStats(j.stats ?? null);
     setFamilies(j.families ?? []);

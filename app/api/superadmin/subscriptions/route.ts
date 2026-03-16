@@ -6,6 +6,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { effectiveStatus } from "@/lib/subscription";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 function isSuperAdmin(email: string | undefined | null): boolean {
   const sa = process.env.SUPERADMIN_EMAIL ?? "";
