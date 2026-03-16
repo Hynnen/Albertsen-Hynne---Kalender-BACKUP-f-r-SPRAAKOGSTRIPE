@@ -41,17 +41,23 @@ function formatDate(iso: string | null) {
 }
 
 const FREEMIUM_FEATURES = [
-  "📅 Familiekalender (maks 2 kalendere)",
+  "📅 1 delt familiekalender",
+  "👨‍👩‍👧 Opptil 4 familiemedlemmer",
   "🔁 Enkle hendelser (ingen gjentakelse)",
   "🛒 Enkel handleliste (uten kategorier)",
+  "🍽️ Middagsplan mandag–fredag inneværende uke",
+  "📖 Opptil 5 oppskrifter i middagstips",
+  "✅ Opptil 2 oppgaver per uke (ingen gjentakende)",
 ];
 const PAID_FEATURES = [
   "📅 Ubegrenset antall kalendere",
+  "👨‍👩‍👧 Ubegrenset antall familiemedlemmer",
   "🔁 Gjentakende hendelser",
   "🛒 Handleliste med kategorier",
-  "🍽️ Middagsplan og middagstips",
-  "💰 Ukepenger og oppgaver",
-  "🥫 Matlager",
+  "🍽️ Full middagsplan (alle uker, lørdag og søndag)",
+  "📖 Ubegrenset antall oppskrifter",
+  "✅ Ubegrenset oppgaver og gjentakende ukepenger",
+  "🥫 Matlager med strekkodeskanning",
 ];
 
 function useSearchParam(key: string) {

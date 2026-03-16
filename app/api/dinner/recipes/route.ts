@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { getSubStatus, isPaid } from "@/lib/subscription";
+import { FREEMIUM } from "@/lib/freemiumLimits";
 
 export const runtime = "nodejs";
 
@@ -46,6 +48,21 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const title = (body?.title ?? "").toString().trim();
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
+
+  // Freemium: maks 5 oppskrifter
+  const subStatus = await getSubStatus(familyId);
+  if (!isPaid(subStatus)) {
+    const { count } = await supabase
+      .from("dinner_recipes")
+      .select("id", { count: "exact", head: true })
+      .eq("family_id", familyId);
+    if ((count ?? 0) >= FREEMIUM.MAX_RECIPES) {
+      return NextResponse.json(
+        { error: `Freemium-planen tillater maks ${FREEMIUM.MAX_RECIPES} oppskrifter. Oppgrader for ubegrenset tilgang.`, freemium: true },
+        { status: 403 }
+      );
+    }
+  }
 
   const ingredients = Array.isArray(body?.ingredients) ? body.ingredients : [];
 

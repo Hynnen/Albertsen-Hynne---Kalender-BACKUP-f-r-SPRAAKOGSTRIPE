@@ -2,6 +2,7 @@ import './global.css'
 import PwaRegister from './pwa-register'
 import FeedbackWidget from '@/components/FeedbackWidget'
 import HowtoModal from '@/components/HowtoModal'
+import FreemiumModal from '@/components/FreemiumModal'
 import { Analytics } from '@vercel/analytics/next'
 
 export const metadata = {
@@ -33,6 +34,7 @@ export default function RootLayout({
         {children}
         <FeedbackWidget />
         <HowtoModal />
+        <FreemiumModal />
         <PwaRegister />
         <Analytics />
       </body>

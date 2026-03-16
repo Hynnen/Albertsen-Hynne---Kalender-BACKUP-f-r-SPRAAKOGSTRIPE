@@ -4,6 +4,8 @@ import { headers } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@supabase/supabase-js";
+import { getSubStatus, isPaid } from "@/lib/subscription";
+import { FREEMIUM } from "@/lib/freemiumLimits";
 
 async function getOrigin(req: Request) {
   const h = await headers();
@@ -54,6 +56,21 @@ export async function POST(req: Request) {
     if (me.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const adminClient = createSupabaseAdminClient();
+
+    // Freemium: maks 4 medlemmer
+    const subStatus = await getSubStatus(me.family_id);
+    if (!isPaid(subStatus)) {
+      const { count } = await adminClient
+        .from("family_members")
+        .select("user_id", { count: "exact", head: true })
+        .eq("family_id", me.family_id);
+      if ((count ?? 0) >= FREEMIUM.MAX_MEMBERS) {
+        return NextResponse.json(
+          { error: `Freemium-planen tillater maks ${FREEMIUM.MAX_MEMBERS} familiemedlemmer. Oppgrader for å invitere flere.`, freemium: true },
+          { status: 403 }
+        );
+      }
+    }
 
     // Sjekk om e-posten allerede tilhører et aktivt familiemedlem
     const { data: authUser } = await adminClient

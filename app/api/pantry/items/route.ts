@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
 
@@ -33,6 +34,14 @@ export async function GET(req: Request) {
 
   const membership = await getMembership(supabase, user.id);
   if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
+
+  const subStatus = await getSubStatus(membership.family_id);
+  if (!isPaid(subStatus)) {
+    return NextResponse.json(
+      { error: "Matlager krever betalt abonnement. Oppgrader for å bruke denne funksjonen.", freemium: true },
+      { status: 403 }
+    );
+  }
 
   const { searchParams } = new URL(req.url);
   const locationId = searchParams.get("location_id");
@@ -69,6 +78,14 @@ export async function POST(req: Request) {
 
   const membership = await getMembership(supabase, user.id);
   if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
+
+  const subStatus2 = await getSubStatus(membership.family_id);
+  if (!isPaid(subStatus2)) {
+    return NextResponse.json(
+      { error: "Matlager krever betalt abonnement. Oppgrader for å bruke denne funksjonen.", freemium: true },
+      { status: 403 }
+    );
+  }
 
   const body = await req.json().catch(() => null);
   const name = (body?.name ?? "").toString().trim();

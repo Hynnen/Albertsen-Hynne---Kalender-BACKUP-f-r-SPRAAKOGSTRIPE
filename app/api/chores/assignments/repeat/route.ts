@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
 
@@ -19,6 +20,14 @@ export async function POST(req: Request) {
 
   if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
   if (!["admin", "parent"].includes(membership.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  const subStatus = await getSubStatus(membership.family_id);
+  if (!isPaid(subStatus)) {
+    return NextResponse.json(
+      { error: "Gjentakende oppgaver krever betalt abonnement. Oppgrader for å bruke denne funksjonen.", freemium: true },
+      { status: 403 }
+    );
+  }
 
   const body = await req.json().catch(() => null);
   const id = (body?.id ?? "").toString().trim();

@@ -4,6 +4,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sendPushToFamily } from "@/lib/push";
 import { filterByPref } from "@/lib/notificationPrefs";
+import { getSubStatus, isPaid } from "@/lib/subscription";
+import { FREEMIUM } from "@/lib/freemiumLimits";
 
 export const runtime = "nodejs";
 
@@ -163,6 +165,34 @@ export async function POST(req: Request) {
   if (!weekStart) return NextResponse.json({ error: "Mangler week_start" }, { status: 400 });
 
   const admin = createSupabaseAdminClient();
+
+  // Freemium: maks 2 oppgaver, ingen gjentakende, kun inneværende uke
+  const subStatus = await getSubStatus(membership.family_id);
+  if (!isPaid(subStatus)) {
+    if (weekStart !== currentWeekStart()) {
+      return NextResponse.json(
+        { error: "Freemium-planen tillater kun oppgaver for inneværende uke. Oppgrader for å planlegge fremover.", freemium: true },
+        { status: 403 }
+      );
+    }
+    if (repeatWeekly) {
+      return NextResponse.json(
+        { error: "Gjentakende oppgaver krever betalt abonnement. Oppgrader for å bruke denne funksjonen.", freemium: true },
+        { status: 403 }
+      );
+    }
+    const { count } = await admin
+      .from("chore_assignments")
+      .select("id", { count: "exact", head: true })
+      .eq("family_id", membership.family_id)
+      .eq("week_start", weekStart);
+    if ((count ?? 0) >= FREEMIUM.MAX_CHORE_ASSIGNMENTS) {
+      return NextResponse.json(
+        { error: `Freemium-planen tillater maks ${FREEMIUM.MAX_CHORE_ASSIGNMENTS} oppgaver per uke. Oppgrader for ubegrenset tilgang.`, freemium: true },
+        { status: 403 }
+      );
+    }
+  }
   const { data, error } = await admin
     .from("chore_assignments")
     .insert({

@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getSubStatus, isPaid } from "@/lib/subscription";
+import { FREEMIUM } from "@/lib/freemiumLimits";
 
 export const runtime = "nodejs";
 
@@ -25,6 +27,22 @@ export async function POST(req: Request) {
   if (!membership) return NextResponse.json({ error: "No family membership" }, { status: 403 });
   if (membership.role !== "admin")
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  // Freemium: maks 4 medlemmer
+  const subStatus = await getSubStatus(membership.family_id);
+  if (!isPaid(subStatus)) {
+    const admin = createSupabaseAdminClient();
+    const { count } = await admin
+      .from("family_members")
+      .select("user_id", { count: "exact", head: true })
+      .eq("family_id", membership.family_id);
+    if ((count ?? 0) >= FREEMIUM.MAX_MEMBERS) {
+      return NextResponse.json(
+        { error: `Freemium-planen tillater maks ${FREEMIUM.MAX_MEMBERS} familiemedlemmer. Oppgrader for å legge til flere.`, freemium: true },
+        { status: 403 }
+      );
+    }
+  }
 
   const body = await req.json().catch(() => null);
   const display_name = (body?.display_name ?? "").toString().trim();

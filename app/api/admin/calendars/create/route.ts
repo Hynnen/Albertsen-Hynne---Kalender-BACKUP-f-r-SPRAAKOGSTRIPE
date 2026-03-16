@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSubStatus, isPaid } from "@/lib/subscription";
+import { FREEMIUM } from "@/lib/freemiumLimits";
 
 export async function POST(req: Request) {
   const supabase = await createSupabaseServerClient();
@@ -29,9 +30,9 @@ export async function POST(req: Request) {
       .from("calendars")
       .select("id", { count: "exact", head: true })
       .eq("family_id", me.family_id);
-    if ((count ?? 0) >= 2) {
+    if ((count ?? 0) >= FREEMIUM.MAX_CALENDARS) {
       return NextResponse.json(
-        { error: "Freemium-planen tillater maks 2 kalendere. Oppgrader for ubegrenset tilgang.", freemium: true },
+        { error: `Freemium-planen tillater maks ${FREEMIUM.MAX_CALENDARS} kalender. Oppgrader for ubegrenset tilgang.`, freemium: true },
         { status: 403 }
       );
     }

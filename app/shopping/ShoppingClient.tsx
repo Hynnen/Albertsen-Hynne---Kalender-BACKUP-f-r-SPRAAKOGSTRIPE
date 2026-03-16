@@ -4,6 +4,7 @@
 import React, { CSSProperties, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { checkFreemium } from "@/lib/freemiumEvent";
 
 // -------- TYPER --------
 type Category = { id: string; name: string; sort_order: number };
@@ -560,8 +561,9 @@ export default function ShoppingClient() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ date: editingDate, title: editTitle.trim(), notes: editNotes.trim() || null, recipe_id: editDinnerRecipeId }),
     });
+    const j = await res.json().catch(() => ({}));
+    if (checkFreemium(res, j)) { setDinnerBusy(false); return; }
     if (res.ok) {
-      const j = await res.json();
       setDinnerPlans((prev) => {
         const filtered = prev.filter((p) => p.date !== editingDate);
         return [...filtered, j.plan].sort((a, b) => a.date.localeCompare(b.date));
@@ -614,8 +616,9 @@ export default function ShoppingClient() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title, notes: newRecipeNotes.trim() || null, ingredients: newRecipeIngredients }),
     });
+    const j = await res.json().catch(() => ({}));
+    if (checkFreemium(res, j)) { setAddRecipeBusy(false); return; }
     if (res.ok) {
-      const j = await res.json();
       setRecipes((prev) => [...prev, j.recipe].sort((a, b) => a.title.localeCompare(b.title, "nb")));
       setNewRecipeTitle("");
       setNewRecipeNotes("");

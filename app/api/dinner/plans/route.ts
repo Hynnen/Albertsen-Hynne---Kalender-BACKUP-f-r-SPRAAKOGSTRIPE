@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { getSubStatus, isPaid } from "@/lib/subscription";
+import { currentWeekMondayFriday } from "@/lib/freemiumLimits";
 
 export const runtime = "nodejs";
 
@@ -57,6 +59,18 @@ export async function POST(req: Request) {
   const title = (body?.title ?? "").toString().trim();
   if (!date) return NextResponse.json({ error: "Mangler dato" }, { status: 400 });
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
+
+  // Freemium: kun man-fre inneværende uke
+  const subStatus = await getSubStatus(familyId);
+  if (!isPaid(subStatus)) {
+    const { monday, friday } = currentWeekMondayFriday();
+    if (date < monday || date > friday) {
+      return NextResponse.json(
+        { error: "Freemium-planen tillater kun middagsplan for mandag–fredag i inneværende uke. Oppgrader for full tilgang.", freemium: true },
+        { status: 403 }
+      );
+    }
+  }
 
   const { data, error } = await supabase
     .from("dinner_plans")

@@ -3,6 +3,7 @@
 
 import React, { CSSProperties, useEffect, useState } from "react";
 import Link from "next/link";
+import { checkFreemium } from "@/lib/freemiumEvent";
 
 // -------- TYPER --------
 type FamilyRole = "admin" | "parent" | "child" | "member";
@@ -401,11 +402,11 @@ export default function UkepengerClient() {
         required_completions: Math.max(1, parseInt(assignRequiredCompletions) || 1),
       }),
     });
+    const data = await res.json().catch(() => ({}));
+    if (checkFreemium(res, data)) return;
     if (res.ok) {
-      const j = await res.json();
-      setAssignments((prev) => [...prev, j.assignment]);
-      // Oppdater allAssignments også
-      setAllAssignments((prev) => [...prev, j.assignment]);
+      setAssignments((prev) => [...prev, data.assignment]);
+      setAllAssignments((prev) => [...prev, data.assignment]);
       setShowAssignModal(false);
     }
   }

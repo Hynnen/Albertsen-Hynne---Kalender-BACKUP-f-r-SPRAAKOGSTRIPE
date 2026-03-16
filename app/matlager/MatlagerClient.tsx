@@ -706,6 +706,7 @@ export default function MatlagerClient() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSuperadminFamily, setIsSuperadminFamily] = useState(false);
+  const [isFreemium, setIsFreemium] = useState(false);
 
   async function handleToggleLocCheck(id: string, checked: boolean) {
     // Optimistisk oppdatering
@@ -739,6 +740,10 @@ export default function MatlagerClient() {
         fetch("/api/me/notification-prefs"),
       ]);
 
+      if (locRes.status === 403) {
+        const locData = await locRes.json().catch(() => ({}));
+        if (locData.freemium) { setIsFreemium(true); setLoading(false); return; }
+      }
       const locs: Location[] = locRes.ok ? await locRes.json() : [];
       const cats: Category[] = catRes.ok ? await catRes.json() : [];
       const prefData = prefRes.ok ? await prefRes.json() : {};
@@ -954,6 +959,27 @@ export default function MatlagerClient() {
     return (
       <div style={{ background: BG, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", color: MUTED }}>
         Laster matlager…
+      </div>
+    );
+  }
+
+  if (isFreemium) {
+    return (
+      <div style={{ background: BG, minHeight: "100dvh", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, fontFamily: "system-ui, sans-serif" }}>
+        <div style={{ textAlign: "center", maxWidth: 340 }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>🥫</div>
+          <h2 style={{ margin: "0 0 10px", fontSize: 20, fontWeight: 800, color: TEXT }}>Matlager er en premium-funksjon</h2>
+          <p style={{ margin: "0 0 24px", fontSize: 14, color: MUTED, lineHeight: 1.65 }}>
+            Oppgrader abonnementet for å få tilgang til matlager med strekkodeskanning og utløpsvarsler.
+          </p>
+          <Link href="/billing" style={{
+            display: "inline-block", background: "#52b375", color: "#fff",
+            textDecoration: "none", fontWeight: 700,
+            padding: "11px 28px", borderRadius: 8, fontSize: 15,
+          }}>
+            Se abonnementer
+          </Link>
+        </div>
       </div>
     );
   }
