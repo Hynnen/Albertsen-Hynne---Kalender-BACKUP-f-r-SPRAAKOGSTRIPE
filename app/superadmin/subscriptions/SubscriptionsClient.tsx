@@ -30,6 +30,7 @@ type Stats = {
 
 type SubEvent = { id: string; event_type: string; payload: Record<string, unknown> | null; created_at: string };
 type VippsCharge = { id: string; status: string; amount: number; description: string; due: string };
+type FamilyMember = { userId: string; displayName: string; role: string; roleLabel: string; email: string | null; lastSeen: string | null; joinedAt: string };
 
 // ── Colours ──────────────────────────────────────────────────────────────────
 
@@ -118,6 +119,10 @@ export default function SubscriptionsClient() {
   const [events, setEvents] = useState<SubEvent[]>([]);
   const [eventsLoading, setEventsLoading] = useState(false);
 
+  const [membersModal, setMembersModal] = useState<FamilyRow | null>(null);
+  const [members, setMembers] = useState<FamilyMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(false);
+
   const [refundModal, setRefundModal] = useState<FamilyRow | null>(null);
   const [charges, setCharges] = useState<VippsCharge[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
@@ -162,6 +167,16 @@ export default function SubscriptionsClient() {
     const j = await res.json().catch(() => ({}));
     setEvents(j.events ?? []);
     setEventsLoading(false);
+  }
+
+  async function openMembers(row: FamilyRow) {
+    setMembersModal(row);
+    setMembers([]);
+    setMembersLoading(true);
+    const res = await fetch(`/api/superadmin/subscriptions/${row.familyId}/members`);
+    const j = await res.json().catch(() => ({}));
+    setMembers(j.members ?? []);
+    setMembersLoading(false);
   }
 
   async function openRefund(row: FamilyRow) {
@@ -285,7 +300,16 @@ export default function SubscriptionsClient() {
               const col = STATUS_COLOR[row.status] ?? MUTED;
               return (
                 <tr key={row.familyId} style={{ borderBottom: `1px solid ${BORDER}22` }}>
-                  <td style={{ padding: "10px 12px", fontWeight: 600 }}>{row.familyName}</td>
+                  <td style={{ padding: "10px 12px" }}>
+                    <button onClick={() => openMembers(row)} style={{
+                      background: "none", border: "none", padding: 0,
+                      color: TEXT, fontWeight: 600, fontSize: 13,
+                      cursor: "pointer", textDecoration: "underline",
+                      textDecorationColor: `${MUTED}66`, textUnderlineOffset: 3,
+                    }}>
+                      {row.familyName}
+                    </button>
+                  </td>
                   <td style={{ padding: "10px 12px" }}>
                     <span style={{ padding: "2px 9px", borderRadius: 999, fontSize: 12, fontWeight: 700, background: `${col}22`, color: col, border: `1px solid ${col}44` }}>
                       {STATUS_LABEL[row.status] ?? row.status}
@@ -322,6 +346,42 @@ export default function SubscriptionsClient() {
           </tbody>
         </table>
       </div>
+
+      {/* ── Members modal ────────────────────────────────────────────────────── */}
+      {membersModal && (
+        <Modal onClose={() => setMembersModal(null)}>
+          <h2 style={{ margin: "0 0 4px", fontSize: 18, fontWeight: 700 }}>Familiemedlemmer</h2>
+          <p style={{ margin: "0 0 16px", fontSize: 13, color: MUTED }}>{membersModal.familyName}</p>
+          {membersLoading ? (
+            <div style={{ color: MUTED, fontSize: 13 }}>Laster…</div>
+          ) : members.length === 0 ? (
+            <div style={{ color: MUTED, fontSize: 13 }}>Ingen medlemmer funnet.</div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              {members.map((m) => {
+                const roleColor = m.role === "admin" ? ACCENT : m.roleLabel === "Barn" ? "#a78bfa" : MUTED;
+                return (
+                  <div key={m.userId} style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 10, padding: "12px 14px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                      <span style={{ fontWeight: 700, fontSize: 14, flex: 1 }}>{m.displayName}</span>
+                      <span style={{
+                        fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 999,
+                        background: `${roleColor}22`, color: roleColor, border: `1px solid ${roleColor}44`,
+                      }}>{m.roleLabel}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: MUTED, display: "flex", flexDirection: "column", gap: 2 }}>
+                      {m.email && <span>✉ {m.email}</span>}
+                      {!m.email && <span style={{ fontStyle: "italic" }}>Barnkonto (ingen e-post)</span>}
+                      <span>Sist sett: {m.lastSeen ? fmt(m.lastSeen) : "Aldri"}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <Btn variant="ghost" style={{ marginTop: 16, width: "100%" }} onClick={() => setMembersModal(null)}>Lukk</Btn>
+        </Modal>
+      )}
 
       {/* ── Gifted modal ─────────────────────────────────────────────────────── */}
       {giftedModal && (
