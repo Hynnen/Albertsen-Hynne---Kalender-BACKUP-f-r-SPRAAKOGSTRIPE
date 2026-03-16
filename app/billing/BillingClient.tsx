@@ -126,8 +126,10 @@ export default function BillingClient() {
   };
   const b = badge[status] ?? badge.freemium;
 
+  const cancelledWithAccess = status === "cancelled" && !!info?.current_period_end
+    && new Date(info.current_period_end) > new Date();
   const isBlockedStatus = status === "paused" || status === "expired" ||
-    (status === "cancelled" && !info?.current_period_end);
+    (status === "cancelled" && !cancelledWithAccess);
 
   const canSubscribe = isAdmin && (status === "freemium" || isBlockedStatus);
   const canCancel = isAdmin && (status === "active" || status === "trialing" || status === "past_due");
@@ -211,6 +213,21 @@ export default function BillingClient() {
         </div>
       );
     }
+    if (status === "cancelled" && cancelledWithAccess) {
+      return (
+        <div style={{ background: BG3, border: `1px solid ${WARN}40`, borderRadius: 12, padding: 16, marginBottom: 20 }}>
+          <div style={{ fontWeight: 700, color: WARN, marginBottom: 6 }}>⏳ Abonnementet er kansellert</div>
+          <div style={{ fontSize: 14, color: MUTED }}>
+            Du beholder full tilgang til <strong>{formatDate(info!.current_period_end!)}</strong>, deretter går kontoen over til gratis-planen.
+            {info?.cancelled_at && (
+              <div style={{ marginTop: 6, fontSize: 13, color: MUTED }}>
+                Kansellert: {formatDate(info.cancelled_at)}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
     if (status === "expired" || status === "cancelled") {
       return (
         <div style={{ background: BG3, border: `1px solid ${DANGER}40`, borderRadius: 12, padding: 16, marginBottom: 20 }}>
@@ -284,7 +301,7 @@ export default function BillingClient() {
       <GraceWarning />
 
       {/* Period info */}
-      {(status === "trialing" || status === "active" || status === "past_due") && (
+      {(status === "trialing" || status === "active" || status === "past_due" || cancelledWithAccess) && (
         <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 12, padding: 16, marginBottom: 20 }}>
           {status === "trialing" && info?.trial_ends_at && (
             <div style={{ fontSize: 14 }}>
@@ -294,7 +311,7 @@ export default function BillingClient() {
           )}
           {info?.current_period_end && (
             <div style={{ fontSize: 14, marginTop: status === "trialing" ? 6 : 0 }}>
-              <span style={{ color: MUTED }}>Neste forfall: </span>
+              <span style={{ color: MUTED }}>{cancelledWithAccess ? "Tilgang til: " : "Neste forfall: "}</span>
               <strong>{formatDate(info.current_period_end)}</strong>
             </div>
           )}
