@@ -70,7 +70,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ fa
       }
       const { error: revokeErr } = await admin.from("family_subscriptions").update({
         status: "freemium",
-        plan: null,
+        plan: "freemium",
         current_period_end: null,
         grace_period_end: null,
         cancelled_at: null,
@@ -88,7 +88,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ fa
       }
       const { error: freemiumErr } = await admin.from("family_subscriptions").update({
         status: "freemium",
-        plan: null,
+        plan: "freemium",
         vipps_agreement_id: null,
         trial_ends_at: null,
         current_period_end: null,
