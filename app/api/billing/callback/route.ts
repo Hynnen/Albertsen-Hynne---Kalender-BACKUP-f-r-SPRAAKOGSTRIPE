@@ -26,13 +26,27 @@ export async function GET(req: NextRequest) {
 
   const { data: sub } = await admin
     .from("family_subscriptions")
-    .select("vipps_agreement_id, pending_vipps_agreement_id, pending_plan, status, current_period_end")
+    .select("vipps_agreement_id, status, current_period_end")
     .eq("family_id", familyId)
     .maybeSingle();
 
+  // For planbytte henter vi pending-felter separat (de kan mangle i schema-cache)
+  let pendingAgreementId: string | null = null;
+  let pendingPlan: string | null = null;
+  if (isChange) {
+    const { data: pendingSub } = await admin
+      .from("family_subscriptions")
+      .select("pending_vipps_agreement_id, pending_plan")
+      .eq("family_id", familyId)
+      .maybeSingle()
+      .catch(() => ({ data: null }));
+    pendingAgreementId = (pendingSub as any)?.pending_vipps_agreement_id ?? null;
+    pendingPlan = (pendingSub as any)?.pending_plan ?? null;
+  }
+
   // Hvilken agreement-ID verifiserer vi?
   const agreementToVerify = isChange
-    ? (sub?.pending_vipps_agreement_id as string | null)
+    ? pendingAgreementId
     : (sub?.vipps_agreement_id as string | null);
 
   if (!agreementToVerify) {
@@ -55,7 +69,7 @@ export async function GET(req: NextRequest) {
 
   if (agreement.status === "ACTIVE" || agreement.status === "PENDING") {
     if (isChange) {
-      await handlePlanChangeApproved(admin, familyId, sub, plan);
+      await handlePlanChangeApproved(admin, familyId, sub, plan, pendingAgreementId, pendingPlan);
     } else {
       await handleNewSubscriptionApproved(admin, familyId, plan);
     }
@@ -91,11 +105,13 @@ async function handlePlanChangeApproved(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   familyId: string,
   sub: Record<string, unknown> | null,
-  newPlan: string
+  newPlan: string,
+  pendingAgreementId: string | null,
+  pendingPlan: string | null,
 ) {
   const oldAgreementId = sub?.vipps_agreement_id as string | null;
-  const newAgreementId = sub?.pending_vipps_agreement_id as string | null;
-  const resolvedPlan   = newPlan || (sub?.pending_plan as string | null) || null;
+  const newAgreementId = pendingAgreementId;
+  const resolvedPlan   = newPlan || pendingPlan || null;
 
   // Stopp gammel avtale (nå som ny er godkjent)
   if (oldAgreementId) {
