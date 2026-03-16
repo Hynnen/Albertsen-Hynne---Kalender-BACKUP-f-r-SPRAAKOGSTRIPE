@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
       .select("pending_vipps_agreement_id, pending_plan")
       .eq("family_id", familyId)
       .maybeSingle()
-      .catch(() => ({ data: null }));
+      .then((r) => r, () => ({ data: null }));
     pendingAgreementId = (pendingSub as any)?.pending_vipps_agreement_id ?? null;
     pendingPlan = (pendingSub as any)?.pending_plan ?? null;
   }
