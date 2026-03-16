@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { stopVippsAgreement } from "@/lib/vipps";
+import { stopVippsAgreement, getVippsAgreement } from "@/lib/vipps";
 import { sendEmail } from "@/lib/email";
 import { cancellationConfirmed } from "@/lib/emailTemplates";
 
@@ -41,8 +41,18 @@ export async function POST() {
 
   try {
     await stopVippsAgreement(sub.vipps_agreement_id);
-  } catch (e) {
-    return NextResponse.json({ error: "Klarte ikke å avslutte avtalen i Vipps. Prøv igjen." }, { status: 502 });
+  } catch {
+    // Avtalen kan allerede være stoppet (f.eks. avsluttet via Vipps-appen).
+    // Sjekk den faktiske statusen hos Vipps før vi gir opp.
+    try {
+      const vippsAgreement = await getVippsAgreement(sub.vipps_agreement_id);
+      if (vippsAgreement.status !== "STOPPED" && vippsAgreement.status !== "EXPIRED") {
+        return NextResponse.json({ error: "Klarte ikke å avslutte avtalen i Vipps. Prøv igjen." }, { status: 502 });
+      }
+      // Allerede stoppet — fortsett og oppdater DB
+    } catch {
+      return NextResponse.json({ error: "Klarte ikke å avslutte avtalen i Vipps. Prøv igjen." }, { status: 502 });
+    }
   }
 
   // Mark as cancelled in DB — keep current_period_end for access until end of period

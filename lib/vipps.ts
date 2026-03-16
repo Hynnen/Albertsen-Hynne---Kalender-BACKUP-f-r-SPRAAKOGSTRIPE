@@ -154,7 +154,7 @@ export async function createVippsAgreementNoTrial(opts: {
 export async function stopVippsAgreement(agreementId: string): Promise<void> {
   const res = await vippsRequest("PATCH", `/recurring/v3/agreements/${agreementId}`, {
     status: "STOPPED",
-  });
+  }, crypto.randomUUID());
   if (!res.ok) {
     const err = await res.text().catch(() => "");
     throw new Error(`stopAgreement ${res.status}: ${err}`);
