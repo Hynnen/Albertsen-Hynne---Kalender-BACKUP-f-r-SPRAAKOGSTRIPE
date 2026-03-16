@@ -1,6 +1,7 @@
 // app/api/shopping/items/batch/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
 
@@ -30,11 +31,14 @@ export async function POST(req: Request) {
 
   if (validItems.length === 0) return NextResponse.json({ error: "Ingen gyldige varer" }, { status: 400 });
 
+  const subStatus = await getSubStatus(familyId);
+  const paid = isPaid(subStatus);
+
   const rows = validItems.map((i) => ({
     family_id: familyId,
     name: i.name.trim(),
     quantity: i.quantity?.trim() || null,
-    category_id: i.category_id ?? null,
+    category_id: paid ? (i.category_id ?? null) : null,
     done: false,
     created_by: user.id,
   }));

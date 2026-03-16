@@ -465,11 +465,10 @@ export default function ShoppingClient() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (res.ok) {
-      const j = await res.json();
-      setCategories((prev) => [...prev, j.category]);
-      setNewCatName("");
-    }
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { checkFreemium(res, j); return; }
+    setCategories((prev) => [...prev, j.category]);
+    setNewCatName("");
   }
 
   const DEFAULT_CATEGORIES = [
@@ -486,16 +485,24 @@ export default function ShoppingClient() {
   async function addDefaultCategories() {
     localStorage.setItem("defaultCatsAsked", "1");
     setShowDefaultCatModal(false);
-    const results = await Promise.all(
-      DEFAULT_CATEGORIES.map((name, i) =>
+    // Test one request first to check freemium status
+    const testRes = await fetch("/api/shopping/categories", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: DEFAULT_CATEGORIES[0], sort_order: 0 }),
+    });
+    const testJ = await testRes.json().catch(() => ({}));
+    if (!testRes.ok) { checkFreemium(testRes, testJ); return; }
+    const remaining = await Promise.all(
+      DEFAULT_CATEGORIES.slice(1).map((name, i) =>
         fetch("/api/shopping/categories", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, sort_order: i }),
+          body: JSON.stringify({ name, sort_order: i + 1 }),
         }).then((r) => (r.ok ? r.json() : null))
       )
     );
-    const newCats = results.filter(Boolean).map((r: any) => r.category);
+    const newCats = [testJ, ...remaining.filter(Boolean)].map((r: any) => r.category);
     setCategories(newCats);
   }
 

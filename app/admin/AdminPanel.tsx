@@ -110,6 +110,9 @@ export default function AdminPanel() {
   const [deleteFamilyBusy, setDeleteFamilyBusy] = useState(false);
   const [deleteFamilyError, setDeleteFamilyError] = useState<string | null>(null);
 
+  // Abonnementsstatus
+  const [isFreemium, setIsFreemium] = useState(false);
+
   // Tilbakemeldinger (kun for superadmin)
   type FeedbackItem = { id: string; type: string; subject: string | null; message: string; email: string | null; page_url: string | null; created_at: string };
   const [feedbackItems, setFeedbackItems] = useState<FeedbackItem[]>([]);
@@ -426,6 +429,9 @@ async function saveCalendarName(calendarId: string) {
     setError(null);
     try {
       await Promise.all([loadFamily(), loadMembers(), loadInvites(), loadCalendars(), loadFeedback()]);
+      fetch("/api/billing/status").then(r => r.ok ? r.json() : null).then(j => {
+        if (j) setIsFreemium(!["trialing","active","past_due","gifted"].includes(j.status));
+      }).catch(() => {});
     } catch (e: any) {
       setError(e?.message ?? "Load failed");
     }
@@ -625,6 +631,13 @@ async function saveCalendarName(calendarId: string) {
     {/* CALENDARS */}
       <div style={{ marginTop: 16, padding: 12, border: "1px solid #333", borderRadius: 12 }}>
         <h2 style={{ marginTop: 0 }}>Kalendere</h2>
+        {isFreemium && calendars.length > 1 && (
+          <div style={{ marginBottom: 12, padding: "10px 14px", border: "1px solid #92400e", borderRadius: 8, background: "#1c1008", fontSize: 13, color: "#fbbf24" }}>
+            <strong>Obs:</strong> Du har {calendars.length} kalendere, men gratis-planen viser kun 1. De andre er skjult i kalendervisningen.{" "}
+            <a href="/billing" style={{ color: "#52b375", textDecoration: "none" }}>Oppgrader for å bruke alle →</a>
+          </div>
+        )}
+
         <button
           type="button"
           onClick={normalizeCalendarOrders}
@@ -880,6 +893,12 @@ async function saveCalendarName(calendarId: string) {
         {/* MEMBERS */}
     <div style={{ marginTop: 16 }}>
       <h2>Medlemmer</h2>
+      {isFreemium && members.length > 4 && (
+        <div style={{ marginBottom: 12, padding: "10px 14px", border: "1px solid #92400e", borderRadius: 8, background: "#1c1008", fontSize: 13, color: "#fbbf24" }}>
+          <strong>Obs:</strong> Du har {members.length} medlemmer, men gratis-planen tillater maks 4. Eksisterende medlemmer beholdes, men du kan ikke legge til flere.{" "}
+          <a href="/billing" style={{ color: "#52b375", textDecoration: "none" }}>Oppgrader for å legge til flere →</a>
+        </div>
+      )}
       <div style={{ border: "1px solid #333", borderRadius: 8, overflow: "hidden" }}>
         {members.map((m) => (
           <div

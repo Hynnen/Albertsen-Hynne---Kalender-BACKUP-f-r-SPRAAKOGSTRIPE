@@ -2,8 +2,19 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
+
+async function getFamilyId(supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>, userId: string) {
+  const { data } = await supabase
+    .from("family_members")
+    .select("family_id")
+    .eq("user_id", userId)
+    .limit(1)
+    .maybeSingle();
+  return data?.family_id as string | null ?? null;
+}
 
 export async function POST(req: Request) {
   const supabase = await createSupabaseServerClient();
@@ -16,7 +27,9 @@ export async function POST(req: Request) {
   if (!id) return NextResponse.json({ error: "Mangler id" }, { status: 400 });
   if (!name) return NextResponse.json({ error: "Mangler navn" }, { status: 400 });
 
-  const categoryId = body?.category_id ?? null;
+  const familyId = await getFamilyId(supabase, user.id);
+  const subStatus = familyId ? await getSubStatus(familyId) : null;
+  const categoryId = (subStatus && isPaid(subStatus)) ? (body?.category_id ?? null) : null;
 
   const { error } = await supabase
     .from("shopping_items")

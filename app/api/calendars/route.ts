@@ -1,6 +1,7 @@
 // app/api/calendars/route.ts
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
 
@@ -95,5 +96,12 @@ export async function GET() {
     return (a.sort_order ?? 0) - (b.sort_order ?? 0);
   });
 
-  return NextResponse.json(merged);
+  // 5) Freemium: lås alle kalendere utover den første
+  const subStatus = await getSubStatus(familyId);
+  const withLocked = merged.map((c, i) => ({
+    ...c,
+    locked: !isPaid(subStatus) && i > 0,
+  }));
+
+  return NextResponse.json(withLocked);
 }

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
 
@@ -48,13 +49,16 @@ export async function POST(req: Request) {
   const name = (body?.name ?? "").toString().trim();
   if (!name) return NextResponse.json({ error: "Mangler navn" }, { status: 400 });
 
+  const subStatus = await getSubStatus(familyId);
+  const categoryId = isPaid(subStatus) ? (body?.category_id ?? null) : null;
+
   const { data, error } = await supabase
     .from("shopping_items")
     .insert({
       family_id: familyId,
       name,
       quantity: body?.quantity ?? null,
-      category_id: body?.category_id ?? null,
+      category_id: categoryId,
       done: false,
       created_by: user.id,
     })

@@ -148,7 +148,7 @@ const IconSliders = (
   </svg>
 )
 
-type Cal = { id: string; summary: string; sort_order?: number | null; primary?: boolean; backgroundColor?: string; is_mine?: boolean }
+type Cal = { id: string; summary: string; sort_order?: number | null; primary?: boolean; backgroundColor?: string; is_mine?: boolean; locked?: boolean }
 type GEvent = any
 type SelectedEvent = { event: GEvent; calendarId: string } | null
 const HOURS = Array.from({ length: 24 }, (_, i) =>
@@ -779,10 +779,12 @@ export default function Page() {
     })
   }, [now])
 
-    // Hvilke kalendere skal vises (alle eller filtrert på én person)
+    // Hvilke kalendere skal vises (alle eller filtrert på én person) – låste ekskluderes alltid
+  const unlockedCals = cals.filter((c) => !c.locked)
+  const lockedCals = cals.filter((c) => c.locked)
   const visibleCals = personFilter
-    ? cals.filter((c) => c.id === personFilter)
-    : cals
+    ? unlockedCals.filter((c) => c.id === personFilter)
+    : unlockedCals
 
   async function login() {
   window.location.href = "/login";
@@ -1585,6 +1587,17 @@ function getCalColor(calOrName: Cal | string) {
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {cals.map((c) => {
                   const checked = selectedCalIds.includes(c.id);
+                  if (c.locked) {
+                    return (
+                      <span
+                        key={c.id}
+                        title="Krever abonnement"
+                        style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, border: "1px solid #30363d", background: "#0d1117", color: "#8b949e", fontSize: 13, cursor: "not-allowed", opacity: 0.6 }}
+                      >
+                        🔒 {c.summary}
+                      </span>
+                    );
+                  }
                   return (
                     <label
                       key={c.id}
@@ -1626,6 +1639,17 @@ function getCalColor(calOrName: Cal | string) {
                 {cals.map((c) => {
                   const isOriginal = c.id === selected?.calendarId;
                   const checked = selectedCalIds.includes(c.id);
+                  if (c.locked && !isOriginal) {
+                    return (
+                      <span
+                        key={c.id}
+                        title="Krever abonnement"
+                        style={{ display: "flex", alignItems: "center", gap: 5, padding: "4px 10px", borderRadius: 999, border: "1px solid #30363d", background: "#0d1117", color: "#8b949e", fontSize: 13, cursor: "not-allowed", opacity: 0.6 }}
+                      >
+                        🔒 {c.summary}
+                      </span>
+                    );
+                  }
                   return (
                     <label
                       key={c.id}
@@ -2226,6 +2250,31 @@ function getCalColor(calOrName: Cal | string) {
             </div>
           )
         })}
+
+        {/* Låste kalendere (freemium) */}
+        {lockedCals.length > 0 && (
+          <div style={{ border: '1px dashed #30363d', borderRadius: 12, padding: 14, opacity: 0.7 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+              <span style={{ fontSize: 15 }}>🔒</span>
+              <span style={{ fontSize: 14, fontWeight: 600, color: '#8b949e' }}>
+                {lockedCals.length === 1
+                  ? `${lockedCals[0].summary} er låst`
+                  : `${lockedCals.length} kalendere er låst`}
+              </span>
+            </div>
+            <div style={{ fontSize: 13, color: '#8b949e', marginBottom: 10 }}>
+              Gratis-planen gir tilgang til én kalender. Oppgrader for å bruke alle.
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+              {lockedCals.map((c) => (
+                <span key={c.id} style={{ fontSize: 12, padding: '3px 10px', borderRadius: 999, border: '1px solid #30363d', color: '#8b949e', background: '#0d1117' }}>
+                  {c.summary}
+                </span>
+              ))}
+            </div>
+            <a href="/billing" style={{ fontSize: 13, color: '#52b375', textDecoration: 'none' }}>Se abonnementer →</a>
+          </div>
+        )}
       </div>
     )}
 
@@ -2423,6 +2472,13 @@ function getCalColor(calOrName: Cal | string) {
             )
           }
         })()}
+        {lockedCals.length > 0 && (
+          <div style={{ marginTop: 10, padding: '8px 12px', border: '1px dashed #30363d', borderRadius: 8, fontSize: 13, color: '#8b949e', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span>🔒</span>
+            <span>{lockedCals.map(c => c.summary).join(', ')} er skjult (gratis-plan).</span>
+            <a href="/billing" style={{ color: '#52b375', textDecoration: 'none' }}>Oppgrader →</a>
+          </div>
+        )}
         </div>
       </div>
     )}
