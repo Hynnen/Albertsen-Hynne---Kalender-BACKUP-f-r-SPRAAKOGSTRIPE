@@ -90,8 +90,6 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ fa
         status: "freemium",
         plan: null,
         vipps_agreement_id: null,
-        pending_vipps_agreement_id: null,
-        pending_plan: null,
         trial_ends_at: null,
         current_period_end: null,
         grace_period_end: null,
