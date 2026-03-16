@@ -47,7 +47,7 @@ export async function getVippsToken(): Promise<string> {
   return _tokenCache.token;
 }
 
-async function vippsRequest(method: string, path: string, body?: unknown): Promise<Response> {
+async function vippsRequest(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<Response> {
   const token = await getVippsToken();
   return fetch(`${BASE_URL}${path}`, {
     method,
@@ -56,6 +56,7 @@ async function vippsRequest(method: string, path: string, body?: unknown): Promi
       "Authorization": `Bearer ${token}`,
       "Ocp-Apim-Subscription-Key": process.env.VIPPS_SUBSCRIPTION_KEY!,
       "Merchant-Serial-Number": process.env.VIPPS_MSN!,
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -96,7 +97,7 @@ export async function createVippsAgreement(opts: {
     ...(opts.customerPhone ? { customerPhoneNumber: opts.customerPhone } : {}),
   };
 
-  const res = await vippsRequest("POST", "/recurring/v3/agreements", body);
+  const res = await vippsRequest("POST", "/recurring/v3/agreements", body, opts.orderId);
 
   if (!res.ok) {
     const err = await res.text().catch(() => "");
@@ -142,7 +143,7 @@ export async function createVippsAgreementNoTrial(opts: {
     productName: `Familio ${plan.label}`,
     productDescription: "Familieapp med kalender, handleliste, middagsplan og mer",
     externalId: opts.orderId,
-  });
+  }, opts.orderId);
   if (!res.ok) {
     const err = await res.text().catch(() => "");
     throw new Error(`createAgreementNoTrial ${res.status}: ${err}`);
