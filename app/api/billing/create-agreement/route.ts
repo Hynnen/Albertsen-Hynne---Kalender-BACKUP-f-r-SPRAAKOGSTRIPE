@@ -52,8 +52,8 @@ export async function POST(req: Request) {
   const { error: upsertErr } = await admin.from("family_subscriptions").upsert(
     {
       family_id: me.family_id,
-      status: "pending",
-      plan,
+      status: "freemium",
+      plan: "freemium",
       vipps_agreement_id: agreementId,
       admin_user_id: user.id,
     },
