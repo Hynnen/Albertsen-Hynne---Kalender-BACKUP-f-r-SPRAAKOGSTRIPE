@@ -78,6 +78,7 @@ export async function GET(
     // Rolle-visning
     let roleLabel: string;
     if ((m.role as string) === "admin") roleLabel = "Admin";
+    else if ((m.role as string) === "child") roleLabel = "Barn";
     else if (isChild) roleLabel = "Barn";
     else roleLabel = "Foreldre";
 
