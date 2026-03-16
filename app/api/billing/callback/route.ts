@@ -146,7 +146,7 @@ async function handleRejected(
     await admin.from("family_subscriptions").update({
       status: "freemium",
       vipps_agreement_id: null,
-      plan: null,
+      plan: "freemium",
     }).eq("family_id", familyId);
     await logSubEvent(admin, familyId, "subscription_rejected", {});
   }

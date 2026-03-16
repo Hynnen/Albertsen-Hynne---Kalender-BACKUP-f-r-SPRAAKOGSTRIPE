@@ -31,15 +31,25 @@ export async function POST(req: Request) {
   const orderId = `${me.family_id}-${Date.now()}`;
   const returnUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/billing/callback?orderId=${orderId}&plan=${plan}&familyId=${me.family_id}`;
 
-  const { agreementId, vippsConfirmationUrl } = await createVippsAgreement({
-    plan,
-    returnUrl,
-    orderId,
-  });
+  let agreementId: string;
+  let vippsConfirmationUrl: string;
+  try {
+    ({ agreementId, vippsConfirmationUrl } = await createVippsAgreement({
+      plan,
+      returnUrl,
+      orderId,
+    }));
+  } catch (err: any) {
+    console.error("Vipps createAgreement error:", err?.message ?? err);
+    return NextResponse.json(
+      { error: `Kunne ikke opprette Vipps-avtale: ${err?.message ?? "Ukjent feil"}` },
+      { status: 502 }
+    );
+  }
 
   // Store pending agreement in DB so callback can verify it
   const admin = createSupabaseAdminClient();
-  await admin.from("family_subscriptions").upsert(
+  const { error: upsertErr } = await admin.from("family_subscriptions").upsert(
     {
       family_id: me.family_id,
       status: "pending",
@@ -49,6 +59,10 @@ export async function POST(req: Request) {
     },
     { onConflict: "family_id" }
   );
+  if (upsertErr) {
+    console.error("DB upsert error:", upsertErr.message);
+    return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+  }
 
   return NextResponse.json({ ok: true, vippsConfirmationUrl });
 }
