@@ -68,11 +68,15 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ fa
       if (sub?.status !== "gifted") {
         return NextResponse.json({ error: "Familien har ikke gifted-status" }, { status: 400 });
       }
-      await admin.from("family_subscriptions").update({
+      const { error: revokeErr } = await admin.from("family_subscriptions").update({
         status: "freemium",
         plan: null,
         current_period_end: null,
+        grace_period_end: null,
+        cancelled_at: null,
+        cancellation_data_delete_at: null,
       }).eq("family_id", familyId);
+      if (revokeErr) return NextResponse.json({ error: revokeErr.message }, { status: 500 });
       await logSubEvent(admin, familyId, "gifted_revoked", { by: user.email });
       return NextResponse.json({ ok: true });
     }
@@ -82,20 +86,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ fa
       if (sub?.vipps_agreement_id) {
         await stopVippsAgreement(sub.vipps_agreement_id).catch(() => {});
       }
-      await admin.from("family_subscriptions").upsert(
-        {
-          family_id: familyId,
-          status: "freemium",
-          plan: null,
-          vipps_agreement_id: null,
-          trial_ends_at: null,
-          current_period_end: null,
-          grace_period_end: null,
-          cancelled_at: null,
-          cancellation_data_delete_at: null,
-        },
-        { onConflict: "family_id" }
-      );
+      const { error: freemiumErr } = await admin.from("family_subscriptions").update({
+        status: "freemium",
+        plan: null,
+        vipps_agreement_id: null,
+        pending_vipps_agreement_id: null,
+        pending_plan: null,
+        trial_ends_at: null,
+        current_period_end: null,
+        grace_period_end: null,
+        cancelled_at: null,
+        cancellation_data_delete_at: null,
+      }).eq("family_id", familyId);
+      if (freemiumErr) return NextResponse.json({ error: freemiumErr.message }, { status: 500 });
       await logSubEvent(admin, familyId, "set_freemium", { by: user.email });
       return NextResponse.json({ ok: true });
     }
