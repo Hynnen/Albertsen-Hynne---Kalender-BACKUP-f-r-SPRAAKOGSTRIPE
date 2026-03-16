@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PLAN_DEFINITIONS, isEarlybird, EARLYBIRD_ENDS_AT } from "@/lib/plans";
 
 export const metadata = {
   title: "Priser – Familio",
@@ -6,6 +7,8 @@ export const metadata = {
 };
 
 export default function PriserPage() {
+  const earlybird = isEarlybird();
+  const earlybirdEnds = new Date(EARLYBIRD_ENDS_AT).toLocaleDateString("nb-NO", { day: "numeric", month: "long", year: "numeric" });
   const CalIcon = () => (
     <svg viewBox="0 0 512 512" style={{ width: 26, height: 26, flexShrink: 0 }}>
       <rect width="512" height="512" rx="96" fill="#0d1117" />
@@ -124,9 +127,26 @@ export default function PriserPage() {
           </div>
 
           <h2 style={{ fontSize: 24, fontWeight: 800, margin: "0 0 6px" }}>Familio Full pakke</h2>
-          <p style={{ color: "#9ea89f", fontSize: 15, margin: "0 0 28px", lineHeight: 1.6 }}>
+          <p style={{ color: "#9ea89f", fontSize: 15, margin: "0 0 16px", lineHeight: 1.6 }}>
             Alle funksjoner for hele familien – ingenting holdes tilbake.
           </p>
+
+          {/* Earlybird banner */}
+          {earlybird && (
+            <div style={{
+              background: "rgba(251,191,36,0.1)", border: "1px solid rgba(251,191,36,0.3)",
+              borderRadius: 10, padding: "10px 14px", marginBottom: 24,
+              display: "flex", alignItems: "center", gap: 10,
+            }}>
+              <span style={{ fontSize: 18 }}>🐦</span>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#fbbf24" }}>Earlybird-pris!</div>
+                <div style={{ fontSize: 12, color: "#9ea89f" }}>
+                  Rabatterte priser til {earlybirdEnds}. Deretter gjelder ordinære priser.
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Prisvalg */}
           <div style={{
@@ -135,66 +155,47 @@ export default function PriserPage() {
             gap: 12,
             marginBottom: 32,
           }}>
-            {/* Månedlig */}
-            <div style={{
-              background: "#0d1117",
-              border: "1px solid #30363d",
-              borderRadius: 12,
-              padding: "18px 16px",
-              textAlign: "center",
-            }}>
-              <div style={{ fontSize: 12, color: "#9ea89f", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Månedlig</div>
-              <div style={{ fontSize: 32, fontWeight: 800, color: "#e6edf3", lineHeight: 1 }}>39<span style={{ fontSize: 16, fontWeight: 500, color: "#9ea89f" }}>,-</span></div>
-              <div style={{ fontSize: 13, color: "#9ea89f", marginTop: 4 }}>per måned</div>
-            </div>
-
-            {/* Halvårlig */}
-            <div style={{
-              background: "#0d1117",
-              border: "1px solid rgba(82,179,117,0.35)",
-              borderRadius: 12,
-              padding: "18px 16px",
-              textAlign: "center",
-              position: "relative",
-            }}>
-              <div style={{
-                position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)",
-                background: "rgba(82,179,117,0.15)", color: "#52b375",
-                border: "1px solid rgba(82,179,117,0.3)",
-                fontSize: 11, fontWeight: 700,
-                padding: "2px 10px", borderRadius: 999,
-                whiteSpace: "nowrap",
-              }}>
-                Spar 15%
-              </div>
-              <div style={{ fontSize: 12, color: "#9ea89f", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>6 måneder</div>
-              <div style={{ fontSize: 32, fontWeight: 800, color: "#e6edf3", lineHeight: 1 }}>199<span style={{ fontSize: 16, fontWeight: 500, color: "#9ea89f" }}>,-</span></div>
-              <div style={{ fontSize: 13, color: "#9ea89f", marginTop: 4 }}>per halvår</div>
-            </div>
-
-            {/* Årlig */}
-            <div style={{
-              background: "#0d1117",
-              border: "1px solid rgba(82,179,117,0.35)",
-              borderRadius: 12,
-              padding: "18px 16px",
-              textAlign: "center",
-              position: "relative",
-            }}>
-              <div style={{
-                position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)",
-                background: "rgba(82,179,117,0.15)", color: "#52b375",
-                border: "1px solid rgba(82,179,117,0.3)",
-                fontSize: 11, fontWeight: 700,
-                padding: "2px 10px", borderRadius: 999,
-                whiteSpace: "nowrap",
-              }}>
-                Beste pris
-              </div>
-              <div style={{ fontSize: 12, color: "#9ea89f", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>Årlig</div>
-              <div style={{ fontSize: 32, fontWeight: 800, color: "#52b375", lineHeight: 1 }}>399<span style={{ fontSize: 16, fontWeight: 500, color: "#9ea89f" }}>,-</span></div>
-              <div style={{ fontSize: 13, color: "#9ea89f", marginTop: 4 }}>per år</div>
-            </div>
+            {PLAN_DEFINITIONS.map((plan) => {
+              const hasSavings = !!plan.savings;
+              const currentPrice = earlybird ? plan.earlybird.price : plan.regular.price;
+              const otherPrice = earlybird ? plan.regular.price : null;
+              return (
+                <div key={plan.id} style={{
+                  background: "#0d1117",
+                  border: `1px solid ${hasSavings ? "rgba(82,179,117,0.35)" : "#30363d"}`,
+                  borderRadius: 12,
+                  padding: "18px 16px",
+                  textAlign: "center",
+                  position: "relative",
+                }}>
+                  {plan.savings && (
+                    <div style={{
+                      position: "absolute", top: -10, left: "50%", transform: "translateX(-50%)",
+                      background: "rgba(82,179,117,0.15)", color: "#52b375",
+                      border: "1px solid rgba(82,179,117,0.3)",
+                      fontSize: 11, fontWeight: 700,
+                      padding: "2px 10px", borderRadius: 999,
+                      whiteSpace: "nowrap",
+                    }}>
+                      {plan.savings}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 12, color: "#9ea89f", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>{plan.label}</div>
+                  <div style={{ fontSize: 32, fontWeight: 800, color: hasSavings ? "#52b375" : "#e6edf3", lineHeight: 1 }}>
+                    {currentPrice}<span style={{ fontSize: 16, fontWeight: 500, color: "#9ea89f" }}>,-</span>
+                  </div>
+                  <div style={{ fontSize: 13, color: "#9ea89f", marginTop: 4 }}>{plan.period}</div>
+                  {earlybird && otherPrice && (
+                    <div style={{ fontSize: 11, color: "#6b7280", marginTop: 6 }}>
+                      Ordinær: {otherPrice},-
+                    </div>
+                  )}
+                  {earlybird && (
+                    <div style={{ fontSize: 11, color: "#fbbf24", fontWeight: 600, marginTop: 3 }}>Earlybird</div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {/* Hva er inkludert */}

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export async function POST(req: Request) {
   const supabase = await createSupabaseServerClient();
@@ -20,6 +21,21 @@ export async function POST(req: Request) {
   if (meErr) return NextResponse.json({ error: meErr.message }, { status: 400 });
   if (!me) return NextResponse.json({ error: "No family membership" }, { status: 403 });
   if (me.role !== "admin") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  // Freemium: maks 2 kalendere
+  const subStatus = await getSubStatus(me.family_id);
+  if (!isPaid(subStatus)) {
+    const { count } = await supabase
+      .from("calendars")
+      .select("id", { count: "exact", head: true })
+      .eq("family_id", me.family_id);
+    if ((count ?? 0) >= 2) {
+      return NextResponse.json(
+        { error: "Freemium-planen tillater maks 2 kalendere. Oppgrader for ubegrenset tilgang.", freemium: true },
+        { status: 403 }
+      );
+    }
+  }
 
   const { data, error } = await supabase
     .from("calendars")

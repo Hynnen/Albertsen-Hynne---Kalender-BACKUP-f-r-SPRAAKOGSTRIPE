@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import { effectiveStatus, isBlocked, type SubRow } from "@/lib/subscription";
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
@@ -28,10 +29,14 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith("/api/auth/") ||
     pathname === "/api/feedback" ||
     pathname === "/api/invites/validate" ||
-    pathname === "/api/invites/claim";
+    pathname === "/api/invites/claim" ||
+    pathname === "/api/billing/webhook" ||
+    pathname === "/api/billing/callback";
 
   const isApiRoute = pathname.startsWith("/api") && !isPublicApi;
   const isAdminRoute = pathname.startsWith("/admin");
+  const isBillingRoute = pathname.startsWith("/billing");
+  const isSuperadminRoute = pathname.startsWith("/superadmin");
 
   // Next internals
   const isNextInternal =
@@ -90,6 +95,14 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // ✅ Innlogget: superadmin-gate for /superadmin
+  if (isSuperadminRoute) {
+    const saEmail = process.env.SUPERADMIN_EMAIL ?? "";
+    if (!saEmail || user.email !== saEmail) {
+      return NextResponse.redirect(new URL("/", req.url));
+    }
+  }
+
   // ✅ Innlogget: admin-gate for /admin
   if (isAdminRoute) {
     try {
@@ -106,6 +119,33 @@ export async function middleware(req: NextRequest) {
       }
     } catch {
       return NextResponse.redirect(new URL("/", req.url));
+    }
+  }
+
+  // ✅ Innlogget: abonnements-sjekk for app-sider (ikke /billing selv, ikke API, ikke public)
+  const isAppPage = !isApiRoute && !isAuthRoute && !isInviteRoute && !isPublicApi && !isBillingRoute;
+  if (isAppPage) {
+    try {
+      const { data: membership } = await supabase
+        .from("family_members")
+        .select("family_id")
+        .eq("user_id", user.id)
+        .limit(1)
+        .maybeSingle();
+
+      if (membership?.family_id) {
+        const { data: sub } = await supabase
+          .from("family_subscriptions")
+          .select("status, grace_period_end, current_period_end")
+          .eq("family_id", membership.family_id)
+          .maybeSingle();
+
+        if (isBlocked(effectiveStatus(sub as SubRow | null))) {
+          return NextResponse.redirect(new URL("/billing", req.url));
+        }
+      }
+    } catch {
+      // Ikke blokker bruker ved DB-feil — fail open for tilgjengelighet
     }
   }
 

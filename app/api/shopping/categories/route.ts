@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 export const runtime = "nodejs";
 
@@ -48,6 +49,15 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const name = (body?.name ?? "").toString().trim();
   if (!name) return NextResponse.json({ error: "Mangler navn" }, { status: 400 });
+
+  // Freemium: ingen handleliste-kategorier
+  const subStatus = await getSubStatus(familyId);
+  if (!isPaid(subStatus)) {
+    return NextResponse.json(
+      { error: "Handleliste-kategorier krever betalt abonnement. Oppgrader for å bruke denne funksjonen.", freemium: true },
+      { status: 403 }
+    );
+  }
 
   const { data, error } = await supabase
     .from("shopping_categories")

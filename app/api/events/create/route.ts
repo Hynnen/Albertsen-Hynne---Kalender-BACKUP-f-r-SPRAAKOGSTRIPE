@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { bumpUserVersion } from "@/lib/eventsListCache";
 import { statusFromSupabaseError, normalizeSupabaseMessage } from "@/lib/supabaseError";
 import { notifyCalendarEvent } from "@/lib/calendarNotif";
+import { getSubStatus, isPaid } from "@/lib/subscription";
 
 
 type RepeatFrequency = "daily" | "weekly" | "biweekly" | "monthly";
@@ -117,6 +118,25 @@ export async function POST(req: Request) {
   const allDay = !!body.allDay;
   const repeat = body.repeat ? String(body.repeat) : "";
   const repeatUntil = ymd(body.repeatUntil);
+
+  // Freemium: ingen gjentakende hendelser
+  if (repeat) {
+    const { data: membership } = await supabase
+      .from("family_members")
+      .select("family_id")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+    if (membership?.family_id) {
+      const subStatus = await getSubStatus(membership.family_id);
+      if (!isPaid(subStatus)) {
+        return NextResponse.json(
+          { error: "Gjentakende hendelser krever betalt abonnement. Oppgrader for å bruke denne funksjonen.", freemium: true },
+          { status: 403 }
+        );
+      }
+    }
+  }
 
   let repeat_rule: RepeatRule | null = null;
 

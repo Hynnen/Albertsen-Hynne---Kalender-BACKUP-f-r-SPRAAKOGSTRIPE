@@ -143,6 +143,14 @@ export default function MeClient() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  // Forlat familie
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const [leaveNeedsTransfer, setLeaveNeedsTransfer] = useState(false);
+  const [familyMembers, setFamilyMembers] = useState<{ user_id: string; role: string; display_name: string | null }[]>([]);
+  const [newAdminId, setNewAdminId] = useState("");
+
   async function loadAll() {
     setRefreshing(true);
     const sb = supabaseBrowser;
@@ -838,23 +846,167 @@ export default function MeClient() {
           </>)}
 
 
-          {/* Slett konto */}
+          {/* Faresone */}
           <h2 style={{ margin: "16px 0 0", color: "#fca5a5" }}>Faresone</h2>
-          <div style={{ border: "1px solid #7f1d1d", borderRadius: 10, padding: "16px", background: "rgba(127,29,29,0.08)" }}>
-            <p style={{ margin: "0 0 12px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
-              Sletter kontoen din permanent. Dersom du er eneste admin og det er andre familiemedlemmer, må du gi adminrollen videre først.
-              Er du siste medlem vil hele familien og alt innhold slettes.
-            </p>
-            <button
-              onClick={() => { setDeleteOpen(true); setDeleteConfirm(""); setDeleteError(null); }}
-              style={{ background: "none", border: "1px solid #7f1d1d", borderRadius: 8, padding: "8px 16px", fontSize: 14, color: "#fca5a5", cursor: "pointer" }}
-            >
-              Slett konto
-            </button>
+          <div style={{ border: "1px solid #7f1d1d", borderRadius: 10, padding: "16px", background: "rgba(127,29,29,0.08)", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div>
+              <p style={{ margin: "0 0 8px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
+                Forlat familien. Kontoen din beholdes, men du mister tilgang til familiens data.
+                {" "}Er du siste medlem vil hele familien og alt innhold slettes.
+              </p>
+              <button
+                onClick={async () => {
+                  setLeaveOpen(true);
+                  setLeaveError(null);
+                  setLeaveNeedsTransfer(false);
+                  setNewAdminId("");
+                  if (isAdmin) {
+                    const r = await fetch("/api/admin/members");
+                    const j = await r.json().catch(() => ({}));
+                    const others = (j.members ?? []).filter((m: { user_id: string }) => m.user_id !== (typeof window !== "undefined" ? undefined : ""));
+                    setFamilyMembers(j.members ?? []);
+                  }
+                }}
+                style={{ background: "none", border: "1px solid #7f1d1d", borderRadius: 8, padding: "8px 16px", fontSize: 14, color: "#fca5a5", cursor: "pointer" }}
+              >
+                Forlat familien
+              </button>
+            </div>
+            <div style={{ borderTop: "1px solid #7f1d1d" }} />
+            <div>
+              <p style={{ margin: "0 0 8px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
+                Sletter kontoen din permanent. Dersom du er eneste admin og det er andre familiemedlemmer, må du gi adminrollen videre først.
+                Er du siste medlem vil hele familien og alt innhold slettes.
+              </p>
+              <button
+                onClick={() => { setDeleteOpen(true); setDeleteConfirm(""); setDeleteError(null); }}
+                style={{ background: "none", border: "1px solid #7f1d1d", borderRadius: 8, padding: "8px 16px", fontSize: 14, color: "#fca5a5", cursor: "pointer" }}
+              >
+                Slett konto
+              </button>
+            </div>
           </div>
 
         </div>
       </div>
+
+      {/* ── Forlat familie-modal ── */}
+      {leaveOpen && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.7)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: 16 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setLeaveOpen(false); }}
+        >
+          <div style={{ background: "#161b22", border: "1px solid #7f1d1d", borderRadius: 14, padding: "28px 24px", width: "100%", maxWidth: 420, boxSizing: "border-box" }}>
+            <h2 style={{ margin: "0 0 12px", fontSize: 20, fontWeight: 700, color: "#fca5a5" }}>Forlat familien</h2>
+
+            {!leaveNeedsTransfer ? (
+              <>
+                <p style={{ margin: "0 0 16px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
+                  Du meldes ut av familien. Kontoen din beholdes. Er du siste familiemedlem slettes alt familieinnhold permanent.
+                </p>
+                {leaveError && (
+                  <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", fontSize: 13 }}>
+                    {leaveError}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    disabled={leaveBusy}
+                    onClick={async () => {
+                      setLeaveBusy(true);
+                      setLeaveError(null);
+                      const res = await fetch("/api/me/leave-family", { method: "POST" });
+                      const j = await res.json().catch(() => ({}));
+                      if (!res.ok) {
+                        if (j?.needsAdminTransfer) {
+                          setLeaveNeedsTransfer(true);
+                          const r = await fetch("/api/admin/members");
+                          const mj = await r.json().catch(() => ({}));
+                          setFamilyMembers(mj.members ?? []);
+                        } else {
+                          setLeaveError(j?.error ?? "Noe gikk galt. Prøv igjen.");
+                        }
+                        setLeaveBusy(false);
+                        return;
+                      }
+                      window.location.replace("/onboarding");
+                    }}
+                    style={{ flex: 1, background: "#991b1b", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: leaveBusy ? "not-allowed" : "pointer", opacity: leaveBusy ? 0.7 : 1 }}
+                  >
+                    {leaveBusy ? "Melder ut…" : "Forlat familien"}
+                  </button>
+                  <button
+                    onClick={() => setLeaveOpen(false)}
+                    style={{ background: "none", border: "1px solid #30363d", borderRadius: 8, padding: "10px 16px", fontSize: 14, color: "#9ea89f", cursor: "pointer" }}
+                  >
+                    Avbryt
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p style={{ margin: "0 0 14px", fontSize: 14, color: "#9ea89f", lineHeight: 1.6 }}>
+                  Du er eneste admin. Velg hvem som skal overta adminrollen før du forlater familien.
+                </p>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 14 }}>
+                  {familyMembers
+                    .filter((m) => m.role !== "admin")
+                    .map((m) => (
+                      <label key={m.user_id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderRadius: 8, border: `1px solid ${newAdminId === m.user_id ? "#52b375" : "#30363d"}`, background: newAdminId === m.user_id ? "rgba(82,179,117,0.08)" : "#0d1117", cursor: "pointer" }}>
+                        <input type="radio" name="newAdmin" value={m.user_id} checked={newAdminId === m.user_id} onChange={() => setNewAdminId(m.user_id)} style={{ accentColor: "#52b375" }} />
+                        <span style={{ fontSize: 14, color: "#e6edf3" }}>{m.display_name ?? m.user_id}</span>
+                      </label>
+                    ))}
+                </div>
+                {leaveError && (
+                  <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", color: "#fca5a5", fontSize: 13 }}>
+                    {leaveError}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    disabled={leaveBusy || !newAdminId}
+                    onClick={async () => {
+                      setLeaveBusy(true);
+                      setLeaveError(null);
+                      // Overfør adminrollen
+                      const tr = await fetch("/api/admin/members/transfer-admin", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ newAdminUserId: newAdminId }),
+                      });
+                      if (!tr.ok) {
+                        const j = await tr.json().catch(() => ({}));
+                        setLeaveError(j?.error ?? "Klarte ikke å overføre adminrolle.");
+                        setLeaveBusy(false);
+                        return;
+                      }
+                      // Forlat familien
+                      const lr = await fetch("/api/me/leave-family", { method: "POST" });
+                      if (!lr.ok) {
+                        const j = await lr.json().catch(() => ({}));
+                        setLeaveError(j?.error ?? "Klarte ikke å forlate familien.");
+                        setLeaveBusy(false);
+                        return;
+                      }
+                      window.location.replace("/onboarding");
+                    }}
+                    style={{ flex: 1, background: newAdminId ? "#991b1b" : "#374151", color: "#fff", border: "none", borderRadius: 8, padding: "10px 16px", fontSize: 14, fontWeight: 600, cursor: leaveBusy || !newAdminId ? "not-allowed" : "pointer", opacity: leaveBusy ? 0.7 : 1 }}
+                  >
+                    {leaveBusy ? "Behandler…" : "Overfør og forlat"}
+                  </button>
+                  <button
+                    onClick={() => { setLeaveOpen(false); setLeaveNeedsTransfer(false); }}
+                    style={{ background: "none", border: "1px solid #30363d", borderRadius: 8, padding: "10px 16px", fontSize: 14, color: "#9ea89f", cursor: "pointer" }}
+                  >
+                    Avbryt
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* ── Slett konto-modal ── */}
       {deleteOpen && (
