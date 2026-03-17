@@ -31,24 +31,25 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("chore_templates")
-    .select("id, title, default_value, type, created_at, chore_template_items(id, title, required_completions, sort_order)")
+    .select("id, title, default_value, required_completions, type, created_at, chore_template_items(id, title, required_completions, sort_order)")
     .eq("family_id", membership.family_id)
     .order("title", { ascending: true });
 
   if (error) {
-    // Fallback if type column or items table doesn't exist yet
+    // Fallback if new columns/tables don't exist yet
     const { data: fallback } = await admin
       .from("chore_templates")
       .select("id, title, default_value, created_at")
       .eq("family_id", membership.family_id)
       .order("title", { ascending: true });
-    return NextResponse.json((fallback ?? []).map((t: any) => ({ ...t, type: "single", items: [] })));
+    return NextResponse.json((fallback ?? []).map((t: any) => ({ ...t, type: "single", required_completions: 1, items: [] })));
   }
 
   return NextResponse.json(
     (data ?? []).map((t: any) => ({
       ...t,
       type: t.type ?? "single",
+      required_completions: t.required_completions ?? 1,
       items: (t.chore_template_items ?? []).sort((a: any, b: any) => a.sort_order - b.sort_order),
     }))
   );
@@ -67,6 +68,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const title = (body?.title ?? "").toString().trim();
   const defaultValue = parseFloat(body?.default_value ?? "0") || 0;
+  const requiredCompletions = Math.max(1, parseInt(body?.required_completions ?? "1") || 1);
   const type: "single" | "list" = body?.type === "list" ? "list" : "single";
   const items: { title: string; required_completions?: number }[] = Array.isArray(body?.items) ? body.items : [];
 
@@ -76,8 +78,8 @@ export async function POST(req: Request) {
   const admin = createSupabaseAdminClient();
   const { data: tmpl, error } = await admin
     .from("chore_templates")
-    .insert({ family_id: membership.family_id, title, default_value: defaultValue, type, created_by: user.id })
-    .select("id, title, default_value, type, created_at")
+    .insert({ family_id: membership.family_id, title, default_value: defaultValue, required_completions: requiredCompletions, type, created_by: user.id })
+    .select("id, title, default_value, required_completions, type, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
@@ -98,5 +100,5 @@ export async function POST(req: Request) {
     savedItems = insertedItems ?? [];
   }
 
-  return NextResponse.json({ ok: true, template: { ...tmpl, items: savedItems } });
+  return NextResponse.json({ ok: true, template: { ...tmpl, required_completions: tmpl.required_completions ?? 1, items: savedItems } });
 }

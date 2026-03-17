@@ -19,6 +19,7 @@ type ChoreTemplate = {
   id: string;
   title: string;
   default_value: number;
+  required_completions: number;
   type: "single" | "list";
   items: ChoreTemplateItem[];
   created_at: string;
@@ -228,6 +229,7 @@ export default function UkepengerClient() {
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [newTemplateTitle, setNewTemplateTitle] = useState("");
   const [newTemplateValue, setNewTemplateValue] = useState("");
+  const [newTemplateRequiredCompletions, setNewTemplateRequiredCompletions] = useState("1");
   // --- Ny listemmal ---
   const [showListTemplateForm, setShowListTemplateForm] = useState(false);
   const [newListTemplateTitle, setNewListTemplateTitle] = useState("");
@@ -430,13 +432,14 @@ export default function UkepengerClient() {
     const res = await fetch("/api/chores/templates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, default_value: parseFloat(newTemplateValue) || 0, type: "single" }),
+      body: JSON.stringify({ title, default_value: parseFloat(newTemplateValue) || 0, type: "single", required_completions: Math.max(1, parseInt(newTemplateRequiredCompletions) || 1) }),
     });
     if (res.ok) {
       const j = await res.json();
       setTemplates((prev) => [...prev, j.template].sort((a, b) => a.title.localeCompare(b.title, "nb")));
       setNewTemplateTitle("");
       setNewTemplateValue("");
+      setNewTemplateRequiredCompletions("1");
       setShowTemplateForm(false);
     }
     setTemplateBusy(false);
@@ -488,7 +491,7 @@ export default function UkepengerClient() {
     setAssignTo(childId ?? children[0]?.user_id ?? "");
     setAssignFromTemplate(templateId ?? "");
     setAssignRepeat(false);
-    setAssignRequiredCompletions("1");
+    setAssignRequiredCompletions(tpl ? String(tpl.required_completions ?? 1) : "1");
     setAssignWeekStart(weekStart);
     setShowAssignModal(true);
   }
@@ -1437,7 +1440,7 @@ export default function UkepengerClient() {
               <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Velg type mal</div>
               <div style={{ display: "grid", gap: 8 }}>
                 <button
-                  onClick={() => { setShowTemplateTypeChooser(false); setShowTemplateForm(true); setShowListTemplateForm(false); setNewTemplateTitle(""); setNewTemplateValue(""); }}
+                  onClick={() => { setShowTemplateTypeChooser(false); setShowTemplateForm(true); setShowListTemplateForm(false); setNewTemplateTitle(""); setNewTemplateValue(""); setNewTemplateRequiredCompletions("1"); }}
                   style={{ ...btn, padding: "12px 14px", fontSize: 14, textAlign: "left", display: "flex", alignItems: "center", gap: 10 }}
                 >
                   <span style={{ fontSize: 20 }}>✅</span>
@@ -1486,6 +1489,18 @@ export default function UkepengerClient() {
                   style={{ ...inputStyle, width: 160 }}
                 />
                 <span style={{ opacity: 0.6, fontSize: 13 }}>kr (kan overstyres ved tildeling)</span>
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <label style={{ fontSize: 13, opacity: 0.7 }}>Antall ganger</label>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={newTemplateRequiredCompletions}
+                  onChange={(e) => setNewTemplateRequiredCompletions(e.target.value)}
+                  style={{ ...inputStyle, width: 80 }}
+                />
+                <span style={{ opacity: 0.6, fontSize: 13 }}>gang(er) (kan overstyres ved tildeling)</span>
               </div>
               <div style={{ display: "flex", gap: 8 }}>
                 <button type="submit" disabled={templateBusy} style={btnAccent}>{templateBusy ? "Lagrer…" : "Lagre mal"}</button>
@@ -1573,6 +1588,9 @@ export default function UkepengerClient() {
                   <span style={{ fontSize: 18, marginTop: 2 }}>{t.type === "list" ? "📋" : "✅"}</span>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: 15 }}>{t.title}</div>
+                    {t.type === "single" && (t.required_completions ?? 1) > 1 && (
+                      <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>{t.required_completions} ganger</div>
+                    )}
                     {t.type === "list" && t.items.length > 0 && (
                       <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>
                         {t.items.length} oppgave{t.items.length !== 1 ? "r" : ""}
@@ -2013,13 +2031,20 @@ export default function UkepengerClient() {
                     onChange={(e) => {
                       const tpl = templates.find((t) => t.id === e.target.value);
                       setAssignFromTemplate(e.target.value);
-                      if (tpl) { setAssignTitle(tpl.title); setAssignValue(String(tpl.default_value)); }
-                      else { setAssignTitle(""); setAssignValue(""); }
+                      if (tpl) {
+                        setAssignTitle(tpl.title);
+                        setAssignValue(String(tpl.default_value));
+                        setAssignRequiredCompletions(String(tpl.required_completions ?? 1));
+                      } else {
+                        setAssignTitle("");
+                        setAssignValue("");
+                        setAssignRequiredCompletions("1");
+                      }
                     }}
                     style={{ ...inputStyle }}
                   >
                     <option value="">— Egendefinert oppgave —</option>
-                    {templates.map((t) => (
+                    {templates.filter((t) => t.type === "single").map((t) => (
                       <option key={t.id} value={t.id}>{t.title} ({t.default_value.toFixed(0)} kr)</option>
                     ))}
                   </select>
