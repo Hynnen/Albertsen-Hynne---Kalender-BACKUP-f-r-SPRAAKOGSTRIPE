@@ -373,6 +373,8 @@ const spinner: CSSProperties = {
 export default function Page() {
   const activeWeekKeyRef = useRef<string>("")
   const touchStartXRef = useRef<number | null>(null)
+  const touchStartYRef = useRef<number | null>(null)
+  const [swipeNavEnabled, setSwipeNavEnabled] = useState(true)
   const [eventsLoading, setEventsLoading] = useState(false)
   // cache per uke + kalender-sett
   const weekCacheRef = useRef(
@@ -455,6 +457,12 @@ export default function Page() {
       if (r.ok) setFamilyName(j?.family?.name ?? "");
     })();
   }, []);
+  // ---- SWIPE SETTING FRA LOCALSTORAGE ----
+  useEffect(() => {
+    const stored = localStorage.getItem("familio_swipe_nav")
+    if (stored !== null) setSwipeNavEnabled(stored !== "false")
+  }, [])
+
   // ---- AUTOREFRESH HVER 15. MIN ----
   useEffect(() => {
     const id = setInterval(() => {
@@ -1261,17 +1269,39 @@ function getCalColor(calOrName: Cal | string) {
   // -------- SWIPE --------
   function handleTouchStart(e: React.TouchEvent) {
     touchStartXRef.current = e.touches[0].clientX
+    touchStartYRef.current = e.touches[0].clientY
   }
   function handleTouchEnd(e: React.TouchEvent) {
     if (touchStartXRef.current === null) return
-    if (modalOpen || showWeekPicker || fullView) { touchStartXRef.current = null; return }
-    const delta = e.changedTouches[0].clientX - touchStartXRef.current
+    if (!swipeNavEnabled || modalOpen || showWeekPicker || fullView) {
+      touchStartXRef.current = null; touchStartYRef.current = null; return
+    }
+    const deltaX = e.changedTouches[0].clientX - touchStartXRef.current
+    const deltaY = e.changedTouches[0].clientY - (touchStartYRef.current ?? 0)
     touchStartXRef.current = null
-    if (Math.abs(delta) < 60) return
+    touchStartYRef.current = null
+    // Reject diagonal/vertical swipes (scroll intent)
+    if (Math.abs(deltaY) > Math.abs(deltaX) * 0.6) return
+    if (Math.abs(deltaX) < 60) return
     if (monthView) {
-      setNow((d) => { const n = new Date(d); n.setDate(1); n.setMonth(n.getMonth() + (delta < 0 ? 1 : -1)); return n })
+      setNow((d) => { const n = new Date(d); n.setDate(1); n.setMonth(n.getMonth() + (deltaX < 0 ? 1 : -1)); return n })
     } else {
-      setNow((d) => { const n = new Date(d); n.setDate(n.getDate() + (delta < 0 ? 7 : -7)); return n })
+      setNow((d) => { const n = new Date(d); n.setDate(n.getDate() + (deltaX < 0 ? 7 : -7)); return n })
+    }
+  }
+
+  function navigatePrev() {
+    if (monthView) {
+      setNow((d) => { const n = new Date(d); n.setDate(1); n.setMonth(n.getMonth() - 1); return n })
+    } else {
+      setNow((d) => { const n = new Date(d); n.setDate(n.getDate() - 7); return n })
+    }
+  }
+  function navigateNext() {
+    if (monthView) {
+      setNow((d) => { const n = new Date(d); n.setDate(1); n.setMonth(n.getMonth() + 1); return n })
+    } else {
+      setNow((d) => { const n = new Date(d); n.setDate(n.getDate() + 7); return n })
     }
   }
 
@@ -2142,6 +2172,28 @@ function getCalColor(calOrName: Cal | string) {
 
     {/* PERSON-VISNING */}
     {authed && !fullView && !monthView && (
+      <div style={{ position: 'relative' }}>
+      {/* Pil-navigasjon — trykk på siden */}
+      <button onClick={navigatePrev} aria-label="Forrige uke" style={{
+        position: 'absolute', left: -4, top: 0, bottom: 0, width: 28, zIndex: 10,
+        background: 'transparent', border: 'none', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: '#8b949e', fontSize: 18, opacity: 0.5,
+        transition: 'opacity 0.15s',
+      }}
+        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
+        onMouseLeave={e => (e.currentTarget.style.opacity = '0.5')}
+      >‹</button>
+      <button onClick={navigateNext} aria-label="Neste uke" style={{
+        position: 'absolute', right: -4, top: 0, bottom: 0, width: 28, zIndex: 10,
+        background: 'transparent', border: 'none', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: '#8b949e', fontSize: 18, opacity: 0.5,
+        transition: 'opacity 0.15s',
+      }}
+        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
+        onMouseLeave={e => (e.currentTarget.style.opacity = '0.5')}
+      >›</button>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         {visibleCals.map((cal) => {
           const evs = eventsByCal[cal.id] || []
@@ -2275,6 +2327,7 @@ function getCalColor(calOrName: Cal | string) {
             <a href="/billing" style={{ fontSize: 13, color: '#52b375', textDecoration: 'none' }}>Se abonnementer →</a>
           </div>
         )}
+      </div>
       </div>
     )}
 
@@ -2485,7 +2538,28 @@ function getCalColor(calOrName: Cal | string) {
 
     {/* MÅNEDVISNING */}
     {authed && monthView && (
-      <div style={{ marginTop: 8, userSelect: 'none', marginLeft: -12, marginRight: -12 }}>
+      <div style={{ position: 'relative', marginTop: 8 }}>
+      <button onClick={navigatePrev} aria-label="Forrige måned" style={{
+        position: 'absolute', left: 0, top: 0, bottom: 0, width: 28, zIndex: 10,
+        background: 'transparent', border: 'none', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: '#8b949e', fontSize: 18, opacity: 0.5,
+        transition: 'opacity 0.15s',
+      }}
+        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
+        onMouseLeave={e => (e.currentTarget.style.opacity = '0.5')}
+      >‹</button>
+      <button onClick={navigateNext} aria-label="Neste måned" style={{
+        position: 'absolute', right: 0, top: 0, bottom: 0, width: 28, zIndex: 10,
+        background: 'transparent', border: 'none', cursor: 'pointer',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        color: '#8b949e', fontSize: 18, opacity: 0.5,
+        transition: 'opacity 0.15s',
+      }}
+        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
+        onMouseLeave={e => (e.currentTarget.style.opacity = '0.5')}
+      >›</button>
+      <div style={{ userSelect: 'none', marginLeft: -12, marginRight: -12 }}>
         {/* Dag-headers */}
         <div style={{
           display: 'grid',
@@ -2621,6 +2695,7 @@ function getCalColor(calOrName: Cal | string) {
             ))}
           </div>
         )}
+      </div>
       </div>
     )}
 

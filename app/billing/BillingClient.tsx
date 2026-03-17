@@ -126,13 +126,17 @@ export default function BillingClient() {
   };
   const b = badge[status] ?? badge.freemium;
 
-  const cancelledWithAccess = status === "cancelled" && !!info?.current_period_end
+  // cancelled_at is set as soon as user cancels — even if effectiveStatus still returns "active"
+  // because current_period_end is in the future.
+  const cancelledWithAccess = !!info?.cancelled_at
+    && !!info?.current_period_end
     && new Date(info.current_period_end) > new Date();
   const isBlockedStatus = status === "paused" || status === "expired" ||
     (status === "cancelled" && !cancelledWithAccess);
 
   const canSubscribe = isAdmin && (status === "freemium" || isBlockedStatus);
-  const canCancel = isAdmin && (status === "active" || status === "trialing" || status === "past_due");
+  const canCancel = isAdmin && !cancelledWithAccess &&
+    (status === "active" || status === "trialing" || status === "past_due");
 
   async function startSubscription() {
     setSubscribing(true);
@@ -213,7 +217,7 @@ export default function BillingClient() {
         </div>
       );
     }
-    if (status === "cancelled" && cancelledWithAccess) {
+    if (cancelledWithAccess) {
       return (
         <div style={{ background: BG3, border: `1px solid ${WARN}40`, borderRadius: 12, padding: 16, marginBottom: 20 }}>
           <div style={{ fontWeight: 700, color: WARN, marginBottom: 6 }}>⏳ Abonnementet er kansellert</div>

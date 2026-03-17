@@ -8,6 +8,7 @@ type ViewPrefs = {
   fullCalFit?: boolean;
   fullCalTranspose?: boolean;
   defaultPage?: "calendar" | "ukepenger" | "shopping" | "dinner" | "recipes";
+  swipeNavEnabled?: boolean;
 };
 
 type Body = {

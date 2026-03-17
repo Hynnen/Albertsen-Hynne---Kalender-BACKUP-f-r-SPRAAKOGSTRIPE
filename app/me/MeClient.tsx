@@ -204,6 +204,7 @@ export default function MeClient() {
   const [defaultFullCalFit, setDefaultFullCalFit] = useState(false);
   const [defaultFullCalTranspose, setDefaultFullCalTranspose] = useState(false);
   const [defaultPage, setDefaultPage] = useState<DefaultPage>("calendar");
+  const [swipeNavEnabled, setSwipeNavEnabled] = useState(true);
   const [savingViewPrefs, setSavingViewPrefs] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -238,6 +239,9 @@ export default function MeClient() {
     setDefaultFullCalFit(vp.fullCalFit ?? false);
     setDefaultFullCalTranspose(vp.fullCalTranspose ?? false);
     setDefaultPage(vp.defaultPage ?? "calendar");
+    const swipe = vp.swipeNavEnabled ?? true;
+    setSwipeNavEnabled(swipe);
+    localStorage.setItem("familio_swipe_nav", String(swipe));
 
     if (u?.id) {
       await loadCalendars();
@@ -382,11 +386,13 @@ export default function MeClient() {
             fullCalFit: defaultFullCalFit,
             fullCalTranspose: defaultFullCalTranspose,
             defaultPage,
+            swipeNavEnabled,
           },
         }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j?.error ?? "Kunne ikke lagre.");
+      localStorage.setItem("familio_swipe_nav", String(swipeNavEnabled));
       setMsg("Standardvisning lagret.");
     } catch (er: any) {
       setErr(er.message);
@@ -644,6 +650,16 @@ export default function MeClient() {
                   </label>
                 </div>
               )}
+
+              <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", marginTop: 4 }}>
+                <input
+                  type="checkbox"
+                  checked={swipeNavEnabled}
+                  onChange={(e) => setSwipeNavEnabled(e.target.checked)}
+                  style={{ accentColor: "#52b375", width: 16, height: 16, cursor: "pointer" }}
+                />
+                <span style={{ fontSize: 14 }}>Svipe for å bytte uke/måned (person- og månedvisning)</span>
+              </label>
 
               <button
                 onClick={saveViewPrefs}
