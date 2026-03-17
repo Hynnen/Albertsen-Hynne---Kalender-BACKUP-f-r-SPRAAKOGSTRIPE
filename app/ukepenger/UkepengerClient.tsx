@@ -8,10 +8,19 @@ import { checkFreemium } from "@/lib/freemiumEvent";
 // -------- TYPER --------
 type FamilyRole = "admin" | "parent" | "child" | "member";
 
+type ChoreTemplateItem = {
+  id: string;
+  title: string;
+  required_completions: number;
+  sort_order: number;
+};
+
 type ChoreTemplate = {
   id: string;
   title: string;
   default_value: number;
+  type: "single" | "list";
+  items: ChoreTemplateItem[];
   created_at: string;
 };
 
@@ -215,9 +224,15 @@ export default function UkepengerClient() {
   const [tab, setTab] = useState<Tab>("tasks");
 
   // --- Ny mal ---
+  const [showTemplateTypeChooser, setShowTemplateTypeChooser] = useState(false);
   const [showTemplateForm, setShowTemplateForm] = useState(false);
   const [newTemplateTitle, setNewTemplateTitle] = useState("");
   const [newTemplateValue, setNewTemplateValue] = useState("");
+  // --- Ny listemmal ---
+  const [showListTemplateForm, setShowListTemplateForm] = useState(false);
+  const [newListTemplateTitle, setNewListTemplateTitle] = useState("");
+  const [newListTemplateValue, setNewListTemplateValue] = useState("");
+  const [newListTemplateItems, setNewListTemplateItems] = useState<{ title: string; required_completions: string }[]>([{ title: "", required_completions: "1" }]);
 
   // --- Ny oppgave modal ---
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -415,7 +430,7 @@ export default function UkepengerClient() {
     const res = await fetch("/api/chores/templates", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, default_value: parseFloat(newTemplateValue) || 0 }),
+      body: JSON.stringify({ title, default_value: parseFloat(newTemplateValue) || 0, type: "single" }),
     });
     if (res.ok) {
       const j = await res.json();
@@ -423,6 +438,34 @@ export default function UkepengerClient() {
       setNewTemplateTitle("");
       setNewTemplateValue("");
       setShowTemplateForm(false);
+    }
+    setTemplateBusy(false);
+  }
+
+  async function addListTemplate(e: React.FormEvent) {
+    e.preventDefault();
+    const title = newListTemplateTitle.trim();
+    if (!title) return;
+    const validItems = newListTemplateItems.filter((i) => i.title.trim().length > 0);
+    if (validItems.length === 0) return;
+    setTemplateBusy(true);
+    const res = await fetch("/api/chores/templates", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title,
+        default_value: parseFloat(newListTemplateValue) || 0,
+        type: "list",
+        items: validItems.map((i) => ({ title: i.title.trim(), required_completions: Math.max(1, parseInt(i.required_completions) || 1) })),
+      }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setTemplates((prev) => [...prev, j.template].sort((a, b) => a.title.localeCompare(b.title, "nb")));
+      setNewListTemplateTitle("");
+      setNewListTemplateValue("");
+      setNewListTemplateItems([{ title: "", required_completions: "1" }]);
+      setShowListTemplateForm(false);
     }
     setTemplateBusy(false);
   }
@@ -587,11 +630,15 @@ export default function UkepengerClient() {
   }
 
   // -------- FORELDRE: opprett liste --------
-  function openListModal(childId?: string) {
-    setListTitle("");
-    setListValue("");
+  function openListModal(childId?: string, fromTemplate?: ChoreTemplate) {
+    setListTitle(fromTemplate?.title ?? "");
+    setListValue(fromTemplate ? String(fromTemplate.default_value) : "");
     setListTo(childId ?? children[0]?.user_id ?? "");
-    setListItems([{ title: "", required_completions: "1" }]);
+    setListItems(
+      fromTemplate && fromTemplate.items.length > 0
+        ? fromTemplate.items.map((i) => ({ title: i.title, required_completions: String(i.required_completions) }))
+        : [{ title: "", required_completions: "1" }]
+    );
     setListRepeat(false);
     setListWeekStart(weekStart);
     setShowListModal(true);
@@ -1375,14 +1422,51 @@ export default function UkepengerClient() {
       {/* ======== FORELDRE: OPPGAVEMALER ======== */}
       {isParentOrAdmin && tab === "templates" && (
         <div>
-          <div style={{ marginBottom: 16 }}>
-            <button onClick={() => setShowTemplateForm((v) => !v)} style={btnAccent}>
-              {showTemplateForm ? "Avbryt" : "+ Ny mal"}
+          <div style={{ marginBottom: 16, display: "flex", gap: 8 }}>
+            <button
+              onClick={() => { setShowTemplateTypeChooser(true); setShowTemplateForm(false); setShowListTemplateForm(false); }}
+              style={btnAccent}
+            >
+              + Ny mal
             </button>
           </div>
 
+          {/* Typevalg for ny mal */}
+          {showTemplateTypeChooser && (
+            <div style={{ ...card, marginBottom: 20, display: "grid", gap: 10 }}>
+              <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>Velg type mal</div>
+              <div style={{ display: "grid", gap: 8 }}>
+                <button
+                  onClick={() => { setShowTemplateTypeChooser(false); setShowTemplateForm(true); setShowListTemplateForm(false); setNewTemplateTitle(""); setNewTemplateValue(""); }}
+                  style={{ ...btn, padding: "12px 14px", fontSize: 14, textAlign: "left", display: "flex", alignItems: "center", gap: 10 }}
+                >
+                  <span style={{ fontSize: 20 }}>✅</span>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Enkeltoppgave</div>
+                    <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>Én oppgave med én belønning</div>
+                  </div>
+                </button>
+                <button
+                  onClick={() => { setShowTemplateTypeChooser(false); setShowListTemplateForm(true); setShowTemplateForm(false); setNewListTemplateTitle(""); setNewListTemplateValue(""); setNewListTemplateItems([{ title: "", required_completions: "1" }]); }}
+                  style={{ ...btn, padding: "12px 14px", fontSize: 14, textAlign: "left", display: "flex", alignItems: "center", gap: 10 }}
+                >
+                  <span style={{ fontSize: 20 }}>📋</span>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>Liste</div>
+                    <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>Flere oppgaver med én felles belønning</div>
+                  </div>
+                </button>
+              </div>
+              <button onClick={() => setShowTemplateTypeChooser(false)} style={{ ...btn, fontSize: 13, justifySelf: "start" }}>Avbryt</button>
+            </div>
+          )}
+
+          {/* Ny enkeltoppgave-mal */}
           {showTemplateForm && (
             <form onSubmit={addTemplate} style={{ ...card, marginBottom: 20, display: "grid", gap: 10 }}>
+              <div style={{ fontWeight: 600, fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
+                <span>✅</span> Ny enkeltoppgave-mal
+              </div>
               <input
                 value={newTemplateTitle}
                 onChange={(e) => setNewTemplateTitle(e.target.value)}
@@ -1410,17 +1494,107 @@ export default function UkepengerClient() {
             </form>
           )}
 
+          {/* Ny listemmal */}
+          {showListTemplateForm && (
+            <form onSubmit={addListTemplate} style={{ ...card, marginBottom: 20, display: "grid", gap: 12 }}>
+              <div style={{ fontWeight: 600, fontSize: 14, display: "flex", alignItems: "center", gap: 8 }}>
+                <span>📋</span> Ny listemal
+              </div>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Navn på malen</span>
+                <input
+                  value={newListTemplateTitle}
+                  onChange={(e) => setNewListTemplateTitle(e.target.value)}
+                  placeholder="f.eks. Ukentlige plikter"
+                  style={inputStyle}
+                  required
+                  autoFocus
+                />
+              </label>
+              <div style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Oppgaver</span>
+                {newListTemplateItems.map((item, idx) => (
+                  <div key={idx} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      value={item.title}
+                      onChange={(e) => setNewListTemplateItems((prev) => prev.map((it, i) => i === idx ? { ...it, title: e.target.value } : it))}
+                      placeholder={`Oppgave ${idx + 1}`}
+                      style={{ ...inputStyle, flex: 1 }}
+                      required={idx === 0}
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={item.required_completions}
+                      onChange={(e) => setNewListTemplateItems((prev) => prev.map((it, i) => i === idx ? { ...it, required_completions: e.target.value } : it))}
+                      title="Antall ganger"
+                      style={{ ...inputStyle, width: 60, textAlign: "center" }}
+                    />
+                    {newListTemplateItems.length > 1 && (
+                      <button type="button" onClick={() => setNewListTemplateItems((prev) => prev.filter((_, i) => i !== idx))} style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 18, padding: "0 4px", flexShrink: 0 }}>×</button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setNewListTemplateItems((prev) => [...prev, { title: "", required_completions: "1" }])}
+                  style={{ ...btn, fontSize: 13, padding: "5px 10px", justifySelf: "start" }}
+                >
+                  + Legg til oppgave
+                </button>
+                <div style={{ fontSize: 11, opacity: 0.5 }}>Tallet til høyre er antall ganger oppgaven må utføres</div>
+              </div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={newListTemplateValue}
+                  onChange={(e) => setNewListTemplateValue(e.target.value)}
+                  placeholder="Standardbelønning (kr)"
+                  style={{ ...inputStyle, width: 180 }}
+                />
+                <span style={{ opacity: 0.6, fontSize: 13 }}>kr (kan overstyres ved tildeling)</span>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="submit" disabled={templateBusy} style={btnAccent}>{templateBusy ? "Lagrer…" : "Lagre listemal"}</button>
+                <button type="button" onClick={() => setShowListTemplateForm(false)} disabled={templateBusy} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          )}
+
           {templates.length === 0 ? (
             <p style={{ opacity: 0.6 }}>Ingen maler ennå. Opprett gjenbrukbare oppgaver her.</p>
           ) : (
             <div style={{ display: "grid", gap: 8 }}>
               {templates.map((t) => (
-                <div key={t.id} style={{ ...card, display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ flex: 1, fontWeight: 600, fontSize: 15 }}>{t.title}</span>
-                  <span style={{ fontSize: 13, opacity: 0.7 }}>{t.default_value.toFixed(0)} kr</span>
+                <div key={t.id} style={{ ...card, display: "flex", alignItems: "flex-start", gap: 10 }}>
+                  <span style={{ fontSize: 18, marginTop: 2 }}>{t.type === "list" ? "📋" : "✅"}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 600, fontSize: 15 }}>{t.title}</div>
+                    {t.type === "list" && t.items.length > 0 && (
+                      <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>
+                        {t.items.length} oppgave{t.items.length !== 1 ? "r" : ""}
+                        {t.items.slice(0, 3).map((it, i) => (
+                          <span key={it.id}>{i === 0 ? ": " : ", "}{it.title}{it.required_completions > 1 ? ` ×${it.required_completions}` : ""}</span>
+                        ))}
+                        {t.items.length > 3 && <span>…</span>}
+                      </div>
+                    )}
+                  </div>
+                  <span style={{ fontSize: 13, opacity: 0.7, flexShrink: 0 }}>{t.default_value.toFixed(0)} kr</span>
                   <button
-                    onClick={() => { openAssignModal(t.id); setTab("tasks"); }}
-                    style={{ ...btnAccent, fontSize: 12, padding: "5px 10px" }}
+                    onClick={() => {
+                      if (t.type === "list") {
+                        openListModal(undefined, t);
+                        setTab("tasks");
+                      } else {
+                        openAssignModal(t.id);
+                        setTab("tasks");
+                      }
+                    }}
+                    style={{ ...btnAccent, fontSize: 12, padding: "5px 10px", flexShrink: 0 }}
                   >
                     Tildel
                   </button>
@@ -2140,6 +2314,28 @@ export default function UkepengerClient() {
           <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 440, width: "90%", maxHeight: "85vh", overflowY: "auto" }}>
             <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 14 }}>📋 Opprett oppgaveliste</div>
             <form onSubmit={submitList} style={{ display: "grid", gap: 12 }}>
+              {templates.filter((t) => t.type === "list").length > 0 && (
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span style={{ fontSize: 13, opacity: 0.7 }}>Velg fra listemal (valgfritt)</span>
+                  <select
+                    style={inputStyle}
+                    defaultValue=""
+                    onChange={(e) => {
+                      const tpl = templates.find((t) => t.id === e.target.value);
+                      if (tpl) {
+                        setListTitle(tpl.title);
+                        setListValue(String(tpl.default_value));
+                        setListItems(tpl.items.length > 0 ? tpl.items.map((i) => ({ title: i.title, required_completions: String(i.required_completions) })) : [{ title: "", required_completions: "1" }]);
+                      }
+                    }}
+                  >
+                    <option value="">— Velg mal —</option>
+                    {templates.filter((t) => t.type === "list").map((t) => (
+                      <option key={t.id} value={t.id}>{t.title} ({t.default_value.toFixed(0)} kr)</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <label style={{ display: "grid", gap: 4 }}>
                 <span style={{ fontSize: 13, opacity: 0.7 }}>Navn på listen (valgfritt)</span>
                 <input value={listTitle} onChange={(e) => setListTitle(e.target.value)} placeholder="f.eks. Ukentlige plikter" style={inputStyle} autoFocus />

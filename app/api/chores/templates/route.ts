@@ -19,7 +19,7 @@ function isParentOrAdmin(role: string) {
   return ["admin", "parent"].includes(role);
 }
 
-// GET: list templates
+// GET: list templates (with items for list-type templates)
 export async function GET() {
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -31,15 +31,30 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   const { data, error } = await admin
     .from("chore_templates")
-    .select("id, title, default_value, created_at")
+    .select("id, title, default_value, type, created_at, chore_template_items(id, title, required_completions, sort_order)")
     .eq("family_id", membership.family_id)
     .order("title", { ascending: true });
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json(data ?? []);
+  if (error) {
+    // Fallback if type column or items table doesn't exist yet
+    const { data: fallback } = await admin
+      .from("chore_templates")
+      .select("id, title, default_value, created_at")
+      .eq("family_id", membership.family_id)
+      .order("title", { ascending: true });
+    return NextResponse.json((fallback ?? []).map((t: any) => ({ ...t, type: "single", items: [] })));
+  }
+
+  return NextResponse.json(
+    (data ?? []).map((t: any) => ({
+      ...t,
+      type: t.type ?? "single",
+      items: (t.chore_template_items ?? []).sort((a: any, b: any) => a.sort_order - b.sort_order),
+    }))
+  );
 }
 
-// POST: create template
+// POST: create template (single or list)
 export async function POST(req: Request) {
   const supabase = await createSupabaseServerClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -52,16 +67,36 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const title = (body?.title ?? "").toString().trim();
   const defaultValue = parseFloat(body?.default_value ?? "0") || 0;
+  const type: "single" | "list" = body?.type === "list" ? "list" : "single";
+  const items: { title: string; required_completions?: number }[] = Array.isArray(body?.items) ? body.items : [];
 
   if (!title) return NextResponse.json({ error: "Mangler tittel" }, { status: 400 });
+  if (type === "list" && items.length === 0) return NextResponse.json({ error: "Listen må ha minst én oppgave" }, { status: 400 });
 
   const admin = createSupabaseAdminClient();
-  const { data, error } = await admin
+  const { data: tmpl, error } = await admin
     .from("chore_templates")
-    .insert({ family_id: membership.family_id, title, default_value: defaultValue, created_by: user.id })
-    .select("id, title, default_value, created_at")
+    .insert({ family_id: membership.family_id, title, default_value: defaultValue, type, created_by: user.id })
+    .select("id, title, default_value, type, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json({ ok: true, template: data });
+
+  let savedItems: any[] = [];
+  if (type === "list" && items.length > 0) {
+    const rows = items.map((it, idx) => ({
+      template_id: tmpl.id,
+      title: it.title.trim(),
+      required_completions: Math.max(1, parseInt(String(it.required_completions ?? 1)) || 1),
+      sort_order: idx,
+    })).filter((it) => it.title);
+
+    const { data: insertedItems } = await admin
+      .from("chore_template_items")
+      .insert(rows)
+      .select("id, title, required_completions, sort_order");
+    savedItems = insertedItems ?? [];
+  }
+
+  return NextResponse.json({ ok: true, template: { ...tmpl, items: savedItems } });
 }
