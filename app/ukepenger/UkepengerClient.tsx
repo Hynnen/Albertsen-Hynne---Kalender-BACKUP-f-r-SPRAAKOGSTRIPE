@@ -55,6 +55,42 @@ type ChoreProposal = {
   created_at: string;
 };
 
+type ChoreListItem = {
+  id: string;
+  list_id: string;
+  title: string;
+  required_completions: number;
+  completion_count: number;
+  done_at: string | null;
+  sort_order: number;
+  created_at: string;
+};
+
+type ChoreList = {
+  id: string;
+  title: string | null;
+  value: number;
+  assigned_to: string;
+  assigned_by: string;
+  week_start: string;
+  done_at: string | null;
+  verified_at: string | null;
+  verified_by: string | null;
+  created_at: string;
+  repeat_weekly?: boolean;
+  recurring_source_id?: string | null;
+  items: ChoreListItem[];
+};
+
+type PartialVerifyTarget = {
+  type: "assignment" | "list";
+  id: string;
+  title: string;
+  value: number;
+  completion_count: number;
+  required_completions: number;
+};
+
 type Payment = {
   id: string;
   child_id: string;
@@ -237,6 +273,29 @@ export default function UkepengerClient() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [templateBusy, setTemplateBusy] = useState(false);
 
+  // --- Lister ---
+  const [lists, setLists] = useState<ChoreList[]>([]);
+  const [allLists, setAllLists] = useState<ChoreList[]>([]);
+
+  // --- Typevalg (enkeltoppgave / liste) ---
+  const [showTypeChooser, setShowTypeChooser] = useState(false);
+  const [typeChooserChildId, setTypeChooserChildId] = useState<string>("");
+
+  // --- Opprett liste modal ---
+  const [showListModal, setShowListModal] = useState(false);
+  const [listTitle, setListTitle] = useState("");
+  const [listValue, setListValue] = useState("");
+  const [listTo, setListTo] = useState("");
+  const [listItems, setListItems] = useState<{ title: string; required_completions: string }[]>([{ title: "", required_completions: "1" }]);
+  const [listRepeat, setListRepeat] = useState(false);
+  const [listWeekStart, setListWeekStart] = useState<Date>(() => startOfWeek(new Date()));
+  const [listBusy, setListBusy] = useState(false);
+
+  // --- Delvis godkjenning ---
+  const [partialVerify, setPartialVerify] = useState<PartialVerifyTarget | null>(null);
+  const [partialVerifyValue, setPartialVerifyValue] = useState("");
+  const [partialVerifyBusy, setPartialVerifyBusy] = useState(false);
+
   const weekStartStr = toDateStr(weekStart);
   const weekNum = getWeekNumber(weekStart);
 
@@ -288,19 +347,18 @@ export default function UkepengerClient() {
       .catch(() => {});
   }, [authed]);
 
-  // --- Last assignments for uken ---
+  // --- Last assignments og lister for uken ---
   useEffect(() => {
     if (!authed) return;
     loadAssignments(weekStartStr);
+    loadLists(weekStartStr);
   }, [authed, weekStartStr]);
 
-  // --- Last alle assignments (for totalsaldo) ---
+  // --- Last alle assignments og lister (for totalsaldo) ---
   useEffect(() => {
     if (!authed) return;
-    fetch("/api/chores/assignments")
-      .then((r) => r.ok ? r.json() : [])
-      .then(setAllAssignments)
-      .catch(() => {});
+    fetch("/api/chores/assignments").then((r) => r.ok ? r.json() : []).then(setAllAssignments).catch(() => {});
+    fetch("/api/chores/lists").then((r) => r.ok ? r.json() : []).then(setAllLists).catch(() => {});
   }, [authed]);
 
   // --- Last utbetalinger ---
@@ -328,15 +386,22 @@ export default function UkepengerClient() {
     setLoading(false);
   }
 
+  async function loadLists(ws: string) {
+    const res = await fetch(`/api/chores/lists?week_start=${ws}`);
+    if (res.ok) setLists(await res.json());
+  }
+
   async function refreshAll() {
     setRefreshing(true);
     await Promise.all([
       fetch("/api/chores/children").then((r) => r.ok ? r.json() : []).then(setChildren).catch(() => {}),
       fetch("/api/chores/templates").then((r) => r.ok ? r.json() : []).then(setTemplates).catch(() => {}),
       fetch("/api/chores/assignments").then((r) => r.ok ? r.json() : []).then(setAllAssignments).catch(() => {}),
+      fetch("/api/chores/lists").then((r) => r.ok ? r.json() : []).then(setAllLists).catch(() => {}),
       fetch("/api/chores/payments").then((r) => r.ok ? r.json() : []).then(setPayments).catch(() => {}),
       fetch("/api/chores/proposals").then((r) => r.ok ? r.json() : null).then((j) => { if (j) { setProposals(j.proposals ?? []); setCanPropose(j.canPropose ?? false); } }).catch(() => {}),
       loadAssignments(weekStartStr),
+      loadLists(weekStartStr),
     ]);
     setRefreshing(false);
   }
@@ -515,23 +580,213 @@ export default function UkepengerClient() {
     });
   }
 
+  // -------- TYPEVALG: åpne type-velger --------
+  function openTypeChooser(childId: string) {
+    setTypeChooserChildId(childId);
+    setShowTypeChooser(true);
+  }
+
+  // -------- FORELDRE: opprett liste --------
+  function openListModal(childId?: string) {
+    setListTitle("");
+    setListValue("");
+    setListTo(childId ?? children[0]?.user_id ?? "");
+    setListItems([{ title: "", required_completions: "1" }]);
+    setListRepeat(false);
+    setListWeekStart(weekStart);
+    setShowListModal(true);
+    setShowTypeChooser(false);
+  }
+
+  async function submitList(e: React.FormEvent) {
+    e.preventDefault();
+    if (!listTo) return;
+    const validItems = listItems.filter((i) => i.title.trim().length > 0);
+    if (validItems.length === 0) return;
+    setListBusy(true);
+    const res = await fetch("/api/chores/lists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: listTitle.trim() || null,
+        value: parseFloat(listValue) || 0,
+        assigned_to: listTo,
+        week_start: toDateStr(listWeekStart),
+        repeat_weekly: listRepeat,
+        items: validItems.map((i) => ({ title: i.title.trim(), required_completions: Math.max(1, parseInt(i.required_completions) || 1) })),
+      }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      setLists((prev) => [...prev, j.list]);
+      setAllLists((prev) => [...prev, j.list]);
+      setShowListModal(false);
+    }
+    setListBusy(false);
+  }
+
+  // -------- BARN/FORELDRE: huk av liste-item --------
+  async function toggleListItemDone(list: ChoreList, item: ChoreListItem, done?: boolean) {
+    const nextDone = done !== undefined ? done : !item.done_at;
+    setBusyId(item.id);
+    const res = await fetch("/api/chores/lists/items/done", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ item_id: item.id, done: nextDone }),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      const updatedItem = j.item;
+      const updatedList = j.list;
+      setLists((prev) => prev.map((l) => {
+        if (l.id !== list.id) return l;
+        const newItems = l.items.map((it) => it.id === item.id ? { ...it, ...updatedItem } : it);
+        return { ...l, ...(updatedList ? { done_at: updatedList.done_at, verified_at: updatedList.verified_at, verified_by: updatedList.verified_by } : {}), items: newItems };
+      }));
+      setAllLists((prev) => prev.map((l) => {
+        if (l.id !== list.id) return l;
+        const newItems = l.items.map((it) => it.id === item.id ? { ...it, ...updatedItem } : it);
+        return { ...l, ...(updatedList ? { done_at: updatedList.done_at, verified_at: updatedList.verified_at, verified_by: updatedList.verified_by } : {}), items: newItems };
+      }));
+    }
+    setBusyId(null);
+  }
+
+  // -------- FORELDRE: verifiser liste (med delvis-sjekk) --------
+  function startVerifyList(list: ChoreList) {
+    const doneItems = list.items.filter((i) => i.done_at != null).length;
+    const totalItems = list.items.length;
+    if (doneItems < totalItems) {
+      setPartialVerify({ type: "list", id: list.id, title: list.title || "Oppgaveliste", value: list.value, completion_count: doneItems, required_completions: totalItems });
+      setPartialVerifyValue(String(list.value));
+    } else {
+      doVerifyList(list.id);
+    }
+  }
+
+  async function doVerifyList(id: string, overrideValue?: number) {
+    setBusyId(id);
+    const body: Record<string, unknown> = { id };
+    if (overrideValue !== undefined) body.override_value = overrideValue;
+    const res = await fetch("/api/chores/lists/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      const j = await res.json();
+      const updated = j.list;
+      setLists((prev) => prev.map((l) => l.id === id ? { ...l, ...updated } : l));
+      setAllLists((prev) => prev.map((l) => l.id === id ? { ...l, ...updated } : l));
+    }
+    setBusyId(null);
+  }
+
+  // -------- FORELDRE: avslå liste --------
+  async function rejectList(list: ChoreList) {
+    setBusyId(list.id);
+    for (const item of list.items) {
+      if ((item.completion_count ?? 0) > 0 || item.done_at) {
+        await fetch("/api/chores/lists/items/done", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_id: item.id, done: false }),
+        });
+      }
+    }
+    setLists((prev) => prev.map((l) => l.id === list.id ? {
+      ...l, done_at: null, verified_at: null, verified_by: null,
+      items: l.items.map((i) => ({ ...i, completion_count: 0, done_at: null }))
+    } : l));
+    setAllLists((prev) => prev.map((l) => l.id === list.id ? {
+      ...l, done_at: null, verified_at: null, verified_by: null,
+      items: l.items.map((i) => ({ ...i, completion_count: 0, done_at: null }))
+    } : l));
+    setBusyId(null);
+  }
+
+  // -------- FORELDRE: slett liste --------
+  async function deleteList(id: string) {
+    if (!window.confirm("Slette denne listen?")) return;
+    setLists((prev) => prev.filter((l) => l.id !== id));
+    setAllLists((prev) => prev.filter((l) => l.id !== id));
+    await fetch("/api/chores/lists/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+  }
+
+  // -------- FORELDRE: slå av/på gjentagelse på liste --------
+  async function toggleListRepeat(list: ChoreList) {
+    const newVal = !list.repeat_weekly;
+    setLists((prev) => prev.map((l) => l.id === list.id ? { ...l, repeat_weekly: newVal } : l));
+    setAllLists((prev) => prev.map((l) => l.id === list.id ? { ...l, repeat_weekly: newVal } : l));
+    await fetch("/api/chores/lists/repeat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: list.id, repeatWeekly: newVal }),
+    });
+  }
+
+  // -------- FORELDRE: verifiser enkeltoppgave (med delvis-sjekk) --------
+  function startVerifyAssignment(a: ChoreAssignment) {
+    const reqComp = a.required_completions ?? 1;
+    const curCount = a.completion_count ?? 0;
+    if (curCount < reqComp) {
+      setPartialVerify({ type: "assignment", id: a.id, title: a.title, value: a.value, completion_count: curCount, required_completions: reqComp });
+      setPartialVerifyValue(String(a.value));
+    } else {
+      verifyAssignment(a);
+    }
+  }
+
+  // -------- DELVIS GODKJENNING: fullfør --------
+  async function submitPartialVerify(useFullValue: boolean) {
+    if (!partialVerify) return;
+    setPartialVerifyBusy(true);
+    const overrideValue = useFullValue ? undefined : (parseFloat(partialVerifyValue) || 0);
+    if (partialVerify.type === "assignment") {
+      setBusyId(partialVerify.id);
+      const body: Record<string, unknown> = { id: partialVerify.id };
+      if (!useFullValue) body.override_value = overrideValue;
+      const res = await fetch("/api/chores/assignments/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const updated = j.assignment;
+        setAssignments((prev) => prev.map((x) => x.id === partialVerify.id ? { ...x, ...updated } : x));
+        setAllAssignments((prev) => prev.map((x) => x.id === partialVerify.id ? { ...x, ...updated } : x));
+        fetch("/api/chores/assignments").then((r) => r.ok ? r.json() : null).then((data) => { if (data) setAllAssignments(data); }).catch(() => {});
+      }
+      setBusyId(null);
+    } else {
+      await doVerifyList(partialVerify.id, overrideValue);
+    }
+    setPartialVerify(null);
+    setPartialVerifyBusy(false);
+  }
+
   // -------- SALDO-HJELPER --------
   function earnedThisWeek(childId: string): number {
-    return assignments
-      .filter((a) => a.assigned_to === childId && a.verified_at)
-      .reduce((s, a) => s + a.value, 0);
+    const fromAssignments = assignments.filter((a) => a.assigned_to === childId && a.verified_at).reduce((s, a) => s + a.value, 0);
+    const fromLists = lists.filter((l) => l.assigned_to === childId && l.verified_at).reduce((s, l) => s + l.value, 0);
+    return fromAssignments + fromLists;
   }
 
   function totalEarned(childId: string): number {
-    return allAssignments
-      .filter((a) => a.assigned_to === childId && a.verified_at)
-      .reduce((s, a) => s + a.value, 0);
+    const fromAssignments = allAssignments.filter((a) => a.assigned_to === childId && a.verified_at).reduce((s, a) => s + a.value, 0);
+    const fromLists = allLists.filter((l) => l.assigned_to === childId && l.verified_at).reduce((s, l) => s + l.value, 0);
+    return fromAssignments + fromLists;
   }
 
   function pendingThisWeek(childId: string): number {
-    return assignments
-      .filter((a) => a.assigned_to === childId && a.done_at && !a.verified_at)
-      .reduce((s, a) => s + a.value, 0);
+    const fromAssignments = assignments.filter((a) => a.assigned_to === childId && a.done_at && !a.verified_at).reduce((s, a) => s + a.value, 0);
+    const fromLists = lists.filter((l) => l.assigned_to === childId && l.done_at && !l.verified_at).reduce((s, l) => s + l.value, 0);
+    return fromAssignments + fromLists;
   }
 
   function totalPaid(childId: string): number {
@@ -786,7 +1041,7 @@ export default function UkepengerClient() {
         <button onClick={() => addDays(weekStart, 7) && setWeekStart((d) => addDays(d, 7))} style={btn}>→</button>
         <button onClick={() => setWeekStart(startOfWeek(new Date()))} style={{ ...btn, marginLeft: "auto" }}>I dag</button>
         {isParentOrAdmin && tab === "tasks" && (
-          <button onClick={() => openAssignModal()} style={btnAccent}>+ Ny oppgave</button>
+          <button onClick={() => openTypeChooser("")} style={btnAccent}>+ Ny oppgave</button>
         )}
       </div>
 
@@ -897,7 +1152,7 @@ export default function UkepengerClient() {
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
                     <div style={{ fontWeight: 700, fontSize: 16, flex: 1 }}>{child.display_name}</div>
                     <button
-                      onClick={() => openAssignModal(undefined, child.user_id)}
+                      onClick={() => openTypeChooser(child.user_id)}
                       style={{ ...btn, fontSize: 12, padding: "5px 10px", flexShrink: 0 }}
                     >
                       + Gi oppgave
@@ -1001,10 +1256,10 @@ export default function UkepengerClient() {
                           {a.repeat_weekly && (
                             <span title="Gjentas ukentlig" style={{ fontSize: 13, opacity: 0.7, flexShrink: 0 }}>🔁</span>
                           )}
-                          {/* Verifiser-knapp (kun om barnet har huket av og ikke allerede godkjent) */}
-                          {a.done_at && !a.verified_at && (
+                          {/* Verifiser-knapp — vises også ved delvis fullføring */}
+                          {((a.done_at || (a.completion_count ?? 0) > 0)) && !a.verified_at && (
                             <button
-                              onClick={() => verifyAssignment(a)}
+                              onClick={() => startVerifyAssignment(a)}
                               disabled={busyId === a.id}
                               style={{ ...btnAccent, fontSize: 12, padding: "4px 10px" }}
                             >
@@ -1041,6 +1296,75 @@ export default function UkepengerClient() {
                       })}
                     </div>
                   )}
+
+                  {/* Lister */}
+                  {(() => {
+                    const childLists = lists.filter((l) => l.assigned_to === child.user_id);
+                    if (childLists.length === 0) return null;
+                    return (
+                      <div style={{ display: "grid", gap: 6, marginTop: 8 }}>
+                        {childLists.map((list) => {
+                          const doneItems = list.items.filter((i) => i.done_at != null).length;
+                          const totalItems = list.items.length;
+                          const anyProgress = doneItems > 0 || list.items.some((i) => (i.completion_count ?? 0) > 0);
+                          return (
+                            <div
+                              key={list.id}
+                              style={{
+                                padding: "8px 10px",
+                                borderRadius: 8,
+                                background: list.verified_at ? "#0f2a1a" : list.done_at ? "#1a1f10" : BG3,
+                                border: `1px solid ${list.verified_at ? "#1a4731" : list.done_at ? "#2d3016" : BORDER}`,
+                                opacity: busyId === list.id ? 0.6 : 1,
+                              }}
+                            >
+                              {/* List header */}
+                              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                                <span style={{ fontSize: 14 }}>
+                                  {list.verified_at ? "✅" : list.done_at ? "⏳" : "📋"}
+                                </span>
+                                <span style={{ flex: 1, fontWeight: 600, fontSize: 14, textDecoration: list.verified_at ? "line-through" : "none", opacity: list.verified_at ? 0.6 : 1 }}>
+                                  {list.title || "Oppgaveliste"}
+                                </span>
+                                <span style={{ fontSize: 12, opacity: 0.6 }}>{doneItems}/{totalItems}</span>
+                                {list.repeat_weekly && <span title="Gjentas ukentlig" style={{ fontSize: 13, opacity: 0.7 }}>🔁</span>}
+                                {(anyProgress || list.done_at) && !list.verified_at && (
+                                  <button onClick={() => startVerifyList(list)} disabled={busyId === list.id} style={{ ...btnAccent, fontSize: 12, padding: "4px 10px" }}>Godkjenn</button>
+                                )}
+                                {list.done_at && !list.verified_at && (
+                                  <button onClick={() => rejectList(list)} disabled={busyId === list.id} style={{ ...btnDanger, fontSize: 12, padding: "4px 10px" }}>Avslå</button>
+                                )}
+                                <button onClick={() => toggleListRepeat(list)} title={list.repeat_weekly ? "Stopp gjentagelse" : "Gjenta ukentlig"} style={{ background: "none", border: "none", color: list.repeat_weekly ? ACCENT : "#6b7280", cursor: "pointer", fontSize: 15, padding: "2px 4px", lineHeight: 1 }}>🔁</button>
+                                <button onClick={() => deleteList(list.id)} style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 16, padding: "2px 4px", lineHeight: 1 }} title="Slett">×</button>
+                              </div>
+                              {/* Items */}
+                              <div style={{ display: "grid", gap: 3, paddingLeft: 22 }}>
+                                {list.items.map((item) => {
+                                  const reqComp = item.required_completions ?? 1;
+                                  const curCount = item.completion_count ?? 0;
+                                  return (
+                                    <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+                                      <span style={{ opacity: 0.7 }}>{item.done_at ? "✅" : curCount > 0 ? "🔄" : "⬜"}</span>
+                                      <span style={{ flex: 1, textDecoration: item.done_at ? "line-through" : "none", opacity: item.done_at ? 0.6 : 1 }}>
+                                        {item.title}
+                                        {reqComp > 1 && <span style={{ opacity: 0.5, marginLeft: 4 }}>({curCount}/{reqComp})</span>}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {/* Footer */}
+                              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 6, paddingTop: 4, borderTop: `1px solid ${BORDER}` }}>
+                                <span style={{ fontSize: 13, fontWeight: 600, color: list.verified_at ? ACCENT : TEXT }}>
+                                  {list.value.toFixed(0)} kr
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })
@@ -1260,6 +1584,73 @@ export default function UkepengerClient() {
                   </div>
                   );
                 })}
+            </div>
+          )}
+
+          {/* Lister */}
+          {userId && lists.filter((l) => l.assigned_to === userId).length > 0 && (
+            <div style={{ display: "grid", gap: 8, marginTop: 8 }}>
+              {lists.filter((l) => l.assigned_to === userId).map((list) => {
+                const allVerified = !!list.verified_at;
+                return (
+                  <div
+                    key={list.id}
+                    style={{
+                      ...card,
+                      background: allVerified ? "#0f2a1a" : list.done_at ? "#1a1f10" : BG2,
+                      border: `1px solid ${allVerified ? "#1a4731" : list.done_at ? "#2d3016" : BORDER}`,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                      <span>{allVerified ? "✅" : list.done_at ? "⏳" : "📋"}</span>
+                      <span style={{ flex: 1, fontWeight: 700, fontSize: 15, textDecoration: allVerified ? "line-through" : "none", opacity: allVerified ? 0.6 : 1 }}>
+                        {list.title || "Oppgaveliste"}
+                      </span>
+                      <span style={{ fontWeight: 700, color: allVerified ? ACCENT : TEXT }}>
+                        {list.value.toFixed(0)} kr
+                      </span>
+                    </div>
+                    <div style={{ display: "grid", gap: 6 }}>
+                      {list.items.map((item) => {
+                        const reqComp = item.required_completions ?? 1;
+                        const curCount = item.completion_count ?? 0;
+                        const isMulti = reqComp > 1;
+                        return (
+                          <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 8px", borderRadius: 6, background: BG3, border: `1px solid ${BORDER}`, opacity: busyId === item.id ? 0.6 : 1 }}>
+                            {!isMulti && (
+                              <input
+                                type="checkbox"
+                                checked={!!item.done_at}
+                                disabled={!!allVerified || busyId === item.id}
+                                onChange={() => !allVerified && toggleListItemDone(list, item)}
+                                style={{ width: 18, height: 18, accentColor: ACCENT, flexShrink: 0, cursor: allVerified ? "default" : "pointer" }}
+                              />
+                            )}
+                            <div style={{ flex: 1 }}>
+                              <span style={{ fontSize: 14, textDecoration: item.done_at ? "line-through" : "none", opacity: item.done_at ? 0.6 : 1 }}>
+                                {item.title}
+                              </span>
+                              {isMulti && <div style={{ fontSize: 12, opacity: 0.7, marginTop: 2 }}>Utført {curCount}/{reqComp} ganger</div>}
+                            </div>
+                            {isMulti && !allVerified && !item.done_at && (
+                              <button onClick={() => toggleListItemDone(list, item, true)} disabled={busyId === item.id} style={{ ...btnAccent, fontSize: 13, padding: "4px 10px" }}>
+                                {busyId === item.id ? "…" : "Utfør"}
+                              </button>
+                            )}
+                            {!allVerified && (item.done_at || (isMulti && curCount > 0)) && (
+                              <button onClick={() => toggleListItemDone(list, item, false)} disabled={busyId === item.id} style={{ fontSize: 11, background: "none", border: "none", color: "#9ca3af", cursor: "pointer", padding: "2px 0", textDecoration: "underline" }}>
+                                Angre
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {allVerified && <div style={{ fontSize: 12, opacity: 0.5, marginTop: 8, textAlign: "right" }}>✅ Godkjent</div>}
+                    {list.done_at && !allVerified && <div style={{ fontSize: 12, opacity: 0.5, marginTop: 8, textAlign: "right" }}>⏳ Venter godkjenning</div>}
+                  </div>
+                );
+              })}
             </div>
           )}
 
@@ -1700,6 +2091,182 @@ export default function UkepengerClient() {
                 <button type="button" onClick={() => setShowProposeModal(false)} style={btn}>Avbryt</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======== MODAL: Velg type ======== */}
+      {showTypeChooser && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowTypeChooser(false); }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 24, maxWidth: 340, width: "90%", textAlign: "center" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>Hva vil du opprette?</div>
+            <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 20 }}>Velg type oppgave</div>
+            <div style={{ display: "grid", gap: 10 }}>
+              <button
+                onClick={() => { setShowTypeChooser(false); openAssignModal(undefined, typeChooserChildId || undefined); }}
+                style={{ ...btn, padding: "14px 16px", fontSize: 15, textAlign: "left", display: "flex", alignItems: "center", gap: 12 }}
+              >
+                <span style={{ fontSize: 24 }}>✅</span>
+                <div>
+                  <div style={{ fontWeight: 600 }}>Enkeltoppgave</div>
+                  <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>Én oppgave med én belønning</div>
+                </div>
+              </button>
+              <button
+                onClick={() => openListModal(typeChooserChildId || undefined)}
+                style={{ ...btn, padding: "14px 16px", fontSize: 15, textAlign: "left", display: "flex", alignItems: "center", gap: 12 }}
+              >
+                <span style={{ fontSize: 24 }}>📋</span>
+                <div>
+                  <div style={{ fontWeight: 600 }}>Liste</div>
+                  <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>Flere oppgaver med én felles belønning</div>
+                </div>
+              </button>
+            </div>
+            <button onClick={() => setShowTypeChooser(false)} style={{ ...btn, marginTop: 12, fontSize: 13 }}>Avbryt</button>
+          </div>
+        </div>
+      )}
+
+      {/* ======== MODAL: Opprett liste ======== */}
+      {showListModal && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) setShowListModal(false); }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 20, maxWidth: 440, width: "90%", maxHeight: "85vh", overflowY: "auto" }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 14 }}>📋 Opprett oppgaveliste</div>
+            <form onSubmit={submitList} style={{ display: "grid", gap: 12 }}>
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Navn på listen (valgfritt)</span>
+                <input value={listTitle} onChange={(e) => setListTitle(e.target.value)} placeholder="f.eks. Ukentlige plikter" style={inputStyle} autoFocus />
+              </label>
+
+              <div style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Oppgaver</span>
+                {listItems.map((item, idx) => (
+                  <div key={idx} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      value={item.title}
+                      onChange={(e) => setListItems((prev) => prev.map((it, i) => i === idx ? { ...it, title: e.target.value } : it))}
+                      placeholder={`Oppgave ${idx + 1}`}
+                      style={{ ...inputStyle, flex: 1 }}
+                      required={idx === 0}
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={item.required_completions}
+                      onChange={(e) => setListItems((prev) => prev.map((it, i) => i === idx ? { ...it, required_completions: e.target.value } : it))}
+                      title="Antall ganger"
+                      style={{ ...inputStyle, width: 60, textAlign: "center" }}
+                    />
+                    {listItems.length > 1 && (
+                      <button type="button" onClick={() => setListItems((prev) => prev.filter((_, i) => i !== idx))} style={{ background: "none", border: "none", color: "#6b7280", cursor: "pointer", fontSize: 18, padding: "0 4px", flexShrink: 0 }}>×</button>
+                    )}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setListItems((prev) => [...prev, { title: "", required_completions: "1" }])}
+                  style={{ ...btn, fontSize: 13, padding: "5px 10px", justifySelf: "start" }}
+                >
+                  + Legg til oppgave
+                </button>
+                <div style={{ fontSize: 11, opacity: 0.5 }}>Tallet til høyre er antall ganger oppgaven må utføres</div>
+              </div>
+
+              <label style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Belønning for hele listen (kr)</span>
+                <input type="number" min="0" step="1" value={listValue} onChange={(e) => setListValue(e.target.value)} placeholder="0" style={{ ...inputStyle }} required />
+              </label>
+
+              {children.length > 0 && (
+                <label style={{ display: "grid", gap: 4 }}>
+                  <span style={{ fontSize: 13, opacity: 0.7 }}>Tildel til</span>
+                  <select value={listTo} onChange={(e) => setListTo(e.target.value)} style={inputStyle} required>
+                    {children.map((c) => <option key={c.user_id} value={c.user_id}>{c.display_name}</option>)}
+                  </select>
+                </label>
+              )}
+
+              <div style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Uke</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button type="button" onClick={() => setListWeekStart((d) => addDays(d, -7))} style={{ ...btn, padding: "4px 10px" }}>←</button>
+                  <span style={{ fontWeight: 600, minWidth: 72, textAlign: "center" }}>Uke {getWeekNumber(listWeekStart)}</span>
+                  <button type="button" onClick={() => setListWeekStart((d) => addDays(d, 7))} style={{ ...btn, padding: "4px 10px" }}>→</button>
+                  {toDateStr(listWeekStart) !== weekStartStr && (
+                    <button type="button" onClick={() => setListWeekStart(weekStart)} style={{ ...btn, fontSize: 12, padding: "4px 8px" }}>Nå</button>
+                  )}
+                </div>
+              </div>
+
+              <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 14 }}>
+                <input type="checkbox" checked={listRepeat} onChange={(e) => setListRepeat(e.target.checked)} style={{ width: 16, height: 16, accentColor: ACCENT }} />
+                🔁 Gjenta ukentlig
+              </label>
+
+              <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                <button type="submit" disabled={listBusy} style={btnAccent}>{listBusy ? "Oppretter…" : "Opprett liste"}</button>
+                <button type="button" onClick={() => setShowListModal(false)} style={btn}>Avbryt</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======== MODAL: Delvis godkjenning ======== */}
+      {partialVerify && (
+        <div
+          style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.75)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200 }}
+          onClick={(e) => { if (e.target === e.currentTarget) { setPartialVerify(null); } }}
+        >
+          <div style={{ background: BG2, border: `1px solid ${BORDER}`, borderRadius: 14, padding: 24, maxWidth: 380, width: "90%" }}>
+            <div style={{ fontSize: 28, textAlign: "center", marginBottom: 8 }}>⚠️</div>
+            <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8, textAlign: "center" }}>Ikke fullstendig utført</div>
+            <div style={{ fontSize: 14, marginBottom: 6, textAlign: "center", opacity: 0.8 }}>
+              «{partialVerify.title}»
+            </div>
+            <div style={{ fontSize: 13, opacity: 0.6, marginBottom: 20, textAlign: "center" }}>
+              {partialVerify.type === "list"
+                ? `${partialVerify.completion_count} av ${partialVerify.required_completions} oppgaver er fullført`
+                : `Utført ${partialVerify.completion_count} av ${partialVerify.required_completions} ganger`}
+            </div>
+            <div style={{ display: "grid", gap: 12 }}>
+              <div style={{ display: "grid", gap: 4 }}>
+                <span style={{ fontSize: 13, opacity: 0.7 }}>Godkjenn med redusert verdi (kr)</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={partialVerifyValue}
+                  onChange={(e) => setPartialVerifyValue(e.target.value)}
+                  style={inputStyle}
+                />
+              </div>
+              <div style={{ display: "grid", gap: 8 }}>
+                <button
+                  onClick={() => submitPartialVerify(false)}
+                  disabled={partialVerifyBusy}
+                  style={{ ...btnAccent, justifyContent: "center", textAlign: "center" }}
+                >
+                  {partialVerifyBusy ? "Godkjenner…" : `✓ Godkjenn (${partialVerifyValue || 0} kr)`}
+                </button>
+                <button
+                  onClick={() => submitPartialVerify(true)}
+                  disabled={partialVerifyBusy}
+                  style={{ ...btn, justifyContent: "center", textAlign: "center" }}
+                >
+                  Godkjenn med full verdi ({partialVerify.value.toFixed(0)} kr)
+                </button>
+                <button onClick={() => setPartialVerify(null)} style={{ ...btn, justifyContent: "center", textAlign: "center", opacity: 0.7 }}>Avbryt</button>
+              </div>
+            </div>
           </div>
         </div>
       )}

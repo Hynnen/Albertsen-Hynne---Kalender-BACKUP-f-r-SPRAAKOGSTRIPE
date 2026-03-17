@@ -28,14 +28,19 @@ export async function POST(req: Request) {
   const id = (body?.id ?? "").toString().trim();
   if (!id) return NextResponse.json({ error: "Mangler id" }, { status: 400 });
 
+  const overrideValue = body?.override_value != null ? parseFloat(body.override_value) : null;
+  const now = new Date().toISOString();
+  const updateFields: Record<string, unknown> = { verified_at: now, verified_by: user.id, done_at: now };
+  if (overrideValue !== null && !isNaN(overrideValue) && overrideValue >= 0) updateFields.value = overrideValue;
+
   const admin = createSupabaseAdminClient();
 
   const { data, error } = await admin
     .from("chore_assignments")
-    .update({ verified_at: new Date().toISOString(), verified_by: user.id })
+    .update(updateFields)
     .eq("id", id)
     .eq("family_id", membership.family_id)
-    .select("id, verified_at, verified_by, value, assigned_to")
+    .select("id, verified_at, verified_by, value, assigned_to, done_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });

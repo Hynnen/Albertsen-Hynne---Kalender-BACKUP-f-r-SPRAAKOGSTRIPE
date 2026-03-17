@@ -35,7 +35,8 @@
       "Bash(grep -r \"middag\\\\|Middag\\\\|dinner\\\\|meal\\\\|plan\" c:/Users/502587/Downloads/ukeplan/app --include=*.tsx --include=*.ts -l)",
       "Bash(find c:/Users/502587/Downloads/ukeplan/app -maxdepth 2 -name *.tsx)",
       "Bash(find /c/Users/502587/Downloads/ukeplan/components -type f -name *.tsx)",
-      "Bash(grep -E \"\\\\.tsx$|^d\")"
+      "Bash(grep -E \"\\\\.tsx$|^d\")",
+      "Bash(find /c/Users/502587/Downloads/ukeplan -type f -name *chore* -o -name *uke*)"
     ]
   }
 }
